@@ -1,0 +1,201 @@
+customer_id,recency_days,frequency,monetary,primary_region,cluster_id,segment_name
+CUST-0247,6,25,107355.0,North America,1,Champions
+CUST-0231,9,21,94273.0,North America,1,Champions
+CUST-0073,10,21,87642.0,North America,1,Champions
+CUST-0062,36,18,78091.5,North America,1,Champions
+CUST-0140,3,19,74266.0,North America,1,Champions
+CUST-0181,3,23,68560.0,Europe,1,Champions
+CUST-0063,19,28,68251.5,Europe,1,Champions
+CUST-0122,26,19,68008.5,Europe,1,Champions
+CUST-0068,24,17,66617.0,North America,1,Champions
+CUST-0059,7,17,65904.0,North America,1,Champions
+CUST-0162,9,29,63998.0,Europe,1,Champions
+CUST-0080,5,21,63533.5,Europe,1,Champions
+CUST-0168,10,21,61152.0,North America,1,Champions
+CUST-0083,30,17,60587.5,Europe,1,Champions
+CUST-0174,3,22,55301.0,Europe,1,Champions
+CUST-0236,2,22,54181.0,North America,2,Loyal High-Value
+CUST-0061,6,15,53404.5,Europe,2,Loyal High-Value
+CUST-0166,10,29,52180.5,North America,1,Champions
+CUST-0035,32,26,51473.0,Europe,1,Champions
+CUST-0036,11,18,50740.0,North America,1,Champions
+CUST-0001,17,22,50627.5,Asia Pacific,1,Champions
+CUST-0258,11,18,49884.0,North America,1,Champions
+CUST-0246,9,20,49884.0,North America,1,Champions
+CUST-0055,16,19,49318.0,Europe,1,Champions
+CUST-0125,36,16,49204.0,North America,1,Champions
+CUST-0202,1,18,48563.5,North America,2,Loyal High-Value
+CUST-0160,16,21,48401.0,North America,1,Champions
+CUST-0110,1,18,46897.0,North America,2,Loyal High-Value
+CUST-0133,62,19,46658.5,North America,1,Champions
+CUST-0116,1,20,46319.0,North America,2,Loyal High-Value
+CUST-0131,18,18,46114.0,Asia Pacific,1,Champions
+CUST-0211,9,19,46081.5,Europe,1,Champions
+CUST-0170,5,24,46052.0,Asia Pacific,1,Champions
+CUST-0130,2,14,45940.5,Europe,2,Loyal High-Value
+CUST-0156,10,25,45874.0,North America,1,Champions
+CUST-0121,15,24,45666.5,North America,1,Champions
+CUST-0142,37,26,45428.5,North America,1,Champions
+CUST-0004,37,25,45364.0,North America,1,Champions
+CUST-0064,23,22,45247.5,North America,1,Champions
+CUST-0259,86,20,45231.5,Europe,1,Champions
+CUST-0021,8,23,45181.5,North America,1,Champions
+CUST-0188,18,16,44563.0,North America,1,Champions
+CUST-0034,16,16,44353.0,Europe,1,Champions
+CUST-0223,5,19,44094.5,North America,2,Loyal High-Value
+CUST-0109,32,24,43817.5,North America,1,Champions
+CUST-0067,2,17,43618.0,North America,2,Loyal High-Value
+CUST-0232,8,18,43522.0,North America,1,Champions
+CUST-0249,14,18,43112.5,Asia Pacific,1,Champions
+CUST-0241,37,18,43056.5,North America,1,Champions
+CUST-0183,11,15,42859.5,North America,1,Champions
+CUST-0054,23,18,42809.5,North America,1,Champions
+CUST-0141,13,22,42231.0,North America,1,Champions
+CUST-0105,8,24,42134.0,North America,1,Champions
+CUST-0041,14,14,41910.5,Europe,1,Champions
+CUST-0015,23,23,41826.5,Europe,1,Champions
+CUST-0134,16,16,41702.5,Europe,1,Champions
+CUST-0176,8,18,41636.5,North America,1,Champions
+CUST-0022,2,18,41615.0,North America,2,Loyal High-Value
+CUST-0177,1,17,41172.0,North America,2,Loyal High-Value
+CUST-0136,7,22,41095.0,Europe,1,Champions
+CUST-0007,10,17,40455.5,Asia Pacific,1,Champions
+CUST-0113,8,14,40432.0,Asia Pacific,2,Loyal High-Value
+CUST-0087,6,18,39947.5,North America,2,Loyal High-Value
+CUST-0119,66,13,39908.0,Europe,0,Growth Potential
+CUST-0205,79,17,39654.5,North America,1,Champions
+CUST-0099,5,15,39570.0,North America,2,Loyal High-Value
+CUST-0200,22,20,39552.0,North America,1,Champions
+CUST-0210,17,14,39550.0,Europe,0,Growth Potential
+CUST-0070,29,18,39327.0,North America,1,Champions
+CUST-0094,10,22,38789.0,North America,1,Champions
+CUST-0152,22,18,38773.5,North America,1,Champions
+CUST-0010,52,17,38361.5,North America,1,Champions
+CUST-0053,26,20,37748.5,North America,1,Champions
+CUST-0189,23,22,37577.0,North America,1,Champions
+CUST-0213,16,23,37474.0,Europe,1,Champions
+CUST-0091,10,14,37389.0,North America,2,Loyal High-Value
+CUST-0033,8,25,37229.5,North America,1,Champions
+CUST-0229,31,17,36931.0,North America,1,Champions
+CUST-0137,11,21,36609.5,North America,1,Champions
+CUST-0132,1,22,36562.0,North America,2,Loyal High-Value
+CUST-0107,29,20,36104.0,Asia Pacific,1,Champions
+CUST-0038,2,18,35840.5,North America,2,Loyal High-Value
+CUST-0154,12,23,35730.0,North America,1,Champions
+CUST-0175,7,17,35680.5,North America,2,Loyal High-Value
+CUST-0118,6,16,35635.0,North America,2,Loyal High-Value
+CUST-0146,78,11,35597.0,North America,0,Growth Potential
+CUST-0138,2,19,35334.0,Europe,2,Loyal High-Value
+CUST-0257,23,23,34942.0,Asia Pacific,1,Champions
+CUST-0167,9,16,34941.0,North America,2,Loyal High-Value
+CUST-0243,20,15,34640.0,North America,0,Growth Potential
+CUST-0052,25,23,34547.0,Europe,1,Champions
+CUST-0128,35,25,34360.0,North America,1,Champions
+CUST-0255,2,15,34337.0,North America,2,Loyal High-Value
+CUST-0182,8,15,34093.5,North America,2,Loyal High-Value
+CUST-0037,45,14,33955.5,Europe,0,Growth Potential
+CUST-0115,4,16,33875.5,North America,2,Loyal High-Value
+CUST-0039,30,21,33864.5,North America,1,Champions
+CUST-0074,59,15,33734.5,North America,0,Growth Potential
+CUST-0254,5,19,33665.0,North America,2,Loyal High-Value
+CUST-0207,1,22,33546.5,North America,2,Loyal High-Value
+CUST-0204,8,20,33534.0,Europe,1,Champions
+CUST-0095,37,21,33319.5,Europe,1,Champions
+CUST-0046,26,19,33300.0,North America,1,Champions
+CUST-0089,20,14,33076.0,Asia Pacific,0,Growth Potential
+CUST-0145,4,16,32919.0,North America,2,Loyal High-Value
+CUST-0058,22,20,32852.5,North America,1,Champions
+CUST-0098,29,16,32835.5,Europe,0,Growth Potential
+CUST-0158,2,23,32825.0,North America,2,Loyal High-Value
+CUST-0009,12,15,32817.0,Europe,0,Growth Potential
+CUST-0227,8,15,32694.0,North America,2,Loyal High-Value
+CUST-0017,23,17,32339.5,North America,1,Champions
+CUST-0028,37,20,32296.5,North America,1,Champions
+CUST-0092,29,21,32274.5,North America,1,Champions
+CUST-0171,67,18,31977.5,North America,1,Champions
+CUST-0019,30,16,31849.5,Asia Pacific,0,Growth Potential
+CUST-0075,17,18,31773.5,North America,1,Champions
+CUST-0221,66,18,31723.5,North America,1,Champions
+CUST-0230,33,12,31657.0,North America,0,Growth Potential
+CUST-0084,11,14,31583.0,Europe,0,Growth Potential
+CUST-0029,22,15,31504.5,North America,0,Growth Potential
+CUST-0079,15,18,31463.0,North America,1,Champions
+CUST-0072,1,21,31312.5,Europe,2,Loyal High-Value
+CUST-0048,8,15,31207.5,North America,2,Loyal High-Value
+CUST-0126,18,17,31184.0,Europe,1,Champions
+CUST-0016,1,21,31094.5,Europe,2,Loyal High-Value
+CUST-0097,1,16,30705.0,North America,2,Loyal High-Value
+CUST-0233,82,16,30623.0,North America,0,Growth Potential
+CUST-0077,2,19,30215.5,Europe,2,Loyal High-Value
+CUST-0164,11,20,30050.0,Europe,1,Champions
+CUST-0018,1,17,29801.5,North America,2,Loyal High-Value
+CUST-0253,7,18,29632.5,North America,2,Loyal High-Value
+CUST-0042,43,13,29526.5,North America,0,Growth Potential
+CUST-0030,7,16,29436.0,North America,2,Loyal High-Value
+CUST-0195,17,17,28993.0,North America,0,Growth Potential
+CUST-0066,18,18,28909.5,North America,1,Champions
+CUST-0003,53,12,28834.5,Asia Pacific,0,Growth Potential
+CUST-0192,58,16,28795.0,Europe,0,Growth Potential
+CUST-0218,13,18,28230.5,North America,1,Champions
+CUST-0050,30,16,28138.5,North America,0,Growth Potential
+CUST-0111,15,14,28054.0,North America,0,Growth Potential
+CUST-0151,18,17,28043.5,Europe,0,Growth Potential
+CUST-0008,29,13,27927.5,Europe,0,Growth Potential
+CUST-0239,3,15,27897.0,Asia Pacific,2,Loyal High-Value
+CUST-0235,7,15,27837.5,North America,2,Loyal High-Value
+CUST-0147,1,17,27626.0,Europe,2,Loyal High-Value
+CUST-0020,11,15,27522.0,Europe,0,Growth Potential
+CUST-0244,11,13,27457.5,North America,0,Growth Potential
+CUST-0045,36,14,27433.0,North America,0,Growth Potential
+CUST-0005,47,15,27289.0,North America,0,Growth Potential
+CUST-0065,34,21,27263.0,North America,1,Champions
+CUST-0201,3,16,27236.0,Europe,2,Loyal High-Value
+CUST-0051,10,18,27227.5,North America,2,Loyal High-Value
+CUST-0184,20,17,27009.5,North America,0,Growth Potential
+CUST-0014,13,19,26820.5,Europe,1,Champions
+CUST-0100,2,12,26681.0,North America,2,Loyal High-Value
+CUST-0056,7,16,26643.0,North America,2,Loyal High-Value
+CUST-0023,13,15,26606.5,North America,0,Growth Potential
+CUST-0040,4,19,26573.0,Europe,2,Loyal High-Value
+CUST-0194,33,20,26191.5,North America,1,Champions
+CUST-0208,1,17,26092.0,Europe,2,Loyal High-Value
+CUST-0216,23,16,26083.0,North America,0,Growth Potential
+CUST-0013,47,13,26026.5,Europe,0,Growth Potential
+CUST-0112,7,19,25909.0,North America,2,Loyal High-Value
+CUST-0157,4,18,25868.5,North America,2,Loyal High-Value
+CUST-0198,20,17,25800.0,North America,0,Growth Potential
+CUST-0256,11,14,25350.0,North America,0,Growth Potential
+CUST-0165,19,18,25062.5,Latin America,0,Growth Potential
+CUST-0104,52,15,25038.0,Europe,0,Growth Potential
+CUST-0101,15,14,25023.0,North America,0,Growth Potential
+CUST-0197,23,14,24955.5,North America,0,Growth Potential
+CUST-0043,30,11,24849.0,Europe,0,Growth Potential
+CUST-0093,23,17,24824.0,Europe,0,Growth Potential
+CUST-0002,70,16,24782.0,Europe,0,Growth Potential
+CUST-0179,37,17,24693.0,Europe,0,Growth Potential
+CUST-0187,60,15,24681.5,North America,0,Growth Potential
+CUST-0196,23,13,24623.5,Asia Pacific,0,Growth Potential
+CUST-0076,19,16,24519.5,North America,0,Growth Potential
+CUST-0144,2,19,24417.5,Europe,2,Loyal High-Value
+CUST-0193,13,15,24201.0,Asia Pacific,0,Growth Potential
+CUST-0228,46,12,24054.0,Europe,0,Growth Potential
+CUST-0081,21,16,24014.5,North America,0,Growth Potential
+CUST-0123,7,14,23999.0,North America,0,Growth Potential
+CUST-0069,4,13,23844.0,North America,2,Loyal High-Value
+CUST-0011,10,15,23596.0,Asia Pacific,0,Growth Potential
+CUST-0102,3,17,23377.5,North America,2,Loyal High-Value
+CUST-0024,17,16,23221.0,Europe,0,Growth Potential
+CUST-0238,35,13,23178.0,North America,0,Growth Potential
+CUST-0186,40,15,23011.5,North America,0,Growth Potential
+CUST-0172,28,17,22962.0,North America,0,Growth Potential
+CUST-0212,9,15,22839.0,Europe,0,Growth Potential
+CUST-0027,58,15,22660.5,Asia Pacific,0,Growth Potential
+CUST-0224,16,17,22583.5,North America,0,Growth Potential
+CUST-0060,4,12,22313.0,Europe,2,Loyal High-Value
+CUST-0082,12,21,22085.0,North America,1,Champions
+CUST-0078,3,17,22003.5,North America,2,Loyal High-Value
+CUST-0225,53,15,21924.5,Asia Pacific,0,Growth Potential
+CUST-0031,20,19,21895.5,Europe,0,Growth Potential
+CUST-0012,15,17,21894.5,Europe,0,Growth Potential
+CUST-0117,17,17,21770.5,North America,0,Growth Potential
+CUST-0135,8,15,21719.0,Asia Pacific,0,Growth Potential

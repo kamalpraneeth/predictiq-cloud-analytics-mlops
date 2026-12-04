@@ -1,0 +1,64 @@
+"""ETL execution and pipeline history endpoints."""
+
+from typing import List
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user, require_roles
+from app.core.database import get_db
+from app.core.exceptions import NotFoundError
+from app.models.dataset import Dataset
+from app.models.etl_run import ETLRun
+from app.models.user import User
+from app.schemas.dataset import ETLRunOut, ETLTriggerRequest
+from app.services import etl_service
+
+router = APIRouter(prefix="/etl", tags=["ETL Pipelines"])
+
+
+def _enrich(db: Session, run: ETLRun) -> ETLRunOut:
+    ds = db.query(Dataset).filter(Dataset.id == run.dataset_id).first()
+    out = ETLRunOut.model_validate(run)
+    out.dataset_name = ds.name if ds else f"Dataset #{run.dataset_id}"
+    return out
+
+
+@router.post("/run", response_model=ETLRunOut)
+def run_etl(
+    payload: ETLTriggerRequest,
+    user: User = Depends(require_roles(["admin", "analyst"])),
+    db: Session = Depends(get_db),
+) -> ETLRunOut:
+    run = etl_service.execute_etl_for_dataset(
+        db, payload.dataset_id, user=user, load_mode=payload.load_mode
+    )
+    return _enrich(db, run)
+
+
+@router.get("/runs", response_model=List[ETLRunOut])
+def list_etl_runs(
+    limit: int = Query(default=40, ge=1, le=200),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[ETLRunOut]:
+    runs = db.query(ETLRun).order_by(ETLRun.started_at.desc()).limit(limit).all()
+    ds_map = {d.id: d.name for d in db.query(Dataset).all()}
+    items = []
+    for r in runs:
+        out = ETLRunOut.model_validate(r)
+        out.dataset_name = ds_map.get(r.dataset_id, f"Dataset #{r.dataset_id}")
+        items.append(out)
+    return items
+
+
+@router.get("/runs/{run_id}", response_model=ETLRunOut)
+def get_etl_run(
+    run_id: int,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ETLRunOut:
+    run = db.query(ETLRun).filter(ETLRun.id == run_id).first()
+    if not run:
+        raise NotFoundError(f"ETL run id={run_id} not found.")
+    return _enrich(db, run)

@@ -1,0 +1,451 @@
+{
+  "public_datasets": {
+    "ibm_telco_churn": {
+      "name": "IBM Sample Data - Telco Customer Churn",
+      "license": "Public sample dataset provided by IBM Cognos Analytics",
+      "rows_raw": 7043,
+      "rows_clean": 7043,
+      "quality_after": {
+        "overall_score": 97.72,
+        "completeness_score": 100.0,
+        "uniqueness_score": 100.0,
+        "validity_score": 100.0,
+        "consistency_score": 84.82,
+        "missing_cells": 0,
+        "missing_pct": 0.0,
+        "duplicate_rows": 0,
+        "duplicate_pct": 0.0,
+        "outlier_count": 1069,
+        "outlier_pct": 15.18,
+        "type_issues": [],
+        "schema_errors": [],
+        "column_stats": [
+          {
+            "column": "customer_id",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 7043
+          },
+          {
+            "column": "region",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          },
+          {
+            "column": "plan_tier",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 3
+          },
+          {
+            "column": "contract_type",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 3
+          },
+          {
+            "column": "payment_method",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 4
+          },
+          {
+            "column": "tenure_months",
+            "dtype": "int64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 73
+          },
+          {
+            "column": "monthly_charges",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1585
+          },
+          {
+            "column": "total_charges",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 6531
+          },
+          {
+            "column": "support_tickets",
+            "dtype": "int64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2
+          },
+          {
+            "column": "login_frequency_30d",
+            "dtype": "int64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          },
+          {
+            "column": "payment_delay_days",
+            "dtype": "int64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          },
+          {
+            "column": "auto_pay",
+            "dtype": "bool",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2
+          },
+          {
+            "column": "churned",
+            "dtype": "int64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2
+          },
+          {
+            "column": "is_outlier",
+            "dtype": "bool",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          },
+          {
+            "column": "avg_monthly_spend",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 4578
+          },
+          {
+            "column": "tickets_per_year",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 51
+          },
+          {
+            "column": "engagement_health_index",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          }
+        ],
+        "formula_notes": "Data Quality Score (0-100) = 0.35 * Completeness + 0.20 * Uniqueness + 0.30 * Validity + 0.15 * Consistency; Outlier Rate reported separately."
+      },
+      "models": [
+        {
+          "algorithm": "LogisticRegression",
+          "val_roc_auc": 0.849,
+          "test_roc_auc": 0.8386,
+          "test_pr_auc": 0.645,
+          "test_f1": 0.6127
+        },
+        {
+          "algorithm": "RandomForest",
+          "val_roc_auc": 0.8495,
+          "test_roc_auc": 0.8405,
+          "test_pr_auc": 0.6498,
+          "test_f1": 0.6174
+        },
+        {
+          "algorithm": "XGBoost",
+          "val_roc_auc": 0.8512,
+          "test_roc_auc": 0.8391,
+          "test_pr_auc": 0.6527,
+          "test_f1": 0.6148
+        }
+      ]
+    },
+    "uci_online_retail": {
+      "name": "UCI ML Repository - Online Retail (ID 352)",
+      "license": "CC BY 4.0 (UCI Machine Learning Repository, Dr Daqing Chen)",
+      "rows_raw": 15000,
+      "rows_clean": 15000,
+      "quality_after": {
+        "overall_score": 96.26,
+        "completeness_score": 100.0,
+        "uniqueness_score": 100.0,
+        "validity_score": 97.5,
+        "consistency_score": 80.09,
+        "missing_cells": 0,
+        "missing_pct": 0.0,
+        "duplicate_rows": 0,
+        "duplicate_pct": 0.0,
+        "outlier_count": 2987,
+        "outlier_pct": 19.91,
+        "type_issues": [
+          "Column 'product_id' contains mixed numeric/string entries (90% numeric)."
+        ],
+        "schema_errors": [],
+        "column_stats": [
+          {
+            "column": "order_id",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 15000
+          },
+          {
+            "column": "order_date",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 304
+          },
+          {
+            "column": "customer_id",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 3131
+          },
+          {
+            "column": "product_id",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2667
+          },
+          {
+            "column": "product",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2687
+          },
+          {
+            "column": "category",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          },
+          {
+            "column": "region",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 4
+          },
+          {
+            "column": "quantity",
+            "dtype": "int64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 96
+          },
+          {
+            "column": "unit_price",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 252
+          },
+          {
+            "column": "discount_pct",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          },
+          {
+            "column": "revenue",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1038
+          },
+          {
+            "column": "payment_method",
+            "dtype": "object",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1
+          },
+          {
+            "column": "is_outlier",
+            "dtype": "bool",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2
+          },
+          {
+            "column": "gross_amount",
+            "dtype": "float64",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 1038
+          },
+          {
+            "column": "order_year",
+            "dtype": "int32",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2
+          },
+          {
+            "column": "order_month",
+            "dtype": "int32",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 12
+          },
+          {
+            "column": "day_of_week",
+            "dtype": "int32",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 6
+          },
+          {
+            "column": "is_weekend",
+            "dtype": "bool",
+            "missing_count": 0,
+            "missing_pct": 0.0,
+            "unique_count": 2
+          }
+        ],
+        "formula_notes": "Data Quality Score (0-100) = 0.35 * Completeness + 0.20 * Uniqueness + 0.30 * Validity + 0.15 * Consistency; Outlier Rate reported separately."
+      },
+      "forecasting_models": [
+        {
+          "algorithm": "SeasonalNaive",
+          "val_rmse": 558.5,
+          "test_rmse": 585.63,
+          "test_wape": 32.61,
+          "walk_forward_rmse": 636.1
+        },
+        {
+          "algorithm": "MovingAverage",
+          "val_rmse": 576.29,
+          "test_rmse": 723.25,
+          "test_wape": 44.93,
+          "walk_forward_rmse": 573.61
+        },
+        {
+          "algorithm": "Ridge",
+          "val_rmse": 425.58,
+          "test_rmse": 658.11,
+          "test_wape": 38.74,
+          "walk_forward_rmse": 485.82
+        },
+        {
+          "algorithm": "RandomForest",
+          "val_rmse": 453.51,
+          "test_rmse": 707.64,
+          "test_wape": 41.91,
+          "walk_forward_rmse": 493.65
+        },
+        {
+          "algorithm": "XGBoost",
+          "val_rmse": 477.83,
+          "test_rmse": 806.52,
+          "test_wape": 51.35,
+          "walk_forward_rmse": 495.38
+        }
+      ],
+      "segmentation": {
+        "silhouette_score": 0.3126,
+        "inertia": 3357.5,
+        "n_clusters": 4,
+        "customers_clustered": 3131
+      }
+    }
+  },
+  "synthetic_demo_datasets": {
+    "churn": [
+      {
+        "algorithm": "LogisticRegression",
+        "val_roc_auc": 0.755,
+        "test_roc_auc": 0.7627,
+        "test_pr_auc": 0.502
+      },
+      {
+        "algorithm": "RandomForest",
+        "val_roc_auc": 0.7429,
+        "test_roc_auc": 0.7348,
+        "test_pr_auc": 0.4657
+      },
+      {
+        "algorithm": "XGBoost",
+        "val_roc_auc": 0.7143,
+        "test_roc_auc": 0.7146,
+        "test_pr_auc": 0.4823
+      }
+    ],
+    "forecasting": [
+      {
+        "algorithm": "SeasonalNaive",
+        "val_rmse": 15101.96,
+        "test_rmse": 13602.04,
+        "test_wape": 45.96,
+        "walk_forward_rmse": 16426.4
+      },
+      {
+        "algorithm": "MovingAverage",
+        "val_rmse": 12089.53,
+        "test_rmse": 10537.74,
+        "test_wape": 36.01,
+        "walk_forward_rmse": 13010.61
+      },
+      {
+        "algorithm": "Ridge",
+        "val_rmse": 11019.58,
+        "test_rmse": 9272.34,
+        "test_wape": 31.19,
+        "walk_forward_rmse": 12309.96
+      },
+      {
+        "algorithm": "RandomForest",
+        "val_rmse": 11261.66,
+        "test_rmse": 9000.59,
+        "test_wape": 31.25,
+        "walk_forward_rmse": 12325.55
+      },
+      {
+        "algorithm": "XGBoost",
+        "val_rmse": 11713.31,
+        "test_rmse": 9223.96,
+        "test_wape": 32.36,
+        "walk_forward_rmse": 12937.4
+      }
+    ],
+    "segmentation": {
+      "silhouette_score": 0.2993,
+      "inertia": 376.46,
+      "n_clusters": 3,
+      "customers_clustered": 260
+    },
+    "anomaly": {
+      "transactions_scored": 1000,
+      "anomalies_detected": 50,
+      "anomaly_rate_pct": 5.0,
+      "contamination_param": 0.05,
+      "mean_anomaly_score": -0.161,
+      "max_anomaly_score": 0.1527,
+      "precision_vs_benchmark": 0.9,
+      "recall_vs_benchmark": 1.0,
+      "f1_vs_benchmark": 0.9474
+    }
+  },
+  "independent_anomaly_benchmark": {
+    "benchmark_dataset": "UCI/WDBC Breast Cancer (sklearn.datasets.load_breast_cancer, rare-class split)",
+    "total_rows": 397,
+    "true_anomalies": 40,
+    "contamination": 0.1008,
+    "roc_auc": 0.9318,
+    "precision": 0.6,
+    "recall": 0.6,
+    "f1": 0.6
+  }
+}

@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+npm-debug.log*
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.tfvars
+!infrastructure/terraform/terraform.tfvars.example
+
+# Local Databases, Data & Artifacts
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/synthetic/*
+!data/synthetic/.gitkeep
+data/models/*
+!data/models/.gitkeep
+data/exports/*
+!data/exports/.gitkeep
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/_pytest_tmp/
+data/public_cache/
+data/*.sqlite
+data/*.sqlite3
+mlruns/
+mlartifacts/
+*.mlflow
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

@@ -1,0 +1,56 @@
+# Pinned Backend, ML, MLOps, Testing, and Security Dependencies
+# Verified compatible with Python 3.11 (Docker) and Python 3.12 (Windows local)
+
+# Web & API
+fastapi==0.165.1
+uvicorn[standard]==0.34.2
+pydantic==2.14.4
+pydantic-settings==2.8.1
+email-validator==2.2.0
+python-multipart==0.0.34
+httpx==0.28.1
+prometheus-client==0.21.1
+
+# Database & Migrations
+sqlalchemy==2.0.40
+alembic==1.15.2
+psycopg2-binary==2.9.10
+
+# Authentication & Security
+pyjwt[crypto]==2.15.1
+pwdlib[argon2]==0.2.1
+python-json-logger==3.3.0
+python-dotenv==1.2.4
+
+# Data Analytics & Validation
+pandas==2.2.3
+numpy==2.0.2
+scipy==1.15.2
+matplotlib==3.10.1
+openpyxl==3.1.5
+pandera==0.23.1
+reportlab==4.3.1
+pyarrow==26.0.1
+
+# Machine Learning & Explainable AI
+scikit-learn==1.6.1
+xgboost==2.1.4
+shap==0.47.1
+joblib==1.4.2
+
+# MLOps & Monitoring
+mlflow==3.18.0
+evidently==0.6.7
+
+# Scheduling & Cloud Storage
+apscheduler==3.11.0
+boto3==1.37.29
+
+# Testing & Security Tooling
+pytest==9.2.0
+pytest-cov==7.1.0
+moto==5.1.3
+ruff==0.11.4
+bandit==1.8.3
+pip-audit==2.9.0
+pyasn1==0.6.5

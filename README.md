@@ -1,0 +1,157 @@
+# PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform
+
+**Developer:** Batchu Kamal Praneeth  
+**Repository:** `predictiq-cloud-analytics-mlops`
+
+PredictIQ is an end-to-end enterprise analytics, machine learning, data engineering, MLOps, and Business Intelligence platform engineered to run locally on **Windows CPU-only environments with zero paid cloud subscriptions or API keys**, while providing verified multi-container Docker, PostgreSQL 16, AWS/Terraform IaC, Kubernetes manifests, Prometheus/Grafana observability, and Microsoft Power BI assets.
+
+---
+
+## Visual Overview (Playwright Chromium Captures)
+
+![Executive Overview](docs/screenshots/02_executive_overview.png)
+
+````carousel
+![Churn Prediction & Real-Time SHAP Scoring](docs/screenshots/05_churn_prediction.png)
+<!-- slide -->
+![Sales Analytics & Dimensional Breakdown](docs/screenshots/04_sales_analytics.png)
+<!-- slide -->
+![Sales Forecasting & Confidence Intervals](docs/screenshots/06_sales_forecasting.png)
+<!-- slide -->
+![Model Monitoring & Evidently Drift Audit](docs/screenshots/10_model_monitoring.png)
+<!-- slide -->
+![Grounded AI Business Assistant](docs/screenshots/11_ai_assistant.png)
+<!-- slide -->
+![Microsoft Power BI & Enterprise Reports](docs/screenshots/12_reports_powerbi.png)
+````
+
+---
+
+## Key Platform Capabilities
+
+| Domain | Implemented Modules & Evidence |
+| :--- | :--- |
+| **Security & Backend API** | FastAPI + Pydantic v2 + SQLAlchemy 2.0 + Alembic migrations; `pwdlib` Argon2id hashing, `PyJWT` (`pyjwt[crypto]`) HS256 JWT auth, RBAC (`admin`, `analyst`, `viewer`), auth rate limiting, production `SECRET_KEY` validator, disabled-by-default production demo accounts (`ENABLE_DEMO_ACCOUNTS=false`), DNS-resolved SSRF guard, upload path-traversal protection, `SensitiveDataFilter` JSON logging (`47` OpenAPI endpoints) |
+| **Data Engineering & Warehouse** | CSV/Excel/JSON/REST upload, SHA-256 dataset versioning (`v1`, `v2`), Pandera schema validation, weighted quality scoring, idempotent incremental ETL into Kimball Star Schema (`dim_date`, `dim_region`, `dim_product`, `dim_customer`, `fact_sales`), APScheduler automation, adapters for **IBM Telco Churn** & **UCI Online Retail (CC BY 4.0)** |
+| **BI Analytics & Statistical EDA** | Cross-dialect CTE + Window Function SQL warehouse queries (`RANK()`, running totals, 3-month moving averages, retention cohorts), dynamic Executive/Sales/Customer filters, thread-safe TTL cache + SQL aggregate churn stats, SciPy Mann-Whitney U & Pearson correlation tests |
+| **Machine Learning & SHAP XAI** | Leakage-free validation-selected Churn (`LogisticRegression`, `RandomForest`, `XGBoost` + ROC/PR curves), 5-model Sales Forecasting (`SeasonalNaive`, `MovingAverage`, `Ridge`, `RandomForest`, `XGBoost` + walk-forward RMSE & causal Fourier seasonality), RFM K-Means Segmentation, Isolation Forest Anomaly Detection (+ independent WDBC benchmark), cached SHAP `LinearExplainer` / `TreeExplainer` |
+| **MLOps & Monitoring** | DB-backed MLflow `3.18.0` tracking (`data/mlflow.db`) & Model Registry, evaluation-guarded promotion & 1-click Champion Rollback ledger, Evidently AI `DataDriftPreset` + PSI + KS + Wasserstein drift & F1 degradation checks, covariate shift simulation |
+| **Grounded AI Assistant & Exports** | Parameterized read-only SQL/ML analyst with prompt/SQL-injection guardrails, unsupported-domain boundaries, optional local Ollama (`llama3.2:1b`) & deterministic fallback; ReportLab PDF, Excel, CSV, JSON exports |
+| **Microsoft Power BI Module** | Free Power BI Desktop ready (`powerbi/`): PostgreSQL 16 reporting views (`9` `vw_pbi_*` views tested live), Power Query M scripts, DAX measures/time intelligence, data model spec, dashboard guide, and `9` star-schema CSVs + `predictiq_star_schema.xlsx` |
+| **DevOps, Cloud & Observability** | 6-service Docker Compose (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`), GitHub Actions CI/CD, Terraform AWS IaC (validated via `terraform validate`), Kubernetes YAML (`7` resource specs), Prometheus `/api/v1/metrics` |
+
+---
+
+## Verified ML Evaluations (Public Datasets vs Synthetic Demos Separated)
+
+All metrics below are directly observed outputs stored in [docs/evaluation_comparison.json](docs/evaluation_comparison.json) and `scripts/train_all_models.py`:
+
+### 1. Public Benchmark Datasets (`scripts/evaluate_public_and_independent.py`)
+- **IBM Sample Telco Customer Churn (`7,043` rows, `quality = 97.72%`):**
+  - `XGBoost` (selected by validation `val_roc_auc = 0.8512`): `test ROC-AUC = 0.8391`, `PR-AUC = 0.6527`, `F1 = 0.6148`
+  - `RandomForest` (`val_roc_auc = 0.8495`): `test ROC-AUC = 0.8405`, `PR-AUC = 0.6498`, `F1 = 0.6174`
+  - `LogisticRegression` (`val_roc_auc = 0.8490`): `test ROC-AUC = 0.8386`, `PR-AUC = 0.6450`, `F1 = 0.6127`
+- **UCI ML Repository Online Retail ID 352 (`15,000` sampled rows, CC BY 4.0, `quality = 96.26%`, zero fabricated cost/profit):**
+  - Sales Forecasting (`val_rmse` selection): `Ridge` (`val_rmse = 425.58`, `test_rmse = 658.11`, `WAPE = 38.74%`, `Walk-Forward RMSE = 485.82`) vs `RandomForest` (`val = 453.51`), `XGBoost` (`val = 477.83`), `SeasonalNaive` (`val = 558.50`), `MovingAverage` (`val = 576.29`)
+  - Customer Segmentation (RFM K-Means across `3,131` customers): Optimal `k = 4`, `Silhouette Score = 0.3126`, `Inertia = 3357.5`
+- **Independent External Anomaly Benchmark (`UCI/WDBC Breast Cancer` rare-class split, `397` rows, `40` true outliers):**
+  - `IsolationForest` (`contamination = 0.1008`): `ROC-AUC = 0.9318`, `Precision = 0.60`, `Recall = 0.60`, `F1 = 0.60`
+
+### 2. Clearly Labeled `[SYNTHETIC DEMO]` Datasets (`data/predictiq.db` + `data/mlflow.db`)
+- **Customer Churn (`1,200` rows; `780` train / `180` val / `240` test):**
+  - `LogisticRegression` (`val_roc_auc = 0.7550`, Champion): `test ROC-AUC = 0.7627`, `PR-AUC = 0.5020`, `Recall = 0.7500`, `F1 = 0.4828`
+  - `RandomForest` (`val_roc_auc = 0.7429`): `test ROC-AUC = 0.7348`, `PR-AUC = 0.4657`, `F1 = 0.4848`
+  - `XGBoost` (`val_roc_auc = 0.7143`): `test ROC-AUC = 0.7146`, `PR-AUC = 0.4823`, `F1 = 0.4756`
+- **Sales Forecasting (`270` train / `58` val / `58` test days):**
+  - `Ridge` (`val_rmse = 11019.58`, Champion): `test RMSE = 9272.34`, `MAE = 7131.71`, `WAPE = 31.19%`, `Walk-Forward RMSE = 12309.96`
+  - `RandomForest` (`val_rmse = 11261.66`): `test RMSE = 9000.59`, `WAPE = 31.25%`, `Walk-Forward RMSE = 12325.55`
+  - `XGBoost` (`val_rmse = 11713.31`): `test RMSE = 9223.96`, `WAPE = 32.36%`, `Walk-Forward RMSE = 12937.40`
+  - Baselines: `MovingAverage` (`val_rmse = 12089.53`, `test RMSE = 10537.74`), `SeasonalNaive` (`val_rmse = 15101.96`, `test RMSE = 13602.04`)
+- **Customer Segmentation (K-Means RFM, `260` customers):** Optimal `k = 3`, `Silhouette Score = 0.2993`, `Inertia = 376.46`
+- **Anomaly Detection (Isolation Forest, `1,000` transactions):** `50` flagged (`5.0%`), `F1 vs benchmark = 0.9474` (`Precision = 0.90`, `Recall = 1.00`)
+- **Evidently Drift Baseline (`customer_churn`):** `drift_share = 0.00%`, `avg_psi = 0.0228`, `retraining_recommended = False`
+
+---
+
+## Live HTTP Concurrency Benchmarks & Optimization (`uvicorn`)
+
+Measured live against single-worker `uvicorn app.main:app` across concurrency levels `1, 5, 10, 20` ([docs/perf_baseline.json](docs/perf_baseline.json) vs [docs/perf_optimized.json](docs/perf_optimized.json)) after adding thread-safe analytics TTL caching, tuple-based DataFrame loading, SQL-level churn aggregations, mtime-keyed pipeline caching, and cached zero-baseline SHAP explainers:
+
+| Endpoint | Concurrency | Baseline `p50 / p95 (ms)` | Optimized `p50 / p95 (ms)` | Throughput (`RPS`) | Errors |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `GET /api/v1/health` | `1` / `20` | `2.99 / 3.85` · `23.07 / 87.83` | `3.48 / 4.55` · `29.50 / 63.38` | `283.63` · `523.04` | `0.0%` |
+| `GET /api/v1/analytics/executive` | `1` / `20` | `113.90 / 190.55` · `9952.71 / 18353.60` | **`4.05 / 5.94` · `61.65 / 86.24`** | `7.58 -> 237.20` · **`1.59 -> 299.79`** | `0.0%` |
+| `GET /api/v1/analytics/sales` | `1` / `20` | `106.26 / 188.11` · `9105.94 / 14725.46` | **`4.28 / 5.22` · `81.16 / 168.98`** | `8.77 -> 228.38` · **`1.87 -> 200.47`** | `0.0%` |
+| `GET /api/v1/predictions/latest/churn_prediction` | `1` / `20` | `6.65 / 7.72` · `129.19 / 179.33` | `7.13 / 7.91` · `121.38 / 171.01` | `140.56` · `147.06` | `0.0%` |
+| `POST /api/v1/predictions/churn/single` | `1` / `10` | `19.48 / 21.13` · `183.50 / 299.44` | `17.30 / 23.58` · `155.60 / 185.81` | `54.63` · `62.37` | `0.0%` |
+
+---
+
+## Automated QA, Security & Infrastructure Verification
+
+- **Backend + ML Pytest Suite (`pytest --cov`):** `23 / 23` passed, **`87%` total code coverage** (`3,744` statements, `494` missed)
+- **Frontend Tests & Build:** `tsc --noEmit` (`0` errors), Vitest `5 / 5` passed, Vite production bundle compiled cleanly
+- **Playwright Chromium E2E (`tests/e2e/verify_ui_e2e.py`):** `16 / 16` routes verified, interactive region filter, single-customer churn SHAP form, ZIP/XLSX/PDF report downloads, factual/unsupported/injection AI assistant checks, dark/light theme toggle, `13` screenshots captured, `0` page errors, `0` 4xx/500 responses
+- **Static & Security Scans:** Ruff `All checks passed!`; Bandit `0` High / `0` Medium severity issues across `7,755` LOC (`7` Low notes); **`pip-audit` `0` CVEs** across `backend/requirements.txt` (down from `57`); **`npm audit --omit=dev` `0` production vulnerabilities** (`3` dev-only advisories in `vitest`/`tinypool`, excluded from production bundle); `0` hardcoded secrets in repository scan
+- **Docker Compose & Power BI Live Stack:** All `6` services (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`) booted & probed (`HTTP 200`, Prometheus backend target `up`), demo login rejected in production (`401`), PostgreSQL user registration & star schema persisted across container restarts, and all `9` Power BI views (`vw_pbi_*`) executed cleanly on live PostgreSQL 16
+- **IaC & Manifests:** Terraform `1.11.2` (`fmt -check`, `init -backend=false`, `validate`) passed with zero billable resources applied; `7` Kubernetes resource manifests validated cleanly via PyYAML
+
+---
+
+## Quick Start (Windows Local Development, Zero Paid Services)
+
+### 1. Backend & Seeded Warehouse Setup
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+
+Set-Location backend
+..\.venv\Scripts\python.exe -m alembic upgrade head
+Set-Location ..
+
+.\.venv\Scripts\python.exe scripts\seed_demo_data.py
+.\.venv\Scripts\python.exe scripts\train_all_models.py
+```
+
+### 2. Run API & Frontend Locally
+```powershell
+# Terminal 1: FastAPI (http://127.0.0.1:8000 | Swagger: /docs)
+Set-Location backend
+..\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000
+
+# Terminal 2: React + Vite SPA (http://localhost:5173)
+Set-Location frontend
+npm install
+npm run dev
+```
+Or launch cleanly using `.\scripts\start_local.ps1`.
+
+### 3. Local Development Demonstration Credentials (Disabled in Production)
+| Role | Email | Password | Permissions |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin@predictiq.ai` | `PredictIQ#Admin2026` | Full RBAC, Model Promotion/Rollback, Users & Settings |
+| **Analyst** | `analyst@predictiq.ai` | `PredictIQ#Analyst2026` | Uploads, ETL, ML Training, Predictions, Drift Monitoring |
+| **Viewer** | `viewer@predictiq.ai` | `PredictIQ#Viewer2026` | Read-Only BI Dashboards, AI Assistant & Exports |
+
+> [!IMPORTANT]
+> When running Docker Compose (`APP_ENV=production`), set a strong non-default `SECRET_KEY` (32+ chars) in `.env` or your environment and register users via `/api/v1/auth/register`; demo seeding stays disabled unless `ENABLE_DEMO_ACCOUNTS=true`. Override `POSTGRES_PORT`, `BACKEND_PORT`, or `FRONTEND_PORT` if local ports are occupied.
+
+---
+
+## Docker Compose & Optional Cloud Deployment
+
+```bash
+# Set strong non-default SECRET_KEY first (e.g. export SECRET_KEY="...")
+docker compose up -d --build
+
+# Full MLOps & Observability profiles (MLflow UI :5000, Prometheus :9090, Grafana :3001)
+docker compose --profile mlops --profile monitoring up -d --build
+```
+
+- Architecture & Mermaid Diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Requirements Traceability Matrix: [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md)
+- Project Status Tracker: [PROJECT_STATUS.md](PROJECT_STATUS.md)
+- Optional AWS Terraform & EC2 Deployment: [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md)
+- Power BI Free Data Model & Dashboard Setup: [powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)
+- 5-Minute Interview Demo Script: [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
+- Troubleshooting Guide: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)

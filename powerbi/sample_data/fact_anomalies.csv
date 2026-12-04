@@ -1,0 +1,1001 @@
+transaction_id,timestamp,customer_id,category,region,amount,quantity,anomaly_score,is_anomaly,is_synthetic
+ANM-10000,2026-10-10T01:20:00,CUST-0113,Enterprise SaaS,Latin America,11634.91,17,0.091,True,True
+ANM-10001,2026-10-14T08:00:00,CUST-0067,Security Suites,North America,276.42,6,-0.1716,False,True
+ANM-10002,2026-11-14T13:11:00,CUST-0178,Security Suites,Latin America,130.25,6,-0.1261,False,True
+ANM-10003,2026-11-02T17:53:00,CUST-0038,Cloud Infrastructure,Asia Pacific,327.12,6,-0.2027,False,True
+ANM-10004,2026-10-19T19:59:00,CUST-0159,Analytics Modules,Latin America,201.07,5,-0.1326,False,True
+ANM-10005,2026-11-26T09:45:00,CUST-0034,Data Hardware,Asia Pacific,273.61,5,-0.1848,False,True
+ANM-10006,2026-10-22T11:27:00,CUST-0253,Data Hardware,North America,315.81,4,-0.2248,False,True
+ANM-10007,2026-11-28T13:06:00,CUST-0167,Data Hardware,Latin America,129.27,1,-0.0946,False,True
+ANM-10008,2026-10-10T15:17:00,CUST-0037,Security Suites,North America,135.83,3,-0.1986,False,True
+ANM-10009,2026-10-27T20:56:00,CUST-0250,Data Hardware,Latin America,430.58,5,-0.1772,False,True
+ANM-10010,2026-11-04T16:12:00,CUST-0150,Data Hardware,North America,247.77,5,-0.1998,False,True
+ANM-10011,2026-11-05T00:13:00,CUST-0158,Analytics Modules,Latin America,12314.27,30,0.1095,True,True
+ANM-10012,2026-11-23T08:48:00,CUST-0017,Data Hardware,Europe,508.6,5,-0.172,False,True
+ANM-10013,2026-11-13T23:41:00,CUST-0049,Security Suites,North America,14293.78,42,0.1514,True,True
+ANM-10014,2026-10-21T09:32:00,CUST-0211,Enterprise SaaS,North America,223.04,3,-0.1122,False,True
+ANM-10015,2026-11-02T16:10:00,CUST-0122,Security Suites,Europe,160.09,4,-0.2006,False,True
+ANM-10016,2026-11-02T12:45:00,CUST-0161,Analytics Modules,Latin America,523.06,6,-0.1891,False,True
+ANM-10017,2026-11-22T11:13:00,CUST-0257,Security Suites,Latin America,400.27,2,-0.1941,False,True
+ANM-10018,2026-10-24T16:58:00,CUST-0112,Enterprise SaaS,Asia Pacific,1224.68,2,-0.0684,False,True
+ANM-10019,2026-11-10T18:49:00,CUST-0100,Data Hardware,Asia Pacific,416.17,3,-0.2038,False,True
+ANM-10020,2026-11-23T13:34:00,CUST-0209,Cloud Infrastructure,Europe,408.8,2,-0.1836,False,True
+ANM-10021,2026-10-08T19:26:00,CUST-0018,Security Suites,Latin America,301.33,4,-0.2001,False,True
+ANM-10022,2026-11-04T17:09:00,CUST-0119,Security Suites,Europe,517.61,4,-0.204,False,True
+ANM-10023,2026-11-02T17:35:00,CUST-0223,Enterprise SaaS,Latin America,465.82,5,-0.2085,False,True
+ANM-10024,2026-10-06T19:12:00,CUST-0060,Cloud Infrastructure,Europe,657.5,6,-0.1568,False,True
+ANM-10025,2026-11-12T10:38:00,CUST-0080,Analytics Modules,Europe,247.96,1,-0.1724,False,True
+ANM-10026,2026-10-08T17:14:00,CUST-0123,Analytics Modules,Europe,259.96,2,-0.1922,False,True
+ANM-10027,2026-10-23T20:52:00,CUST-0020,Data Hardware,Asia Pacific,253.79,2,-0.172,False,True
+ANM-10028,2026-10-27T20:25:00,CUST-0019,Cloud Infrastructure,Asia Pacific,510.27,2,-0.1645,False,True
+ANM-10029,2026-11-20T15:17:00,CUST-0066,Security Suites,Latin America,753.03,5,-0.1577,False,True
+ANM-10030,2026-12-01T17:09:00,CUST-0234,Data Hardware,North America,256.63,1,-0.1908,False,True
+ANM-10031,2026-11-08T19:08:00,CUST-0058,Analytics Modules,North America,261.48,1,-0.0891,False,True
+ANM-10032,2026-12-03T19:41:00,CUST-0191,Security Suites,Latin America,392.58,6,-0.1727,False,True
+ANM-10033,2026-11-30T19:08:00,CUST-0111,Data Hardware,Latin America,288.54,6,-0.1874,False,True
+ANM-10034,2026-10-29T18:55:00,CUST-0198,Cloud Infrastructure,North America,557.59,2,-0.1674,False,True
+ANM-10035,2026-10-22T12:01:00,CUST-0086,Security Suites,Latin America,95.73,2,-0.1571,False,True
+ANM-10036,2026-11-24T17:44:00,CUST-0228,Analytics Modules,Europe,209.62,4,-0.2135,False,True
+ANM-10037,2026-10-21T02:23:00,CUST-0097,Security Suites,Latin America,13322.76,33,0.1011,True,True
+ANM-10038,2026-10-08T18:53:00,CUST-0206,Analytics Modules,Latin America,92.19,6,-0.1028,False,True
+ANM-10039,2026-10-20T18:44:00,CUST-0217,Security Suites,Asia Pacific,194.42,3,-0.1934,False,True
+ANM-10040,2026-10-18T20:08:00,CUST-0113,Security Suites,North America,199.67,1,-0.1471,False,True
+ANM-10041,2026-10-23T15:56:00,CUST-0174,Enterprise SaaS,Latin America,295.71,3,-0.2223,False,True
+ANM-10042,2026-11-20T14:00:00,CUST-0031,Cloud Infrastructure,North America,609.19,4,-0.187,False,True
+ANM-10043,2026-11-12T10:16:00,CUST-0130,Cloud Infrastructure,Europe,288.65,4,-0.2143,False,True
+ANM-10044,2026-10-08T16:26:00,CUST-0098,Analytics Modules,Asia Pacific,187.36,4,-0.1926,False,True
+ANM-10045,2026-10-25T15:58:00,CUST-0249,Enterprise SaaS,North America,320.11,6,-0.1999,False,True
+ANM-10046,2026-10-18T14:44:00,CUST-0243,Data Hardware,Europe,588.19,5,-0.2009,False,True
+ANM-10047,2026-10-07T16:41:00,CUST-0204,Analytics Modules,Latin America,193.1,2,-0.1891,False,True
+ANM-10048,2026-11-20T19:43:00,CUST-0247,Data Hardware,North America,200.17,3,-0.1871,False,True
+ANM-10049,2026-11-15T09:19:00,CUST-0254,Cloud Infrastructure,Europe,449.08,5,-0.19,False,True
+ANM-10050,2026-10-26T13:18:00,CUST-0200,Enterprise SaaS,North America,292.41,3,-0.2147,False,True
+ANM-10051,2026-12-02T17:59:00,CUST-0155,Cloud Infrastructure,Asia Pacific,471.59,3,-0.2062,False,True
+ANM-10052,2026-10-31T01:40:00,CUST-0054,Enterprise SaaS,North America,6275.81,17,0.095,True,True
+ANM-10053,2026-10-16T18:38:00,CUST-0213,Analytics Modules,Europe,485.86,2,-0.1952,False,True
+ANM-10054,2026-10-28T18:47:00,CUST-0051,Data Hardware,Asia Pacific,186.92,5,-0.1905,False,True
+ANM-10055,2026-11-16T19:49:00,CUST-0049,Analytics Modules,North America,328.11,6,-0.1812,False,True
+ANM-10056,2026-10-22T20:10:00,CUST-0229,Cloud Infrastructure,North America,294.16,5,-0.1037,False,True
+ANM-10057,2026-11-25T15:52:00,CUST-0030,Analytics Modules,Latin America,169.23,2,-0.2021,False,True
+ANM-10058,2026-10-11T01:59:00,CUST-0037,Data Hardware,Latin America,14215.17,19,0.114,True,True
+ANM-10059,2026-11-28T15:53:00,CUST-0133,Enterprise SaaS,North America,481.62,1,-0.1638,False,True
+ANM-10060,2026-10-13T17:46:00,CUST-0152,Analytics Modules,Latin America,272.32,3,-0.2132,False,True
+ANM-10061,2026-11-04T09:30:00,CUST-0012,Cloud Infrastructure,Europe,188.25,4,-0.1923,False,True
+ANM-10062,2026-11-08T17:01:00,CUST-0099,Data Hardware,North America,313.28,6,-0.1694,False,True
+ANM-10063,2026-11-04T15:14:00,CUST-0059,Data Hardware,Latin America,614.26,6,-0.1802,False,True
+ANM-10064,2026-11-22T20:03:00,CUST-0079,Cloud Infrastructure,Europe,94.22,1,-0.1032,False,True
+ANM-10065,2026-11-07T10:02:00,CUST-0048,Security Suites,Europe,145.02,5,-0.1838,False,True
+ANM-10066,2026-10-14T19:53:00,CUST-0177,Enterprise SaaS,North America,198.82,2,-0.1692,False,True
+ANM-10067,2026-10-17T13:18:00,CUST-0123,Cloud Infrastructure,Latin America,737.78,2,-0.174,False,True
+ANM-10068,2026-11-24T15:30:00,CUST-0250,Data Hardware,Europe,385.84,4,-0.2245,False,True
+ANM-10069,2026-10-25T16:01:00,CUST-0003,Security Suites,Asia Pacific,503.72,1,-0.1362,False,True
+ANM-10070,2026-10-14T15:26:00,CUST-0203,Analytics Modules,North America,176.43,3,-0.1864,False,True
+ANM-10071,2026-10-16T19:04:00,CUST-0237,Analytics Modules,Latin America,178.44,4,-0.1885,False,True
+ANM-10072,2026-11-08T10:27:00,CUST-0127,Security Suites,Latin America,422.55,2,-0.2102,False,True
+ANM-10073,2026-12-01T17:42:00,CUST-0182,Cloud Infrastructure,Asia Pacific,341.06,4,-0.2232,False,True
+ANM-10074,2026-10-09T20:32:00,CUST-0115,Data Hardware,Europe,446.66,3,-0.1841,False,True
+ANM-10075,2026-11-10T10:38:00,CUST-0155,Enterprise SaaS,Asia Pacific,297.91,5,-0.2033,False,True
+ANM-10076,2026-11-12T11:21:00,CUST-0236,Analytics Modules,Europe,384.9,2,-0.1965,False,True
+ANM-10077,2026-10-19T14:35:00,CUST-0138,Security Suites,Latin America,360.31,1,-0.186,False,True
+ANM-10078,2026-11-18T17:24:00,CUST-0151,Cloud Infrastructure,Asia Pacific,506.63,4,-0.1888,False,True
+ANM-10079,2026-10-15T20:31:00,CUST-0257,Cloud Infrastructure,North America,514.84,2,-0.164,False,True
+ANM-10080,2026-11-29T18:51:00,CUST-0130,Security Suites,Latin America,135.51,5,-0.1751,False,True
+ANM-10081,2026-10-21T18:16:00,CUST-0046,Data Hardware,North America,95.97,1,-0.1146,False,True
+ANM-10082,2026-10-07T13:57:00,CUST-0178,Enterprise SaaS,Europe,573.04,4,-0.1934,False,True
+ANM-10083,2026-10-05T16:22:00,CUST-0181,Cloud Infrastructure,Europe,634.76,6,-0.1654,False,True
+ANM-10084,2026-10-10T10:48:00,CUST-0062,Enterprise SaaS,North America,188.42,1,-0.1716,False,True
+ANM-10085,2026-10-13T14:32:00,CUST-0190,Cloud Infrastructure,Latin America,118.76,2,-0.1619,False,True
+ANM-10086,2026-11-17T10:13:00,CUST-0017,Enterprise SaaS,Latin America,348.79,6,-0.1998,False,True
+ANM-10087,2026-10-07T08:30:00,CUST-0084,Cloud Infrastructure,North America,551.12,4,-0.1509,False,True
+ANM-10088,2026-10-09T19:33:00,CUST-0223,Cloud Infrastructure,Europe,887.74,2,-0.1102,False,True
+ANM-10089,2026-11-02T18:04:00,CUST-0161,Security Suites,Europe,438.76,2,-0.161,False,True
+ANM-10090,2026-11-10T14:33:00,CUST-0158,Analytics Modules,Asia Pacific,269.23,5,-0.2018,False,True
+ANM-10091,2026-11-27T08:09:00,CUST-0162,Security Suites,Asia Pacific,202.1,6,-0.1284,False,True
+ANM-10092,2026-10-30T09:14:00,CUST-0043,Enterprise SaaS,Asia Pacific,332.39,3,-0.2149,False,True
+ANM-10093,2026-10-23T02:27:00,CUST-0250,Enterprise SaaS,North America,6431.21,43,0.1405,True,True
+ANM-10094,2026-11-10T17:07:00,CUST-0078,Enterprise SaaS,Asia Pacific,188.99,5,-0.1861,False,True
+ANM-10095,2026-11-10T10:32:00,CUST-0205,Data Hardware,North America,1019.24,2,-0.0784,False,True
+ANM-10096,2026-10-31T11:16:00,CUST-0258,Cloud Infrastructure,North America,881.69,2,-0.1185,False,True
+ANM-10097,2026-12-02T19:56:00,CUST-0063,Enterprise SaaS,Latin America,616.97,5,-0.1833,False,True
+ANM-10098,2026-10-08T19:54:00,CUST-0165,Security Suites,North America,199.05,2,-0.1768,False,True
+ANM-10099,2026-11-17T17:36:00,CUST-0012,Enterprise SaaS,North America,528.62,5,-0.1981,False,True
+ANM-10100,2026-11-26T12:54:00,CUST-0166,Analytics Modules,Europe,469.56,3,-0.1993,False,True
+ANM-10101,2026-12-04T15:28:00,CUST-0115,Enterprise SaaS,Asia Pacific,421.32,6,-0.2095,False,True
+ANM-10102,2026-10-14T10:43:00,CUST-0019,Security Suites,Asia Pacific,656.76,1,-0.0987,False,True
+ANM-10103,2026-10-13T19:29:00,CUST-0175,Analytics Modules,North America,468.46,6,-0.1728,False,True
+ANM-10104,2026-11-28T09:00:00,CUST-0252,Security Suites,Latin America,496.21,2,-0.1829,False,True
+ANM-10105,2026-11-25T17:03:00,CUST-0022,Data Hardware,Europe,468.86,1,-0.1101,False,True
+ANM-10106,2026-11-07T14:03:00,CUST-0233,Security Suites,Asia Pacific,398.39,5,-0.2046,False,True
+ANM-10107,2026-11-23T17:25:00,CUST-0220,Enterprise SaaS,North America,123.84,4,-0.1768,False,True
+ANM-10108,2026-10-21T13:40:00,CUST-0143,Data Hardware,Latin America,345.85,6,-0.2029,False,True
+ANM-10109,2026-11-30T10:54:00,CUST-0235,Cloud Infrastructure,Europe,243.25,1,-0.1682,False,True
+ANM-10110,2026-11-01T03:20:00,CUST-0081,Cloud Infrastructure,Latin America,5093.13,29,0.1143,True,True
+ANM-10111,2026-11-11T16:50:00,CUST-0188,Analytics Modules,Europe,832.97,4,-0.1683,False,True
+ANM-10112,2026-11-06T14:14:00,CUST-0182,Enterprise SaaS,Asia Pacific,854.87,6,-0.0678,False,True
+ANM-10113,2026-11-08T12:04:00,CUST-0151,Cloud Infrastructure,Asia Pacific,697.55,3,-0.1901,False,True
+ANM-10114,2026-11-25T12:18:00,CUST-0217,Enterprise SaaS,North America,380.07,5,-0.1894,False,True
+ANM-10115,2026-11-21T14:20:00,CUST-0228,Enterprise SaaS,North America,694.26,6,-0.1552,False,True
+ANM-10116,2026-11-30T11:36:00,CUST-0205,Analytics Modules,Europe,332.5,6,-0.2006,False,True
+ANM-10117,2026-11-27T11:13:00,CUST-0153,Cloud Infrastructure,North America,369.27,4,-0.2136,False,True
+ANM-10118,2026-10-06T11:00:00,CUST-0255,Cloud Infrastructure,Asia Pacific,181.02,5,-0.1932,False,True
+ANM-10119,2026-11-17T08:30:00,CUST-0145,Analytics Modules,North America,410.9,4,-0.175,False,True
+ANM-10120,2026-11-16T20:19:00,CUST-0166,Cloud Infrastructure,Asia Pacific,341.45,5,-0.1823,False,True
+ANM-10121,2026-11-26T11:25:00,CUST-0050,Data Hardware,North America,161.34,4,-0.1756,False,True
+ANM-10122,2026-10-20T10:35:00,CUST-0084,Analytics Modules,North America,321.13,4,-0.2027,False,True
+ANM-10123,2026-10-10T09:41:00,CUST-0236,Data Hardware,Europe,316.13,3,-0.2111,False,True
+ANM-10124,2026-10-18T20:25:00,CUST-0130,Cloud Infrastructure,Asia Pacific,887.72,4,-0.1126,False,True
+ANM-10125,2026-10-28T14:34:00,CUST-0133,Analytics Modules,Europe,540.13,5,-0.2153,False,True
+ANM-10126,2026-10-16T12:30:00,CUST-0213,Cloud Infrastructure,Europe,332.39,6,-0.2042,False,True
+ANM-10127,2026-11-10T13:04:00,CUST-0085,Enterprise SaaS,Europe,378.73,4,-0.2222,False,True
+ANM-10128,2026-10-13T09:26:00,CUST-0069,Cloud Infrastructure,Europe,338.43,1,-0.1706,False,True
+ANM-10129,2026-10-17T12:40:00,CUST-0003,Data Hardware,Europe,295.42,4,-0.2286,False,True
+ANM-10130,2026-12-04T11:39:00,CUST-0061,Analytics Modules,Latin America,182.12,2,-0.1973,False,True
+ANM-10131,2026-11-05T18:14:00,CUST-0134,Analytics Modules,Asia Pacific,303.97,1,-0.1768,False,True
+ANM-10132,2026-11-18T08:38:00,CUST-0189,Cloud Infrastructure,Europe,219.13,1,-0.1261,False,True
+ANM-10133,2026-11-29T04:36:00,CUST-0086,Enterprise SaaS,Asia Pacific,8840.94,14,0.1051,True,True
+ANM-10134,2026-10-14T18:05:00,CUST-0116,Cloud Infrastructure,Asia Pacific,437.54,6,-0.1824,False,True
+ANM-10135,2026-12-03T18:03:00,CUST-0058,Enterprise SaaS,Latin America,409.61,4,-0.2021,False,True
+ANM-10136,2026-10-21T02:50:00,CUST-0213,Enterprise SaaS,Asia Pacific,5180.43,18,0.1006,True,True
+ANM-10137,2026-10-06T10:01:00,CUST-0137,Analytics Modules,North America,308.75,1,-0.1818,False,True
+ANM-10138,2026-11-05T12:02:00,CUST-0038,Analytics Modules,Asia Pacific,571.14,5,-0.2011,False,True
+ANM-10139,2026-11-12T10:18:00,CUST-0159,Security Suites,Latin America,591.45,1,-0.1378,False,True
+ANM-10140,2026-10-29T16:54:00,CUST-0088,Enterprise SaaS,North America,580.69,6,-0.1892,False,True
+ANM-10141,2026-10-17T11:03:00,CUST-0225,Cloud Infrastructure,North America,337.44,5,-0.1483,False,True
+ANM-10142,2026-11-20T16:16:00,CUST-0070,Cloud Infrastructure,Asia Pacific,207.52,6,-0.1921,False,True
+ANM-10143,2026-11-19T16:21:00,CUST-0225,Security Suites,Latin America,181.99,2,-0.2068,False,True
+ANM-10144,2026-10-29T20:44:00,CUST-0182,Security Suites,Europe,399.23,1,-0.1301,False,True
+ANM-10145,2026-10-09T12:42:00,CUST-0036,Enterprise SaaS,Asia Pacific,406.91,2,-0.2204,False,True
+ANM-10146,2026-11-16T20:11:00,CUST-0198,Security Suites,Asia Pacific,670.51,5,-0.154,False,True
+ANM-10147,2026-11-11T13:47:00,CUST-0188,Data Hardware,Asia Pacific,604.86,2,-0.1912,False,True
+ANM-10148,2026-10-05T16:23:00,CUST-0119,Cloud Infrastructure,North America,307.13,6,-0.1972,False,True
+ANM-10149,2026-11-23T16:00:00,CUST-0042,Enterprise SaaS,Europe,166.62,1,-0.1713,False,True
+ANM-10150,2026-11-29T23:38:00,CUST-0125,Enterprise SaaS,Latin America,12024.32,37,0.1366,True,True
+ANM-10151,2026-10-30T14:38:00,CUST-0159,Analytics Modules,Latin America,372.22,2,-0.2083,False,True
+ANM-10152,2026-12-03T18:26:00,CUST-0035,Cloud Infrastructure,Latin America,295.55,5,-0.2165,False,True
+ANM-10153,2026-11-23T12:20:00,CUST-0089,Cloud Infrastructure,North America,240.36,4,-0.2236,False,True
+ANM-10154,2026-10-28T14:16:00,CUST-0183,Analytics Modules,Europe,379.59,3,-0.2279,False,True
+ANM-10155,2026-10-25T14:17:00,CUST-0144,Enterprise SaaS,North America,250.34,4,-0.2222,False,True
+ANM-10156,2026-11-03T17:27:00,CUST-0259,Enterprise SaaS,Europe,233.82,4,-0.2116,False,True
+ANM-10157,2026-11-11T16:07:00,CUST-0057,Security Suites,Latin America,392.01,4,-0.1912,False,True
+ANM-10158,2026-10-30T09:59:00,CUST-0203,Security Suites,Europe,264.78,4,-0.2093,False,True
+ANM-10159,2026-10-26T18:44:00,CUST-0111,Data Hardware,North America,377.76,1,-0.1626,False,True
+ANM-10160,2026-10-17T17:02:00,CUST-0059,Security Suites,Asia Pacific,383.85,2,-0.2083,False,True
+ANM-10161,2026-10-17T09:14:00,CUST-0248,Security Suites,Latin America,176.5,4,-0.1843,False,True
+ANM-10162,2026-10-25T04:59:00,CUST-0163,Data Hardware,Asia Pacific,14433.28,15,0.1504,True,True
+ANM-10163,2026-10-11T16:24:00,CUST-0140,Security Suites,Latin America,728.35,3,-0.1593,False,True
+ANM-10164,2026-10-15T09:37:00,CUST-0077,Cloud Infrastructure,Asia Pacific,174.31,1,-0.1563,False,True
+ANM-10165,2026-11-26T14:14:00,CUST-0230,Cloud Infrastructure,Asia Pacific,103.11,5,-0.1649,False,True
+ANM-10166,2026-10-08T18:54:00,CUST-0008,Security Suites,Latin America,118.63,1,-0.1485,False,True
+ANM-10167,2026-10-11T11:23:00,CUST-0030,Cloud Infrastructure,Europe,335.63,1,-0.1636,False,True
+ANM-10168,2026-11-15T20:48:00,CUST-0047,Analytics Modules,Europe,335.96,4,-0.1938,False,True
+ANM-10169,2026-12-03T13:53:00,CUST-0170,Data Hardware,Asia Pacific,309.61,2,-0.2156,False,True
+ANM-10170,2026-10-29T10:37:00,CUST-0027,Analytics Modules,Asia Pacific,644.07,3,-0.186,False,True
+ANM-10171,2026-11-08T12:58:00,CUST-0208,Analytics Modules,Europe,75.94,2,-0.1167,False,True
+ANM-10172,2026-10-20T14:03:00,CUST-0051,Cloud Infrastructure,Europe,410.66,2,-0.2021,False,True
+ANM-10173,2026-11-03T16:51:00,CUST-0176,Enterprise SaaS,North America,779.61,5,-0.1688,False,True
+ANM-10174,2026-11-29T20:44:00,CUST-0207,Analytics Modules,Asia Pacific,177.63,5,-0.1649,False,True
+ANM-10175,2026-11-19T10:30:00,CUST-0229,Security Suites,North America,268.03,2,-0.1954,False,True
+ANM-10176,2026-10-12T20:29:00,CUST-0077,Security Suites,Europe,218.31,5,-0.1319,False,True
+ANM-10177,2026-12-02T14:01:00,CUST-0020,Security Suites,Europe,201.97,5,-0.1993,False,True
+ANM-10178,2026-10-21T09:55:00,CUST-0197,Security Suites,Latin America,276.04,4,-0.2106,False,True
+ANM-10179,2026-11-16T20:56:00,CUST-0117,Security Suites,Europe,724.24,4,-0.1411,False,True
+ANM-10180,2026-11-07T12:03:00,CUST-0247,Data Hardware,North America,907.38,6,-0.1147,False,True
+ANM-10181,2026-11-02T16:58:00,CUST-0049,Enterprise SaaS,Asia Pacific,274.58,3,-0.2289,False,True
+ANM-10182,2026-11-19T17:57:00,CUST-0150,Data Hardware,North America,941.79,3,-0.0778,False,True
+ANM-10183,2026-10-26T08:23:00,CUST-0031,Analytics Modules,Europe,336.83,4,-0.1826,False,True
+ANM-10184,2026-10-23T10:24:00,CUST-0127,Data Hardware,Europe,866.56,6,-0.1229,False,True
+ANM-10185,2026-11-29T16:52:00,CUST-0001,Security Suites,North America,313.78,5,-0.2216,False,True
+ANM-10186,2026-11-12T00:33:00,CUST-0196,Analytics Modules,Latin America,7605.97,37,0.1316,True,True
+ANM-10187,2026-10-20T08:04:00,CUST-0158,Enterprise SaaS,Europe,403.84,3,-0.2026,False,True
+ANM-10188,2026-10-22T08:21:00,CUST-0026,Security Suites,Asia Pacific,1897.65,5,-0.0002,False,True
+ANM-10189,2026-11-01T18:27:00,CUST-0130,Security Suites,Latin America,527.53,2,-0.1809,False,True
+ANM-10190,2026-10-18T09:11:00,CUST-0112,Data Hardware,Europe,223.86,6,-0.1672,False,True
+ANM-10191,2026-11-28T09:24:00,CUST-0176,Cloud Infrastructure,Latin America,562.81,5,-0.1812,False,True
+ANM-10192,2026-11-27T15:14:00,CUST-0130,Enterprise SaaS,Europe,270.69,6,-0.1952,False,True
+ANM-10193,2026-10-26T09:49:00,CUST-0120,Security Suites,Latin America,252.3,1,-0.1629,False,True
+ANM-10194,2026-10-23T16:19:00,CUST-0217,Cloud Infrastructure,Europe,544.43,4,-0.1579,False,True
+ANM-10195,2026-10-16T15:24:00,CUST-0135,Data Hardware,North America,336.0,4,-0.2109,False,True
+ANM-10196,2026-11-23T16:45:00,CUST-0212,Analytics Modules,Latin America,384.99,4,-0.2228,False,True
+ANM-10197,2026-11-03T14:22:00,CUST-0231,Enterprise SaaS,Latin America,332.85,6,-0.2065,False,True
+ANM-10198,2026-10-25T18:43:00,CUST-0221,Security Suites,Latin America,397.47,3,-0.2062,False,True
+ANM-10199,2026-11-21T16:07:00,CUST-0249,Data Hardware,North America,417.27,4,-0.2206,False,True
+ANM-10200,2026-11-03T13:03:00,CUST-0182,Cloud Infrastructure,Latin America,113.83,5,-0.1603,False,True
+ANM-10201,2026-10-27T08:26:00,CUST-0147,Enterprise SaaS,Europe,476.57,5,-0.1824,False,True
+ANM-10202,2026-11-21T11:35:00,CUST-0138,Enterprise SaaS,Latin America,192.46,5,-0.1848,False,True
+ANM-10203,2026-11-11T09:23:00,CUST-0054,Enterprise SaaS,Latin America,149.42,3,-0.167,False,True
+ANM-10204,2026-11-21T08:40:00,CUST-0216,Security Suites,North America,319.86,6,-0.1749,False,True
+ANM-10205,2026-10-11T11:37:00,CUST-0181,Enterprise SaaS,Europe,345.91,1,-0.1709,False,True
+ANM-10206,2026-11-20T10:50:00,CUST-0228,Data Hardware,Europe,225.56,3,-0.2101,False,True
+ANM-10207,2026-11-27T08:17:00,CUST-0183,Data Hardware,Europe,521.69,4,-0.1798,False,True
+ANM-10208,2026-12-02T12:50:00,CUST-0125,Enterprise SaaS,Asia Pacific,157.88,1,-0.1675,False,True
+ANM-10209,2026-12-01T14:32:00,CUST-0077,Data Hardware,Europe,264.06,3,-0.2183,False,True
+ANM-10210,2026-11-22T10:12:00,CUST-0257,Enterprise SaaS,Asia Pacific,239.44,4,-0.2029,False,True
+ANM-10211,2026-10-28T11:48:00,CUST-0191,Cloud Infrastructure,Asia Pacific,321.94,4,-0.2181,False,True
+ANM-10212,2026-12-03T08:09:00,CUST-0228,Data Hardware,North America,385.05,1,-0.1448,False,True
+ANM-10213,2026-11-17T08:56:00,CUST-0153,Data Hardware,North America,189.74,2,-0.185,False,True
+ANM-10214,2026-11-30T10:10:00,CUST-0133,Cloud Infrastructure,Asia Pacific,491.94,2,-0.1946,False,True
+ANM-10215,2026-11-10T13:19:00,CUST-0009,Analytics Modules,North America,341.95,4,-0.2165,False,True
+ANM-10216,2026-12-01T16:32:00,CUST-0019,Analytics Modules,North America,116.68,2,-0.1565,False,True
+ANM-10217,2026-10-29T18:10:00,CUST-0184,Enterprise SaaS,Asia Pacific,112.48,4,-0.1707,False,True
+ANM-10218,2026-10-24T16:03:00,CUST-0059,Data Hardware,Europe,328.07,5,-0.1815,False,True
+ANM-10219,2026-10-21T16:15:00,CUST-0022,Enterprise SaaS,North America,292.5,5,-0.2209,False,True
+ANM-10220,2026-11-21T20:11:00,CUST-0202,Analytics Modules,Europe,312.04,2,-0.1704,False,True
+ANM-10221,2026-10-13T11:30:00,CUST-0162,Cloud Infrastructure,Asia Pacific,325.26,6,-0.1951,False,True
+ANM-10222,2026-10-24T18:12:00,CUST-0029,Analytics Modules,Latin America,373.93,1,-0.1737,False,True
+ANM-10223,2026-12-01T20:02:00,CUST-0130,Cloud Infrastructure,Latin America,556.24,1,-0.0795,False,True
+ANM-10224,2026-11-08T15:19:00,CUST-0123,Cloud Infrastructure,Asia Pacific,179.27,1,-0.1712,False,True
+ANM-10225,2026-10-19T18:47:00,CUST-0001,Enterprise SaaS,Latin America,173.37,2,-0.1881,False,True
+ANM-10226,2026-11-15T09:26:00,CUST-0158,Cloud Infrastructure,Asia Pacific,181.03,6,-0.1629,False,True
+ANM-10227,2026-11-11T19:40:00,CUST-0104,Data Hardware,Europe,387.19,2,-0.198,False,True
+ANM-10228,2026-10-27T15:39:00,CUST-0229,Cloud Infrastructure,Latin America,655.06,5,-0.1656,False,True
+ANM-10229,2026-12-01T10:20:00,CUST-0031,Enterprise SaaS,Europe,260.54,3,-0.2218,False,True
+ANM-10230,2026-10-07T08:20:00,CUST-0221,Cloud Infrastructure,Latin America,83.43,1,-0.1063,False,True
+ANM-10231,2026-11-23T17:11:00,CUST-0002,Security Suites,Latin America,129.39,3,-0.1602,False,True
+ANM-10232,2026-12-02T13:46:00,CUST-0199,Analytics Modules,Europe,208.89,1,-0.1836,False,True
+ANM-10233,2026-12-04T12:35:00,CUST-0204,Enterprise SaaS,Asia Pacific,243.05,3,-0.2156,False,True
+ANM-10234,2026-11-10T13:05:00,CUST-0107,Cloud Infrastructure,Latin America,263.85,4,-0.2184,False,True
+ANM-10235,2026-10-12T20:44:00,CUST-0073,Security Suites,Latin America,337.38,4,-0.1711,False,True
+ANM-10236,2026-10-16T13:56:00,CUST-0037,Analytics Modules,North America,278.26,2,-0.211,False,True
+ANM-10237,2026-10-10T09:42:00,CUST-0089,Security Suites,Latin America,588.24,5,-0.1756,False,True
+ANM-10238,2026-11-02T11:41:00,CUST-0175,Cloud Infrastructure,Asia Pacific,227.74,4,-0.1914,False,True
+ANM-10239,2026-11-07T09:10:00,CUST-0189,Enterprise SaaS,North America,205.56,2,-0.1768,False,True
+ANM-10240,2026-11-11T16:28:00,CUST-0048,Cloud Infrastructure,North America,429.83,3,-0.2207,False,True
+ANM-10241,2026-12-01T18:50:00,CUST-0003,Data Hardware,Asia Pacific,141.94,1,-0.1462,False,True
+ANM-10242,2026-10-10T18:25:00,CUST-0146,Cloud Infrastructure,Europe,409.25,6,-0.1896,False,True
+ANM-10243,2026-11-04T16:50:00,CUST-0152,Cloud Infrastructure,North America,349.47,5,-0.2237,False,True
+ANM-10244,2026-11-07T17:41:00,CUST-0255,Data Hardware,Asia Pacific,304.57,2,-0.2149,False,True
+ANM-10245,2026-11-03T13:16:00,CUST-0198,Security Suites,Asia Pacific,791.2,5,-0.1665,False,True
+ANM-10246,2026-10-17T16:11:00,CUST-0144,Analytics Modules,North America,234.58,5,-0.2046,False,True
+ANM-10247,2026-11-20T09:41:00,CUST-0154,Analytics Modules,Europe,1025.73,4,-0.1097,False,True
+ANM-10248,2026-10-22T14:57:00,CUST-0168,Security Suites,Europe,291.78,1,-0.1939,False,True
+ANM-10249,2026-10-22T15:01:00,CUST-0118,Security Suites,Latin America,163.64,6,-0.1699,False,True
+ANM-10250,2026-10-14T08:24:00,CUST-0177,Cloud Infrastructure,Asia Pacific,343.25,6,-0.1783,False,True
+ANM-10251,2026-12-03T15:34:00,CUST-0051,Enterprise SaaS,North America,182.74,6,-0.1741,False,True
+ANM-10252,2026-11-24T17:24:00,CUST-0216,Analytics Modules,Asia Pacific,218.45,6,-0.1847,False,True
+ANM-10253,2026-11-06T12:04:00,CUST-0225,Security Suites,Latin America,410.91,6,-0.1877,False,True
+ANM-10254,2026-10-14T15:30:00,CUST-0114,Analytics Modules,North America,448.35,5,-0.1762,False,True
+ANM-10255,2026-10-07T11:27:00,CUST-0119,Analytics Modules,Latin America,234.58,1,-0.1659,False,True
+ANM-10256,2026-10-29T11:48:00,CUST-0130,Enterprise SaaS,North America,568.54,3,-0.2028,False,True
+ANM-10257,2026-11-21T09:54:00,CUST-0213,Enterprise SaaS,Asia Pacific,624.3,2,-0.1524,False,True
+ANM-10258,2026-11-23T12:59:00,CUST-0046,Cloud Infrastructure,Europe,727.76,2,-0.1499,False,True
+ANM-10259,2026-10-27T18:31:00,CUST-0089,Enterprise SaaS,Asia Pacific,441.94,5,-0.2032,False,True
+ANM-10260,2026-11-21T20:34:00,CUST-0160,Cloud Infrastructure,Latin America,699.16,5,-0.1497,False,True
+ANM-10261,2026-11-01T16:59:00,CUST-0181,Security Suites,Latin America,117.4,4,-0.1585,False,True
+ANM-10262,2026-10-15T16:28:00,CUST-0077,Cloud Infrastructure,Latin America,277.31,5,-0.217,False,True
+ANM-10263,2026-11-11T15:23:00,CUST-0031,Enterprise SaaS,Latin America,205.03,1,-0.1053,False,True
+ANM-10264,2026-11-11T14:00:00,CUST-0132,Security Suites,Europe,352.68,2,-0.1987,False,True
+ANM-10265,2026-12-02T13:45:00,CUST-0167,Security Suites,Europe,241.22,6,-0.1868,False,True
+ANM-10266,2026-11-19T16:24:00,CUST-0200,Enterprise SaaS,Asia Pacific,301.45,3,-0.2257,False,True
+ANM-10267,2026-10-23T18:36:00,CUST-0001,Data Hardware,North America,930.01,4,-0.0756,False,True
+ANM-10268,2026-11-12T13:45:00,CUST-0005,Data Hardware,Asia Pacific,300.86,3,-0.2327,False,True
+ANM-10269,2026-11-24T15:28:00,CUST-0101,Security Suites,Asia Pacific,414.71,2,-0.2184,False,True
+ANM-10270,2026-11-28T14:31:00,CUST-0147,Analytics Modules,Latin America,290.69,5,-0.1482,False,True
+ANM-10271,2026-11-28T11:56:00,CUST-0001,Data Hardware,North America,344.34,5,-0.2175,False,True
+ANM-10272,2026-10-25T11:14:00,CUST-0046,Enterprise SaaS,North America,331.39,5,-0.2154,False,True
+ANM-10273,2026-10-28T09:20:00,CUST-0109,Enterprise SaaS,North America,422.66,3,-0.1959,False,True
+ANM-10274,2026-11-03T13:10:00,CUST-0073,Analytics Modules,Asia Pacific,626.98,4,-0.1992,False,True
+ANM-10275,2026-11-04T17:06:00,CUST-0185,Security Suites,Asia Pacific,817.35,6,-0.1403,False,True
+ANM-10276,2026-11-25T16:35:00,CUST-0010,Cloud Infrastructure,Asia Pacific,391.62,4,-0.223,False,True
+ANM-10277,2026-11-04T20:17:00,CUST-0231,Analytics Modules,North America,456.8,3,-0.1741,False,True
+ANM-10278,2026-11-30T08:25:00,CUST-0045,Data Hardware,Europe,175.39,2,-0.1642,False,True
+ANM-10279,2026-10-09T17:42:00,CUST-0115,Cloud Infrastructure,Europe,314.72,4,-0.2254,False,True
+ANM-10280,2026-11-30T18:56:00,CUST-0257,Cloud Infrastructure,North America,554.0,3,-0.1922,False,True
+ANM-10281,2026-11-09T13:34:00,CUST-0173,Enterprise SaaS,Latin America,531.81,4,-0.2101,False,True
+ANM-10282,2026-12-04T11:18:00,CUST-0260,Enterprise SaaS,North America,371.07,1,-0.1831,False,True
+ANM-10283,2026-10-18T12:19:00,CUST-0006,Cloud Infrastructure,Asia Pacific,537.82,2,-0.1931,False,True
+ANM-10284,2026-11-24T16:05:00,CUST-0188,Enterprise SaaS,Europe,432.65,5,-0.2113,False,True
+ANM-10285,2026-10-10T19:48:00,CUST-0020,Security Suites,Latin America,639.17,3,-0.1592,False,True
+ANM-10286,2026-12-01T16:55:00,CUST-0160,Analytics Modules,Asia Pacific,387.28,3,-0.1399,False,True
+ANM-10287,2026-10-16T14:21:00,CUST-0085,Enterprise SaaS,Europe,271.61,4,-0.2293,False,True
+ANM-10288,2026-10-26T16:15:00,CUST-0203,Analytics Modules,Asia Pacific,397.31,3,-0.1385,False,True
+ANM-10289,2026-11-19T08:42:00,CUST-0033,Data Hardware,North America,65.9,5,-0.0775,False,True
+ANM-10290,2026-11-22T15:21:00,CUST-0234,Analytics Modules,North America,407.72,2,-0.158,False,True
+ANM-10291,2026-11-13T08:09:00,CUST-0125,Enterprise SaaS,Europe,44.41,5,-0.0683,False,True
+ANM-10292,2026-10-15T20:40:00,CUST-0136,Cloud Infrastructure,Latin America,128.01,2,-0.1434,False,True
+ANM-10293,2026-10-13T19:31:00,CUST-0149,Enterprise SaaS,Latin America,423.47,3,-0.1805,False,True
+ANM-10294,2026-11-23T14:16:00,CUST-0010,Security Suites,Europe,429.51,4,-0.221,False,True
+ANM-10295,2026-11-13T12:56:00,CUST-0081,Data Hardware,Europe,174.28,6,-0.1804,False,True
+ANM-10296,2026-11-20T17:41:00,CUST-0185,Cloud Infrastructure,Latin America,223.26,2,-0.1418,False,True
+ANM-10297,2026-11-27T16:57:00,CUST-0250,Security Suites,Asia Pacific,701.9,4,-0.1667,False,True
+ANM-10298,2026-10-26T17:25:00,CUST-0256,Security Suites,North America,253.1,1,-0.1912,False,True
+ANM-10299,2026-11-13T14:21:00,CUST-0140,Data Hardware,North America,1134.11,1,0.0043,True,True
+ANM-10300,2026-11-20T11:35:00,CUST-0068,Analytics Modules,Latin America,329.95,5,-0.2153,False,True
+ANM-10301,2026-10-13T08:14:00,CUST-0125,Cloud Infrastructure,Latin America,413.4,5,-0.1848,False,True
+ANM-10302,2026-10-20T11:33:00,CUST-0121,Data Hardware,Latin America,803.74,3,-0.1306,False,True
+ANM-10303,2026-10-19T14:46:00,CUST-0104,Security Suites,North America,354.98,4,-0.2239,False,True
+ANM-10304,2026-12-02T13:01:00,CUST-0094,Data Hardware,Latin America,190.32,3,-0.2066,False,True
+ANM-10305,2026-10-10T14:09:00,CUST-0226,Cloud Infrastructure,North America,310.96,2,-0.2225,False,True
+ANM-10306,2026-10-30T11:45:00,CUST-0102,Analytics Modules,Latin America,323.89,3,-0.2244,False,True
+ANM-10307,2026-11-04T20:00:00,CUST-0008,Analytics Modules,Latin America,155.93,2,-0.154,False,True
+ANM-10308,2026-12-03T12:40:00,CUST-0188,Analytics Modules,Europe,286.95,5,-0.2125,False,True
+ANM-10309,2026-10-11T19:20:00,CUST-0173,Analytics Modules,North America,219.6,3,-0.1863,False,True
+ANM-10310,2026-11-01T13:56:00,CUST-0099,Cloud Infrastructure,Asia Pacific,549.16,2,-0.2002,False,True
+ANM-10311,2026-10-15T13:32:00,CUST-0164,Cloud Infrastructure,North America,336.65,4,-0.2238,False,True
+ANM-10312,2026-10-26T15:57:00,CUST-0245,Analytics Modules,Asia Pacific,282.72,5,-0.2175,False,True
+ANM-10313,2026-10-17T11:24:00,CUST-0241,Security Suites,Europe,311.56,2,-0.22,False,True
+ANM-10314,2026-10-23T10:19:00,CUST-0206,Cloud Infrastructure,Europe,373.42,6,-0.1949,False,True
+ANM-10315,2026-10-10T12:05:00,CUST-0152,Data Hardware,Latin America,463.7,3,-0.2154,False,True
+ANM-10316,2026-11-20T18:20:00,CUST-0008,Data Hardware,Latin America,190.6,4,-0.122,False,True
+ANM-10317,2026-11-22T09:35:00,CUST-0134,Enterprise SaaS,Europe,186.26,6,-0.1643,False,True
+ANM-10318,2026-10-22T13:53:00,CUST-0213,Analytics Modules,Europe,606.42,3,-0.2088,False,True
+ANM-10319,2026-11-04T16:37:00,CUST-0220,Security Suites,Latin America,263.28,2,-0.215,False,True
+ANM-10320,2026-10-29T17:00:00,CUST-0201,Security Suites,Europe,151.52,5,-0.1913,False,True
+ANM-10321,2026-10-22T13:01:00,CUST-0257,Cloud Infrastructure,North America,421.62,1,-0.1569,False,True
+ANM-10322,2026-11-01T09:59:00,CUST-0135,Data Hardware,Latin America,426.18,3,-0.1639,False,True
+ANM-10323,2026-10-18T08:30:00,CUST-0029,Security Suites,Latin America,142.32,6,-0.1159,False,True
+ANM-10324,2026-11-15T14:50:00,CUST-0130,Enterprise SaaS,Europe,374.73,3,-0.2142,False,True
+ANM-10325,2026-10-13T18:22:00,CUST-0083,Security Suites,North America,495.01,5,-0.2036,False,True
+ANM-10326,2026-11-28T08:34:00,CUST-0218,Data Hardware,North America,405.82,4,-0.1927,False,True
+ANM-10327,2026-10-27T19:56:00,CUST-0203,Data Hardware,Asia Pacific,467.59,2,-0.1847,False,True
+ANM-10328,2026-10-12T16:13:00,CUST-0111,Enterprise SaaS,Europe,152.57,2,-0.1485,False,True
+ANM-10329,2026-11-19T08:59:00,CUST-0101,Security Suites,Asia Pacific,396.26,4,-0.1928,False,True
+ANM-10330,2026-11-14T12:27:00,CUST-0042,Data Hardware,Latin America,279.66,1,-0.1799,False,True
+ANM-10331,2026-11-16T23:23:00,CUST-0012,Data Hardware,North America,4424.86,16,0.1313,True,True
+ANM-10332,2026-10-31T20:17:00,CUST-0082,Data Hardware,Latin America,533.15,3,-0.1729,False,True
+ANM-10333,2026-11-09T15:21:00,CUST-0063,Cloud Infrastructure,North America,745.16,6,-0.1682,False,True
+ANM-10334,2026-11-27T12:47:00,CUST-0069,Analytics Modules,North America,886.17,1,-0.0587,False,True
+ANM-10335,2026-10-12T11:29:00,CUST-0260,Enterprise SaaS,Asia Pacific,680.72,6,-0.1615,False,True
+ANM-10336,2026-11-22T15:38:00,CUST-0178,Enterprise SaaS,Asia Pacific,310.95,3,-0.2303,False,True
+ANM-10337,2026-11-02T08:33:00,CUST-0144,Analytics Modules,Latin America,401.01,4,-0.1899,False,True
+ANM-10338,2026-10-29T11:43:00,CUST-0047,Cloud Infrastructure,Asia Pacific,503.59,4,-0.1919,False,True
+ANM-10339,2026-12-02T10:05:00,CUST-0219,Analytics Modules,Europe,353.06,2,-0.2034,False,True
+ANM-10340,2026-11-28T00:09:00,CUST-0168,Data Hardware,Asia Pacific,12067.59,16,0.1099,True,True
+ANM-10341,2026-10-07T16:43:00,CUST-0134,Analytics Modules,Latin America,519.6,2,-0.1832,False,True
+ANM-10342,2026-10-25T14:41:00,CUST-0122,Cloud Infrastructure,Asia Pacific,319.7,1,-0.1805,False,True
+ANM-10343,2026-12-02T09:12:00,CUST-0144,Analytics Modules,Europe,221.16,5,-0.2018,False,True
+ANM-10344,2026-10-17T12:27:00,CUST-0219,Enterprise SaaS,Latin America,262.97,4,-0.2215,False,True
+ANM-10345,2026-11-03T18:45:00,CUST-0188,Security Suites,Europe,468.09,6,-0.1851,False,True
+ANM-10346,2026-11-29T10:47:00,CUST-0127,Enterprise SaaS,Europe,330.84,3,-0.1352,False,True
+ANM-10347,2026-10-24T10:24:00,CUST-0174,Cloud Infrastructure,Europe,398.26,1,-0.157,False,True
+ANM-10348,2026-11-04T09:04:00,CUST-0242,Data Hardware,Europe,477.49,1,-0.1299,False,True
+ANM-10349,2026-11-22T18:14:00,CUST-0085,Cloud Infrastructure,North America,268.76,3,-0.1993,False,True
+ANM-10350,2026-10-12T09:06:00,CUST-0235,Enterprise SaaS,Asia Pacific,500.66,2,-0.1793,False,True
+ANM-10351,2026-11-16T15:07:00,CUST-0158,Analytics Modules,Asia Pacific,406.82,6,-0.2008,False,True
+ANM-10352,2026-11-17T20:00:00,CUST-0049,Data Hardware,Europe,167.48,1,-0.1439,False,True
+ANM-10353,2026-11-18T16:43:00,CUST-0252,Analytics Modules,Latin America,730.16,6,-0.1567,False,True
+ANM-10354,2026-10-19T13:22:00,CUST-0179,Security Suites,Europe,250.78,2,-0.2196,False,True
+ANM-10355,2026-10-23T10:37:00,CUST-0101,Data Hardware,Europe,132.91,1,-0.1357,False,True
+ANM-10356,2026-10-11T08:48:00,CUST-0056,Data Hardware,North America,185.9,2,-0.1708,False,True
+ANM-10357,2026-11-20T10:35:00,CUST-0239,Cloud Infrastructure,Latin America,188.37,1,-0.1607,False,True
+ANM-10358,2026-10-18T20:18:00,CUST-0215,Enterprise SaaS,North America,339.91,3,-0.1876,False,True
+ANM-10359,2026-10-31T09:24:00,CUST-0012,Analytics Modules,North America,284.12,2,-0.2033,False,True
+ANM-10360,2026-11-15T08:11:00,CUST-0166,Cloud Infrastructure,Latin America,274.44,4,-0.1821,False,True
+ANM-10361,2026-12-02T18:44:00,CUST-0030,Enterprise SaaS,Asia Pacific,464.44,4,-0.1995,False,True
+ANM-10362,2026-10-16T13:39:00,CUST-0077,Cloud Infrastructure,North America,398.19,1,-0.1766,False,True
+ANM-10363,2026-11-20T12:01:00,CUST-0148,Security Suites,Europe,393.01,1,-0.1761,False,True
+ANM-10364,2026-10-27T17:11:00,CUST-0065,Data Hardware,Asia Pacific,413.81,1,-0.1542,False,True
+ANM-10365,2026-11-01T14:58:00,CUST-0134,Analytics Modules,North America,463.53,2,-0.1918,False,True
+ANM-10366,2026-12-04T19:34:00,CUST-0112,Analytics Modules,Latin America,103.61,1,-0.1303,False,True
+ANM-10367,2026-10-05T14:20:00,CUST-0152,Enterprise SaaS,Asia Pacific,270.31,2,-0.1377,False,True
+ANM-10368,2026-10-16T01:49:00,CUST-0209,Cloud Infrastructure,North America,14202.69,45,0.1403,True,True
+ANM-10369,2026-11-05T19:18:00,CUST-0041,Enterprise SaaS,Asia Pacific,336.92,2,-0.2003,False,True
+ANM-10370,2026-10-24T14:37:00,CUST-0208,Cloud Infrastructure,North America,329.46,2,-0.2188,False,True
+ANM-10371,2026-11-05T11:11:00,CUST-0058,Enterprise SaaS,Asia Pacific,587.01,3,-0.2017,False,True
+ANM-10372,2026-10-20T20:12:00,CUST-0009,Enterprise SaaS,Europe,634.73,4,-0.1558,False,True
+ANM-10373,2026-11-26T10:04:00,CUST-0117,Analytics Modules,North America,369.27,2,-0.2084,False,True
+ANM-10374,2026-11-07T08:07:00,CUST-0079,Enterprise SaaS,Asia Pacific,250.84,2,-0.181,False,True
+ANM-10375,2026-11-14T15:14:00,CUST-0048,Cloud Infrastructure,Europe,431.31,3,-0.2196,False,True
+ANM-10376,2026-11-06T20:46:00,CUST-0110,Security Suites,Europe,247.06,1,-0.1532,False,True
+ANM-10377,2026-11-07T09:33:00,CUST-0226,Cloud Infrastructure,Latin America,330.05,3,-0.1994,False,True
+ANM-10378,2026-11-25T19:06:00,CUST-0153,Enterprise SaaS,Asia Pacific,568.14,6,-0.1733,False,True
+ANM-10379,2026-10-06T18:37:00,CUST-0190,Enterprise SaaS,Europe,243.04,3,-0.2009,False,True
+ANM-10380,2026-12-03T04:33:00,CUST-0039,Cloud Infrastructure,North America,4520.02,27,0.1044,True,True
+ANM-10381,2026-12-03T13:04:00,CUST-0020,Security Suites,Asia Pacific,479.42,5,-0.2084,False,True
+ANM-10382,2026-11-12T11:39:00,CUST-0088,Enterprise SaaS,North America,195.36,1,-0.1094,False,True
+ANM-10383,2026-10-28T14:47:00,CUST-0202,Analytics Modules,Latin America,564.33,2,-0.2002,False,True
+ANM-10384,2026-11-23T09:11:00,CUST-0231,Cloud Infrastructure,North America,485.03,1,-0.0868,False,True
+ANM-10385,2026-11-02T18:52:00,CUST-0027,Data Hardware,Asia Pacific,349.34,6,-0.194,False,True
+ANM-10386,2026-10-22T16:40:00,CUST-0124,Cloud Infrastructure,Europe,217.18,6,-0.1873,False,True
+ANM-10387,2026-11-28T14:52:00,CUST-0104,Enterprise SaaS,Asia Pacific,205.91,4,-0.1575,False,True
+ANM-10388,2026-10-06T14:34:00,CUST-0194,Data Hardware,Europe,245.74,4,-0.2093,False,True
+ANM-10389,2026-11-14T01:39:00,CUST-0054,Security Suites,North America,11582.54,35,0.0851,True,True
+ANM-10390,2026-10-26T14:55:00,CUST-0127,Enterprise SaaS,Latin America,195.27,4,-0.1743,False,True
+ANM-10391,2026-11-27T18:30:00,CUST-0221,Analytics Modules,Latin America,420.16,4,-0.2129,False,True
+ANM-10392,2026-10-22T20:20:00,CUST-0121,Cloud Infrastructure,North America,166.84,6,-0.1382,False,True
+ANM-10393,2026-10-15T20:03:00,CUST-0204,Enterprise SaaS,North America,295.23,5,-0.1859,False,True
+ANM-10394,2026-11-28T16:47:00,CUST-0162,Analytics Modules,Asia Pacific,350.83,1,-0.1832,False,True
+ANM-10395,2026-11-26T17:25:00,CUST-0156,Data Hardware,Latin America,1267.53,3,-0.0847,False,True
+ANM-10396,2026-11-17T12:41:00,CUST-0068,Data Hardware,Asia Pacific,154.85,6,-0.1321,False,True
+ANM-10397,2026-12-03T08:21:00,CUST-0259,Analytics Modules,North America,742.19,3,-0.1521,False,True
+ANM-10398,2026-10-06T04:22:00,CUST-0065,Cloud Infrastructure,Asia Pacific,9294.38,15,0.1118,True,True
+ANM-10399,2026-10-29T19:59:00,CUST-0243,Analytics Modules,Europe,414.12,6,-0.1676,False,True
+ANM-10400,2026-10-29T09:45:00,CUST-0258,Security Suites,Asia Pacific,352.51,4,-0.2169,False,True
+ANM-10401,2026-10-07T15:37:00,CUST-0133,Analytics Modules,Europe,421.83,4,-0.2176,False,True
+ANM-10402,2026-10-15T10:30:00,CUST-0226,Enterprise SaaS,North America,303.53,3,-0.2247,False,True
+ANM-10403,2026-10-16T13:38:00,CUST-0186,Enterprise SaaS,North America,734.89,1,-0.0829,False,True
+ANM-10404,2026-11-14T09:33:00,CUST-0192,Security Suites,Asia Pacific,256.97,3,-0.2144,False,True
+ANM-10405,2026-11-14T17:23:00,CUST-0018,Analytics Modules,Asia Pacific,615.68,3,-0.1978,False,True
+ANM-10406,2026-11-16T18:29:00,CUST-0036,Security Suites,Europe,231.74,6,-0.1821,False,True
+ANM-10407,2026-11-13T17:37:00,CUST-0019,Security Suites,North America,319.53,2,-0.2141,False,True
+ANM-10408,2026-11-12T17:29:00,CUST-0008,Data Hardware,Latin America,183.17,1,-0.1647,False,True
+ANM-10409,2026-11-26T11:23:00,CUST-0218,Cloud Infrastructure,North America,424.22,3,-0.2164,False,True
+ANM-10410,2026-11-13T14:57:00,CUST-0046,Enterprise SaaS,North America,731.3,6,-0.1254,False,True
+ANM-10411,2026-11-07T09:01:00,CUST-0002,Enterprise SaaS,Europe,316.54,3,-0.208,False,True
+ANM-10412,2026-11-15T12:43:00,CUST-0244,Security Suites,Asia Pacific,296.4,3,-0.2295,False,True
+ANM-10413,2026-11-24T14:09:00,CUST-0073,Enterprise SaaS,Latin America,178.92,5,-0.1784,False,True
+ANM-10414,2026-11-12T16:21:00,CUST-0213,Enterprise SaaS,Asia Pacific,291.16,4,-0.2214,False,True
+ANM-10415,2026-11-05T09:02:00,CUST-0250,Security Suites,Latin America,137.55,2,-0.1595,False,True
+ANM-10416,2026-10-22T18:12:00,CUST-0136,Cloud Infrastructure,Asia Pacific,199.92,6,-0.0955,False,True
+ANM-10417,2026-10-22T13:33:00,CUST-0241,Analytics Modules,Latin America,374.18,4,-0.1817,False,True
+ANM-10418,2026-11-22T19:28:00,CUST-0252,Data Hardware,North America,682.29,1,-0.0822,False,True
+ANM-10419,2026-12-02T14:42:00,CUST-0038,Security Suites,North America,1548.54,3,0.007,True,True
+ANM-10420,2026-11-16T15:23:00,CUST-0039,Data Hardware,Asia Pacific,239.22,6,-0.1863,False,True
+ANM-10421,2026-11-25T04:21:00,CUST-0097,Data Hardware,Latin America,7021.23,38,0.1184,True,True
+ANM-10422,2026-11-10T18:13:00,CUST-0146,Security Suites,Asia Pacific,377.69,4,-0.2109,False,True
+ANM-10423,2026-10-06T10:16:00,CUST-0205,Security Suites,Europe,303.93,4,-0.223,False,True
+ANM-10424,2026-11-23T14:32:00,CUST-0048,Analytics Modules,Europe,419.02,5,-0.2181,False,True
+ANM-10425,2026-11-15T08:27:00,CUST-0051,Analytics Modules,North America,341.74,6,-0.1637,False,True
+ANM-10426,2026-10-21T14:04:00,CUST-0080,Security Suites,Europe,350.98,1,-0.176,False,True
+ANM-10427,2026-11-03T18:01:00,CUST-0071,Security Suites,Asia Pacific,263.86,4,-0.1965,False,True
+ANM-10428,2026-12-01T19:05:00,CUST-0245,Analytics Modules,North America,153.09,4,-0.1685,False,True
+ANM-10429,2026-11-24T11:20:00,CUST-0103,Enterprise SaaS,Europe,141.32,1,-0.1564,False,True
+ANM-10430,2026-10-09T13:54:00,CUST-0226,Analytics Modules,Europe,473.09,5,-0.2114,False,True
+ANM-10431,2026-11-28T15:59:00,CUST-0015,Enterprise SaaS,Europe,283.67,1,-0.1947,False,True
+ANM-10432,2026-10-27T13:33:00,CUST-0027,Data Hardware,Latin America,237.97,3,-0.1809,False,True
+ANM-10433,2026-10-17T10:29:00,CUST-0209,Data Hardware,Latin America,331.85,2,-0.2087,False,True
+ANM-10434,2026-11-18T11:31:00,CUST-0065,Security Suites,Europe,511.43,1,-0.1459,False,True
+ANM-10435,2026-10-21T13:40:00,CUST-0022,Data Hardware,Latin America,364.75,5,-0.1708,False,True
+ANM-10436,2026-11-24T14:56:00,CUST-0155,Security Suites,Asia Pacific,230.25,2,-0.2072,False,True
+ANM-10437,2026-11-17T23:49:00,CUST-0039,Security Suites,Latin America,7440.19,14,0.1414,True,True
+ANM-10438,2026-11-15T15:03:00,CUST-0016,Security Suites,Asia Pacific,787.25,6,-0.1558,False,True
+ANM-10439,2026-10-05T13:35:00,CUST-0106,Cloud Infrastructure,Asia Pacific,433.55,6,-0.1957,False,True
+ANM-10440,2026-11-21T16:00:00,CUST-0144,Analytics Modules,Asia Pacific,564.26,1,-0.1452,False,True
+ANM-10441,2026-11-26T18:10:00,CUST-0138,Enterprise SaaS,Europe,653.98,2,-0.1401,False,True
+ANM-10442,2026-10-09T13:10:00,CUST-0152,Data Hardware,Asia Pacific,614.96,5,-0.1562,False,True
+ANM-10443,2026-11-24T14:50:00,CUST-0007,Data Hardware,Asia Pacific,463.01,5,-0.2034,False,True
+ANM-10444,2026-10-12T10:12:00,CUST-0076,Enterprise SaaS,Asia Pacific,459.02,6,-0.1772,False,True
+ANM-10445,2026-10-26T19:32:00,CUST-0090,Security Suites,North America,439.58,4,-0.1604,False,True
+ANM-10446,2026-10-30T19:18:00,CUST-0077,Security Suites,Asia Pacific,180.63,1,-0.1152,False,True
+ANM-10447,2026-10-20T10:52:00,CUST-0146,Data Hardware,Asia Pacific,485.61,6,-0.1811,False,True
+ANM-10448,2026-10-21T12:54:00,CUST-0060,Cloud Infrastructure,North America,156.7,1,-0.1686,False,True
+ANM-10449,2026-11-27T11:39:00,CUST-0165,Cloud Infrastructure,Latin America,213.36,1,-0.1611,False,True
+ANM-10450,2026-10-05T19:32:00,CUST-0244,Enterprise SaaS,Latin America,676.52,5,-0.1737,False,True
+ANM-10451,2026-10-08T08:20:00,CUST-0172,Security Suites,Asia Pacific,524.33,4,-0.1702,False,True
+ANM-10452,2026-10-11T10:56:00,CUST-0102,Data Hardware,Latin America,748.5,1,-0.0835,False,True
+ANM-10453,2026-10-28T12:42:00,CUST-0114,Cloud Infrastructure,Latin America,284.46,2,-0.2175,False,True
+ANM-10454,2026-11-03T15:19:00,CUST-0153,Data Hardware,Europe,175.26,4,-0.1664,False,True
+ANM-10455,2026-11-02T11:57:00,CUST-0189,Security Suites,Latin America,289.39,2,-0.1966,False,True
+ANM-10456,2026-12-03T14:12:00,CUST-0079,Data Hardware,Latin America,349.36,5,-0.1855,False,True
+ANM-10457,2026-11-04T17:20:00,CUST-0010,Data Hardware,North America,344.97,3,-0.2229,False,True
+ANM-10458,2026-10-28T18:21:00,CUST-0183,Cloud Infrastructure,Latin America,616.17,4,-0.1933,False,True
+ANM-10459,2026-10-25T09:06:00,CUST-0173,Security Suites,North America,270.78,3,-0.2,False,True
+ANM-10460,2026-11-14T09:41:00,CUST-0027,Cloud Infrastructure,Europe,400.86,3,-0.2129,False,True
+ANM-10461,2026-11-06T09:42:00,CUST-0163,Security Suites,Latin America,191.76,3,-0.1672,False,True
+ANM-10462,2026-10-27T19:19:00,CUST-0019,Enterprise SaaS,Asia Pacific,423.13,5,-0.146,False,True
+ANM-10463,2026-11-08T16:57:00,CUST-0168,Cloud Infrastructure,Europe,330.86,4,-0.1874,False,True
+ANM-10464,2026-10-07T14:02:00,CUST-0194,Enterprise SaaS,Asia Pacific,218.68,4,-0.1708,False,True
+ANM-10465,2026-10-23T18:29:00,CUST-0005,Cloud Infrastructure,North America,290.12,4,-0.2161,False,True
+ANM-10466,2026-12-04T15:38:00,CUST-0189,Cloud Infrastructure,North America,298.48,2,-0.2047,False,True
+ANM-10467,2026-12-03T11:19:00,CUST-0032,Cloud Infrastructure,Latin America,284.69,6,-0.0929,False,True
+ANM-10468,2026-10-24T14:48:00,CUST-0069,Analytics Modules,North America,875.01,4,-0.156,False,True
+ANM-10469,2026-11-09T17:48:00,CUST-0184,Security Suites,Latin America,312.89,5,-0.206,False,True
+ANM-10470,2026-10-15T02:26:00,CUST-0093,Enterprise SaaS,Europe,9375.87,20,0.1178,True,True
+ANM-10471,2026-11-24T15:39:00,CUST-0255,Analytics Modules,North America,104.21,6,-0.1412,False,True
+ANM-10472,2026-12-03T14:53:00,CUST-0249,Enterprise SaaS,Latin America,201.98,5,-0.1931,False,True
+ANM-10473,2026-11-11T08:45:00,CUST-0257,Data Hardware,North America,285.8,5,-0.1941,False,True
+ANM-10474,2026-10-21T11:28:00,CUST-0028,Enterprise SaaS,Europe,226.51,3,-0.2007,False,True
+ANM-10475,2026-10-07T13:47:00,CUST-0046,Security Suites,North America,706.23,5,-0.1572,False,True
+ANM-10476,2026-10-12T12:05:00,CUST-0048,Data Hardware,Latin America,301.66,2,-0.2233,False,True
+ANM-10477,2026-11-05T11:57:00,CUST-0153,Data Hardware,Europe,670.92,5,-0.1771,False,True
+ANM-10478,2026-10-16T16:27:00,CUST-0112,Security Suites,Asia Pacific,341.7,1,-0.1679,False,True
+ANM-10479,2026-11-30T13:16:00,CUST-0194,Analytics Modules,North America,337.13,6,-0.1175,False,True
+ANM-10480,2026-10-31T14:38:00,CUST-0074,Cloud Infrastructure,Asia Pacific,314.56,2,-0.2237,False,True
+ANM-10481,2026-10-10T18:05:00,CUST-0052,Cloud Infrastructure,Asia Pacific,330.99,4,-0.2173,False,True
+ANM-10482,2026-11-10T09:16:00,CUST-0169,Enterprise SaaS,Europe,850.09,1,-0.0293,False,True
+ANM-10483,2026-10-07T12:09:00,CUST-0161,Cloud Infrastructure,Latin America,92.22,1,-0.137,False,True
+ANM-10484,2026-11-21T00:17:00,CUST-0180,Analytics Modules,Europe,5663.67,21,0.1051,True,True
+ANM-10485,2026-11-28T20:38:00,CUST-0082,Data Hardware,Asia Pacific,245.0,6,-0.1509,False,True
+ANM-10486,2026-11-02T10:33:00,CUST-0137,Cloud Infrastructure,North America,332.95,2,-0.2054,False,True
+ANM-10487,2026-10-11T18:25:00,CUST-0242,Data Hardware,Latin America,482.78,1,-0.1272,False,True
+ANM-10488,2026-11-15T10:22:00,CUST-0159,Security Suites,North America,428.46,5,-0.2132,False,True
+ANM-10489,2026-10-17T12:31:00,CUST-0243,Security Suites,Asia Pacific,267.38,6,-0.1914,False,True
+ANM-10490,2026-11-24T15:41:00,CUST-0113,Security Suites,North America,578.52,2,-0.1953,False,True
+ANM-10491,2026-10-20T18:14:00,CUST-0012,Security Suites,North America,582.08,4,-0.1771,False,True
+ANM-10492,2026-11-01T10:33:00,CUST-0198,Analytics Modules,North America,365.49,2,-0.1941,False,True
+ANM-10493,2026-11-23T10:00:00,CUST-0120,Security Suites,Latin America,560.85,5,-0.1914,False,True
+ANM-10494,2026-10-22T19:36:00,CUST-0011,Security Suites,North America,383.74,3,-0.196,False,True
+ANM-10495,2026-10-22T12:22:00,CUST-0037,Analytics Modules,Latin America,242.54,1,-0.1907,False,True
+ANM-10496,2026-11-03T02:58:00,CUST-0082,Data Hardware,Asia Pacific,12603.78,36,0.104,True,True
+ANM-10497,2026-11-20T17:39:00,CUST-0050,Security Suites,North America,351.02,4,-0.2181,False,True
+ANM-10498,2026-11-26T09:03:00,CUST-0178,Data Hardware,Europe,330.54,5,-0.2022,False,True
+ANM-10499,2026-10-08T19:07:00,CUST-0159,Cloud Infrastructure,Europe,742.58,1,-0.068,False,True
+ANM-10500,2026-10-26T19:30:00,CUST-0086,Cloud Infrastructure,Europe,85.8,6,-0.1085,False,True
+ANM-10501,2026-10-16T19:32:00,CUST-0023,Data Hardware,Asia Pacific,151.45,4,-0.1843,False,True
+ANM-10502,2026-10-23T11:53:00,CUST-0021,Cloud Infrastructure,Latin America,171.93,6,-0.1602,False,True
+ANM-10503,2026-10-15T09:43:00,CUST-0246,Cloud Infrastructure,Latin America,270.48,6,-0.1892,False,True
+ANM-10504,2026-11-24T13:10:00,CUST-0090,Enterprise SaaS,Asia Pacific,287.14,1,-0.1824,False,True
+ANM-10505,2026-11-04T12:39:00,CUST-0028,Data Hardware,Latin America,144.17,1,-0.1341,False,True
+ANM-10506,2026-10-25T20:47:00,CUST-0185,Data Hardware,Latin America,192.13,5,-0.1742,False,True
+ANM-10507,2026-11-28T16:10:00,CUST-0227,Data Hardware,North America,205.72,2,-0.1822,False,True
+ANM-10508,2026-11-25T20:32:00,CUST-0032,Data Hardware,Asia Pacific,1276.12,1,0.0224,True,True
+ANM-10509,2026-10-27T17:06:00,CUST-0246,Security Suites,Latin America,889.77,3,-0.1408,False,True
+ANM-10510,2026-10-13T17:18:00,CUST-0189,Enterprise SaaS,North America,263.36,6,-0.1809,False,True
+ANM-10511,2026-10-25T09:45:00,CUST-0066,Data Hardware,Asia Pacific,270.43,5,-0.2008,False,True
+ANM-10512,2026-12-02T08:51:00,CUST-0202,Analytics Modules,Latin America,175.55,4,-0.1727,False,True
+ANM-10513,2026-10-07T08:57:00,CUST-0110,Enterprise SaaS,Europe,115.65,2,-0.15,False,True
+ANM-10514,2026-11-26T15:23:00,CUST-0166,Cloud Infrastructure,Latin America,309.73,3,-0.2286,False,True
+ANM-10515,2026-11-20T10:27:00,CUST-0033,Cloud Infrastructure,Latin America,190.79,5,-0.2004,False,True
+ANM-10516,2026-10-07T20:45:00,CUST-0064,Enterprise SaaS,Asia Pacific,315.24,1,-0.1252,False,True
+ANM-10517,2026-10-19T09:25:00,CUST-0202,Enterprise SaaS,Asia Pacific,136.99,4,-0.1747,False,True
+ANM-10518,2026-10-09T20:55:00,CUST-0210,Cloud Infrastructure,Asia Pacific,217.22,1,-0.1522,False,True
+ANM-10519,2026-10-17T16:48:00,CUST-0003,Enterprise SaaS,Europe,358.43,2,-0.2121,False,True
+ANM-10520,2026-10-26T09:05:00,CUST-0056,Analytics Modules,Europe,404.0,2,-0.1856,False,True
+ANM-10521,2026-11-17T08:46:00,CUST-0158,Security Suites,Asia Pacific,415.55,5,-0.1942,False,True
+ANM-10522,2026-11-14T13:10:00,CUST-0236,Data Hardware,Europe,159.77,6,-0.1812,False,True
+ANM-10523,2026-10-08T12:29:00,CUST-0176,Cloud Infrastructure,Latin America,528.52,1,-0.1499,False,True
+ANM-10524,2026-10-13T12:17:00,CUST-0184,Analytics Modules,Latin America,212.7,5,-0.1999,False,True
+ANM-10525,2026-11-12T14:20:00,CUST-0102,Cloud Infrastructure,Europe,467.81,4,-0.2118,False,True
+ANM-10526,2026-11-12T09:26:00,CUST-0015,Cloud Infrastructure,Asia Pacific,328.37,6,-0.1878,False,True
+ANM-10527,2026-11-16T09:48:00,CUST-0200,Data Hardware,North America,154.93,6,-0.1598,False,True
+ANM-10528,2026-11-14T17:26:00,CUST-0208,Data Hardware,North America,277.58,1,-0.191,False,True
+ANM-10529,2026-10-13T20:26:00,CUST-0116,Enterprise SaaS,Europe,403.81,5,-0.1871,False,True
+ANM-10530,2026-12-03T11:00:00,CUST-0132,Security Suites,North America,462.72,4,-0.1104,False,True
+ANM-10531,2026-11-08T20:38:00,CUST-0062,Cloud Infrastructure,Latin America,305.65,1,-0.1397,False,True
+ANM-10532,2026-10-08T12:07:00,CUST-0118,Cloud Infrastructure,North America,766.99,2,-0.1411,False,True
+ANM-10533,2026-11-01T12:17:00,CUST-0063,Data Hardware,Europe,574.86,6,-0.1855,False,True
+ANM-10534,2026-11-07T09:26:00,CUST-0110,Data Hardware,Europe,286.82,4,-0.19,False,True
+ANM-10535,2026-11-15T13:01:00,CUST-0035,Security Suites,North America,498.98,3,-0.2199,False,True
+ANM-10536,2026-11-30T14:31:00,CUST-0158,Cloud Infrastructure,Europe,956.79,2,-0.1048,False,True
+ANM-10537,2026-11-20T16:19:00,CUST-0065,Data Hardware,Asia Pacific,970.94,6,-0.1208,False,True
+ANM-10538,2026-11-29T10:02:00,CUST-0189,Cloud Infrastructure,Latin America,168.11,2,-0.1928,False,True
+ANM-10539,2026-11-26T10:22:00,CUST-0135,Cloud Infrastructure,North America,198.42,1,-0.1771,False,True
+ANM-10540,2026-11-24T13:13:00,CUST-0233,Data Hardware,North America,747.48,4,-0.1429,False,True
+ANM-10541,2026-11-16T08:17:00,CUST-0058,Analytics Modules,Europe,184.55,6,-0.1579,False,True
+ANM-10542,2026-12-03T09:07:00,CUST-0071,Cloud Infrastructure,Europe,159.59,2,-0.1792,False,True
+ANM-10543,2026-10-08T16:40:00,CUST-0064,Security Suites,Latin America,252.8,2,-0.1983,False,True
+ANM-10544,2026-11-27T20:17:00,CUST-0165,Data Hardware,North America,416.18,3,-0.1859,False,True
+ANM-10545,2026-11-11T15:54:00,CUST-0028,Data Hardware,Europe,312.21,2,-0.2171,False,True
+ANM-10546,2026-10-12T09:46:00,CUST-0179,Security Suites,Asia Pacific,230.95,4,-0.2017,False,True
+ANM-10547,2026-11-28T20:29:00,CUST-0213,Enterprise SaaS,Europe,227.96,2,-0.0985,False,True
+ANM-10548,2026-11-05T14:38:00,CUST-0176,Enterprise SaaS,Asia Pacific,223.23,1,-0.1839,False,True
+ANM-10549,2026-10-14T17:19:00,CUST-0036,Analytics Modules,Latin America,203.62,2,-0.1794,False,True
+ANM-10550,2026-11-01T10:15:00,CUST-0129,Cloud Infrastructure,Asia Pacific,1158.52,6,-0.0582,False,True
+ANM-10551,2026-11-21T15:18:00,CUST-0139,Security Suites,Europe,389.02,6,-0.1662,False,True
+ANM-10552,2026-10-21T08:26:00,CUST-0102,Security Suites,Latin America,537.92,4,-0.1758,False,True
+ANM-10553,2026-10-24T16:41:00,CUST-0122,Security Suites,Latin America,252.4,3,-0.224,False,True
+ANM-10554,2026-11-12T10:57:00,CUST-0199,Data Hardware,Latin America,298.19,5,-0.2092,False,True
+ANM-10555,2026-12-01T19:53:00,CUST-0217,Analytics Modules,North America,223.08,2,-0.1754,False,True
+ANM-10556,2026-12-03T08:22:00,CUST-0079,Security Suites,Latin America,76.83,4,-0.0917,False,True
+ANM-10557,2026-10-15T23:41:00,CUST-0086,Cloud Infrastructure,Latin America,13570.92,27,0.1355,True,True
+ANM-10558,2026-11-15T09:53:00,CUST-0055,Enterprise SaaS,Latin America,122.02,5,-0.1274,False,True
+ANM-10559,2026-11-26T16:40:00,CUST-0105,Data Hardware,Asia Pacific,95.83,2,-0.1533,False,True
+ANM-10560,2026-11-03T14:12:00,CUST-0142,Analytics Modules,Europe,171.15,5,-0.1386,False,True
+ANM-10561,2026-10-10T20:45:00,CUST-0186,Analytics Modules,Asia Pacific,684.53,4,-0.124,False,True
+ANM-10562,2026-12-03T16:05:00,CUST-0070,Security Suites,Asia Pacific,322.32,6,-0.1988,False,True
+ANM-10563,2026-12-01T12:24:00,CUST-0057,Data Hardware,Latin America,671.7,2,-0.173,False,True
+ANM-10564,2026-11-09T09:43:00,CUST-0009,Cloud Infrastructure,Europe,414.07,4,-0.2134,False,True
+ANM-10565,2026-10-24T15:00:00,CUST-0025,Cloud Infrastructure,Asia Pacific,507.96,5,-0.2105,False,True
+ANM-10566,2026-11-05T13:47:00,CUST-0014,Security Suites,Latin America,201.24,2,-0.1956,False,True
+ANM-10567,2026-10-11T08:17:00,CUST-0054,Data Hardware,Latin America,440.62,5,-0.1688,False,True
+ANM-10568,2026-12-01T15:09:00,CUST-0181,Analytics Modules,North America,493.14,1,-0.1152,False,True
+ANM-10569,2026-11-14T10:26:00,CUST-0202,Data Hardware,Latin America,240.53,5,-0.2051,False,True
+ANM-10570,2026-11-13T11:05:00,CUST-0254,Security Suites,North America,449.33,4,-0.2069,False,True
+ANM-10571,2026-11-14T08:17:00,CUST-0142,Enterprise SaaS,Latin America,450.97,2,-0.1573,False,True
+ANM-10572,2026-11-05T12:04:00,CUST-0119,Cloud Infrastructure,North America,244.14,1,-0.192,False,True
+ANM-10573,2026-10-18T03:25:00,CUST-0234,Analytics Modules,North America,11972.07,19,0.0922,True,True
+ANM-10574,2026-11-15T08:54:00,CUST-0039,Data Hardware,Asia Pacific,172.21,2,-0.1601,False,True
+ANM-10575,2026-10-20T13:08:00,CUST-0164,Security Suites,Asia Pacific,346.39,3,-0.2267,False,True
+ANM-10576,2026-11-25T10:00:00,CUST-0213,Cloud Infrastructure,Asia Pacific,395.38,1,-0.161,False,True
+ANM-10577,2026-10-31T09:21:00,CUST-0131,Enterprise SaaS,Europe,213.6,6,-0.1472,False,True
+ANM-10578,2026-11-11T00:30:00,CUST-0068,Security Suites,North America,6427.57,38,0.1329,True,True
+ANM-10579,2026-11-02T08:00:00,CUST-0162,Security Suites,Asia Pacific,452.05,6,-0.0622,False,True
+ANM-10580,2026-11-27T20:47:00,CUST-0259,Cloud Infrastructure,Asia Pacific,464.06,1,-0.1197,False,True
+ANM-10581,2026-10-08T14:50:00,CUST-0062,Security Suites,Asia Pacific,775.52,2,-0.1638,False,True
+ANM-10582,2026-10-11T20:27:00,CUST-0147,Cloud Infrastructure,Europe,666.7,4,-0.1584,False,True
+ANM-10583,2026-10-15T23:52:00,CUST-0014,Cloud Infrastructure,Latin America,7691.94,22,0.1146,True,True
+ANM-10584,2026-10-11T20:08:00,CUST-0061,Security Suites,Latin America,833.78,5,-0.1374,False,True
+ANM-10585,2026-11-25T15:24:00,CUST-0200,Cloud Infrastructure,North America,246.65,6,-0.1945,False,True
+ANM-10586,2026-11-04T13:57:00,CUST-0129,Enterprise SaaS,North America,586.8,5,-0.1975,False,True
+ANM-10587,2026-11-15T17:49:00,CUST-0052,Cloud Infrastructure,North America,342.88,1,-0.1633,False,True
+ANM-10588,2026-10-12T09:57:00,CUST-0088,Data Hardware,North America,263.31,2,-0.1992,False,True
+ANM-10589,2026-11-23T18:14:00,CUST-0032,Cloud Infrastructure,Asia Pacific,122.21,6,-0.1484,False,True
+ANM-10590,2026-11-21T12:44:00,CUST-0203,Enterprise SaaS,Asia Pacific,300.56,4,-0.223,False,True
+ANM-10591,2026-10-24T08:24:00,CUST-0246,Enterprise SaaS,Europe,140.1,6,-0.1402,False,True
+ANM-10592,2026-11-29T11:31:00,CUST-0028,Analytics Modules,Asia Pacific,562.29,4,-0.1817,False,True
+ANM-10593,2026-10-21T11:28:00,CUST-0062,Data Hardware,Latin America,760.7,1,-0.0509,False,True
+ANM-10594,2026-11-18T08:35:00,CUST-0223,Cloud Infrastructure,Latin America,213.09,3,-0.1834,False,True
+ANM-10595,2026-10-25T16:35:00,CUST-0229,Data Hardware,Europe,389.98,5,-0.2187,False,True
+ANM-10596,2026-10-13T09:18:00,CUST-0200,Data Hardware,Asia Pacific,221.64,4,-0.1794,False,True
+ANM-10597,2026-10-28T19:51:00,CUST-0186,Enterprise SaaS,Asia Pacific,233.77,1,-0.1571,False,True
+ANM-10598,2026-11-21T13:16:00,CUST-0224,Data Hardware,Latin America,505.71,2,-0.1969,False,True
+ANM-10599,2026-12-01T17:22:00,CUST-0098,Enterprise SaaS,Latin America,323.37,6,-0.2044,False,True
+ANM-10600,2026-12-01T12:44:00,CUST-0233,Enterprise SaaS,Europe,859.89,6,-0.0801,False,True
+ANM-10601,2026-11-29T09:41:00,CUST-0231,Analytics Modules,Latin America,253.35,5,-0.2073,False,True
+ANM-10602,2026-10-30T10:59:00,CUST-0060,Enterprise SaaS,Europe,572.28,1,-0.1208,False,True
+ANM-10603,2026-11-13T16:20:00,CUST-0019,Enterprise SaaS,Latin America,348.48,4,-0.2264,False,True
+ANM-10604,2026-11-19T17:32:00,CUST-0136,Cloud Infrastructure,Latin America,511.67,5,-0.1928,False,True
+ANM-10605,2026-11-21T11:06:00,CUST-0198,Analytics Modules,Latin America,258.28,4,-0.2123,False,True
+ANM-10606,2026-10-08T12:40:00,CUST-0221,Analytics Modules,North America,321.42,4,-0.2304,False,True
+ANM-10607,2026-11-27T20:37:00,CUST-0038,Analytics Modules,North America,309.97,3,-0.1834,False,True
+ANM-10608,2026-11-16T19:10:00,CUST-0099,Cloud Infrastructure,Latin America,208.55,2,-0.1871,False,True
+ANM-10609,2026-11-06T13:47:00,CUST-0200,Data Hardware,North America,475.39,2,-0.1882,False,True
+ANM-10610,2026-12-04T11:21:00,CUST-0016,Enterprise SaaS,North America,472.31,5,-0.2102,False,True
+ANM-10611,2026-10-10T11:23:00,CUST-0188,Analytics Modules,Europe,457.81,1,-0.1373,False,True
+ANM-10612,2026-11-28T14:25:00,CUST-0076,Enterprise SaaS,Europe,769.18,1,-0.0584,False,True
+ANM-10613,2026-10-24T15:59:00,CUST-0006,Data Hardware,North America,733.0,3,-0.1564,False,True
+ANM-10614,2026-10-27T10:03:00,CUST-0063,Data Hardware,North America,268.75,5,-0.2114,False,True
+ANM-10615,2026-10-16T08:46:00,CUST-0193,Analytics Modules,Europe,405.52,4,-0.1808,False,True
+ANM-10616,2026-10-26T14:53:00,CUST-0227,Analytics Modules,Asia Pacific,234.4,4,-0.219,False,True
+ANM-10617,2026-10-19T18:13:00,CUST-0022,Security Suites,Asia Pacific,334.57,4,-0.2072,False,True
+ANM-10618,2026-11-09T09:30:00,CUST-0121,Data Hardware,Latin America,237.49,1,-0.1799,False,True
+ANM-10619,2026-11-05T13:38:00,CUST-0053,Security Suites,Latin America,805.16,2,-0.1377,False,True
+ANM-10620,2026-10-23T10:06:00,CUST-0178,Security Suites,North America,403.44,1,-0.1586,False,True
+ANM-10621,2026-10-31T11:02:00,CUST-0203,Data Hardware,Asia Pacific,292.97,5,-0.1989,False,True
+ANM-10622,2026-11-03T15:25:00,CUST-0251,Analytics Modules,North America,636.82,5,-0.1866,False,True
+ANM-10623,2026-11-22T11:59:00,CUST-0093,Security Suites,Europe,100.1,2,-0.1223,False,True
+ANM-10624,2026-11-18T11:03:00,CUST-0078,Security Suites,Europe,109.1,2,-0.1645,False,True
+ANM-10625,2026-11-12T20:45:00,CUST-0081,Enterprise SaaS,Asia Pacific,511.69,2,-0.1594,False,True
+ANM-10626,2026-12-03T10:29:00,CUST-0198,Analytics Modules,Europe,341.47,6,-0.1994,False,True
+ANM-10627,2026-11-09T10:51:00,CUST-0116,Data Hardware,Latin America,379.08,3,-0.2111,False,True
+ANM-10628,2026-12-04T20:01:00,CUST-0006,Cloud Infrastructure,Europe,159.25,5,-0.1445,False,True
+ANM-10629,2026-10-31T15:10:00,CUST-0247,Enterprise SaaS,Latin America,326.11,3,-0.2111,False,True
+ANM-10630,2026-10-23T08:16:00,CUST-0028,Security Suites,Latin America,994.19,5,-0.0967,False,True
+ANM-10631,2026-10-31T13:02:00,CUST-0242,Security Suites,Asia Pacific,519.73,4,-0.1724,False,True
+ANM-10632,2026-10-23T15:31:00,CUST-0043,Analytics Modules,North America,362.61,2,-0.223,False,True
+ANM-10633,2026-12-04T11:15:00,CUST-0140,Security Suites,Asia Pacific,259.44,6,-0.1762,False,True
+ANM-10634,2026-11-30T15:02:00,CUST-0082,Data Hardware,Europe,265.86,5,-0.2208,False,True
+ANM-10635,2026-10-23T16:25:00,CUST-0179,Analytics Modules,Europe,102.41,5,-0.1338,False,True
+ANM-10636,2026-10-17T11:15:00,CUST-0105,Cloud Infrastructure,Europe,380.58,6,-0.1928,False,True
+ANM-10637,2026-10-22T18:36:00,CUST-0096,Enterprise SaaS,Europe,525.85,2,-0.1714,False,True
+ANM-10638,2026-10-25T13:49:00,CUST-0125,Cloud Infrastructure,Europe,138.85,1,-0.1587,False,True
+ANM-10639,2026-10-23T20:44:00,CUST-0253,Security Suites,Latin America,229.57,4,-0.1843,False,True
+ANM-10640,2026-10-21T09:26:00,CUST-0064,Analytics Modules,Europe,174.76,2,-0.1815,False,True
+ANM-10641,2026-10-22T12:50:00,CUST-0058,Security Suites,Europe,194.23,3,-0.2047,False,True
+ANM-10642,2026-10-21T17:36:00,CUST-0018,Data Hardware,Asia Pacific,340.16,2,-0.2148,False,True
+ANM-10643,2026-11-30T19:26:00,CUST-0193,Data Hardware,North America,104.96,3,-0.1415,False,True
+ANM-10644,2026-11-30T10:06:00,CUST-0177,Analytics Modules,Asia Pacific,463.06,3,-0.2052,False,True
+ANM-10645,2026-11-12T20:27:00,CUST-0159,Data Hardware,Latin America,500.01,3,-0.1664,False,True
+ANM-10646,2026-11-02T10:54:00,CUST-0007,Enterprise SaaS,Latin America,287.69,5,-0.2135,False,True
+ANM-10647,2026-10-19T13:25:00,CUST-0206,Enterprise SaaS,North America,84.4,4,-0.1333,False,True
+ANM-10648,2026-11-14T12:42:00,CUST-0211,Data Hardware,Europe,190.94,3,-0.2107,False,True
+ANM-10649,2026-11-17T13:53:00,CUST-0246,Cloud Infrastructure,North America,650.73,1,-0.1165,False,True
+ANM-10650,2026-10-18T19:40:00,CUST-0242,Cloud Infrastructure,Asia Pacific,71.67,4,-0.1123,False,True
+ANM-10651,2026-11-19T02:37:00,CUST-0069,Cloud Infrastructure,Europe,4779.77,40,0.127,True,True
+ANM-10652,2026-10-16T18:04:00,CUST-0185,Cloud Infrastructure,Latin America,172.6,2,-0.1879,False,True
+ANM-10653,2026-11-23T11:30:00,CUST-0105,Cloud Infrastructure,North America,514.15,3,-0.212,False,True
+ANM-10654,2026-11-12T20:42:00,CUST-0155,Cloud Infrastructure,Latin America,227.85,1,-0.1386,False,True
+ANM-10655,2026-11-10T13:59:00,CUST-0087,Cloud Infrastructure,Europe,412.47,3,-0.2267,False,True
+ANM-10656,2026-11-16T16:21:00,CUST-0171,Security Suites,Latin America,450.79,2,-0.1902,False,True
+ANM-10657,2026-12-04T17:14:00,CUST-0248,Cloud Infrastructure,North America,906.8,6,-0.136,False,True
+ANM-10658,2026-11-20T04:45:00,CUST-0170,Data Hardware,Europe,9356.81,17,0.0815,True,True
+ANM-10659,2026-11-14T15:12:00,CUST-0240,Cloud Infrastructure,Europe,406.19,1,-0.1773,False,True
+ANM-10660,2026-11-15T14:33:00,CUST-0243,Security Suites,Latin America,145.94,4,-0.1879,False,True
+ANM-10661,2026-10-18T23:58:00,CUST-0031,Enterprise SaaS,Asia Pacific,12756.25,46,0.1527,True,True
+ANM-10662,2026-12-01T19:50:00,CUST-0251,Analytics Modules,Latin America,217.4,3,-0.182,False,True
+ANM-10663,2026-11-11T13:48:00,CUST-0213,Analytics Modules,Asia Pacific,242.64,3,-0.2074,False,True
+ANM-10664,2026-12-02T14:37:00,CUST-0111,Analytics Modules,Latin America,326.28,5,-0.2175,False,True
+ANM-10665,2026-10-09T10:02:00,CUST-0157,Analytics Modules,Asia Pacific,139.83,3,-0.1864,False,True
+ANM-10666,2026-10-18T12:06:00,CUST-0161,Data Hardware,Asia Pacific,374.59,1,-0.1644,False,True
+ANM-10667,2026-10-06T18:44:00,CUST-0205,Analytics Modules,Latin America,562.34,3,-0.2008,False,True
+ANM-10668,2026-10-10T16:53:00,CUST-0209,Security Suites,Latin America,388.04,2,-0.2128,False,True
+ANM-10669,2026-11-15T10:24:00,CUST-0027,Enterprise SaaS,Asia Pacific,137.84,3,-0.1462,False,True
+ANM-10670,2026-10-23T15:10:00,CUST-0001,Security Suites,Europe,308.56,2,-0.2058,False,True
+ANM-10671,2026-11-16T18:05:00,CUST-0065,Security Suites,Asia Pacific,496.76,1,-0.1428,False,True
+ANM-10672,2026-10-12T09:14:00,CUST-0138,Analytics Modules,Asia Pacific,117.58,6,-0.1246,False,True
+ANM-10673,2026-11-09T08:27:00,CUST-0221,Security Suites,Latin America,182.89,1,-0.1502,False,True
+ANM-10674,2026-11-11T13:46:00,CUST-0170,Cloud Infrastructure,Asia Pacific,534.91,5,-0.2131,False,True
+ANM-10675,2026-10-10T16:34:00,CUST-0036,Data Hardware,Latin America,383.2,5,-0.2176,False,True
+ANM-10676,2026-10-15T12:06:00,CUST-0187,Analytics Modules,Asia Pacific,414.3,4,-0.1964,False,True
+ANM-10677,2026-10-07T18:06:00,CUST-0122,Security Suites,Latin America,918.48,6,-0.1284,False,True
+ANM-10678,2026-11-30T19:01:00,CUST-0096,Cloud Infrastructure,Latin America,427.39,1,-0.1504,False,True
+ANM-10679,2026-11-19T14:50:00,CUST-0201,Security Suites,Latin America,474.3,2,-0.1911,False,True
+ANM-10680,2026-11-16T12:47:00,CUST-0077,Cloud Infrastructure,North America,1466.91,2,-0.0314,False,True
+ANM-10681,2026-11-09T08:06:00,CUST-0161,Enterprise SaaS,Latin America,293.66,4,-0.1723,False,True
+ANM-10682,2026-11-06T18:13:00,CUST-0048,Analytics Modules,Europe,212.97,4,-0.1663,False,True
+ANM-10683,2026-11-16T19:31:00,CUST-0100,Enterprise SaaS,Latin America,417.92,6,-0.1673,False,True
+ANM-10684,2026-10-18T13:35:00,CUST-0146,Security Suites,Europe,420.5,3,-0.2263,False,True
+ANM-10685,2026-11-21T14:43:00,CUST-0163,Security Suites,Europe,247.23,2,-0.2065,False,True
+ANM-10686,2026-10-23T17:14:00,CUST-0240,Cloud Infrastructure,Asia Pacific,187.2,6,-0.1828,False,True
+ANM-10687,2026-10-14T17:50:00,CUST-0076,Enterprise SaaS,Asia Pacific,1176.64,5,-0.1033,False,True
+ANM-10688,2026-10-29T09:17:00,CUST-0233,Cloud Infrastructure,Asia Pacific,395.35,5,-0.211,False,True
+ANM-10689,2026-11-13T16:26:00,CUST-0213,Analytics Modules,North America,220.8,3,-0.1977,False,True
+ANM-10690,2026-11-23T20:18:00,CUST-0094,Security Suites,Latin America,546.62,3,-0.1369,False,True
+ANM-10691,2026-11-26T17:09:00,CUST-0037,Analytics Modules,Europe,311.06,3,-0.2186,False,True
+ANM-10692,2026-10-20T14:07:00,CUST-0068,Cloud Infrastructure,Latin America,287.41,5,-0.2169,False,True
+ANM-10693,2026-11-06T14:25:00,CUST-0172,Cloud Infrastructure,Europe,450.0,2,-0.2012,False,True
+ANM-10694,2026-12-01T11:49:00,CUST-0206,Cloud Infrastructure,Asia Pacific,162.3,6,-0.1763,False,True
+ANM-10695,2026-10-06T16:38:00,CUST-0160,Data Hardware,Asia Pacific,400.99,2,-0.2149,False,True
+ANM-10696,2026-10-25T11:13:00,CUST-0189,Analytics Modules,North America,945.89,3,-0.1314,False,True
+ANM-10697,2026-10-14T12:47:00,CUST-0027,Cloud Infrastructure,Europe,426.84,2,-0.2064,False,True
+ANM-10698,2026-11-08T11:42:00,CUST-0132,Security Suites,Asia Pacific,268.56,4,-0.2127,False,True
+ANM-10699,2026-10-08T12:36:00,CUST-0228,Enterprise SaaS,Latin America,249.91,5,-0.2162,False,True
+ANM-10700,2026-11-22T04:19:00,CUST-0102,Data Hardware,Latin America,9919.13,16,0.1044,True,True
+ANM-10701,2026-11-23T09:19:00,CUST-0234,Analytics Modules,Europe,287.24,5,-0.2125,False,True
+ANM-10702,2026-10-12T17:11:00,CUST-0033,Data Hardware,Asia Pacific,268.33,2,-0.1951,False,True
+ANM-10703,2026-10-11T13:17:00,CUST-0255,Data Hardware,North America,546.74,2,-0.178,False,True
+ANM-10704,2026-11-04T00:31:00,CUST-0205,Enterprise SaaS,Latin America,13393.18,43,0.1266,True,True
+ANM-10705,2026-11-26T10:11:00,CUST-0163,Data Hardware,Latin America,530.65,3,-0.1979,False,True
+ANM-10706,2026-11-16T16:03:00,CUST-0161,Enterprise SaaS,Latin America,268.05,1,-0.1927,False,True
+ANM-10707,2026-10-20T10:32:00,CUST-0244,Enterprise SaaS,Europe,406.39,5,-0.1889,False,True
+ANM-10708,2026-10-14T15:51:00,CUST-0098,Analytics Modules,Europe,177.71,4,-0.2079,False,True
+ANM-10709,2026-11-13T14:49:00,CUST-0043,Security Suites,Latin America,685.91,1,-0.0869,False,True
+ANM-10710,2026-11-30T13:25:00,CUST-0239,Security Suites,Asia Pacific,655.3,5,-0.166,False,True
+ANM-10711,2026-10-25T16:27:00,CUST-0027,Enterprise SaaS,North America,559.91,4,-0.205,False,True
+ANM-10712,2026-10-21T18:51:00,CUST-0172,Enterprise SaaS,Asia Pacific,143.58,4,-0.1795,False,True
+ANM-10713,2026-11-09T12:16:00,CUST-0070,Cloud Infrastructure,Asia Pacific,521.14,6,-0.1867,False,True
+ANM-10714,2026-10-30T19:52:00,CUST-0242,Enterprise SaaS,Europe,412.68,3,-0.1828,False,True
+ANM-10715,2026-10-06T10:48:00,CUST-0254,Data Hardware,Europe,136.61,3,-0.1781,False,True
+ANM-10716,2026-11-19T11:12:00,CUST-0124,Enterprise SaaS,North America,325.91,4,-0.2261,False,True
+ANM-10717,2026-10-31T12:24:00,CUST-0139,Analytics Modules,Europe,403.63,2,-0.2072,False,True
+ANM-10718,2026-10-28T20:55:00,CUST-0119,Cloud Infrastructure,North America,448.47,1,-0.1353,False,True
+ANM-10719,2026-11-01T09:21:00,CUST-0111,Data Hardware,Europe,364.12,6,-0.1811,False,True
+ANM-10720,2026-10-13T13:26:00,CUST-0244,Enterprise SaaS,North America,387.68,2,-0.2156,False,True
+ANM-10721,2026-10-29T13:08:00,CUST-0075,Data Hardware,Europe,742.84,4,-0.1684,False,True
+ANM-10722,2026-11-04T18:25:00,CUST-0250,Cloud Infrastructure,Asia Pacific,648.28,2,-0.151,False,True
+ANM-10723,2026-11-27T14:12:00,CUST-0170,Data Hardware,Europe,68.25,2,-0.1136,False,True
+ANM-10724,2026-10-23T20:10:00,CUST-0250,Analytics Modules,North America,277.39,4,-0.155,False,True
+ANM-10725,2026-11-26T17:03:00,CUST-0160,Security Suites,Latin America,301.7,5,-0.1908,False,True
+ANM-10726,2026-12-02T17:26:00,CUST-0213,Enterprise SaaS,Europe,126.01,3,-0.1221,False,True
+ANM-10727,2026-11-05T17:37:00,CUST-0128,Data Hardware,Asia Pacific,347.86,1,-0.1787,False,True
+ANM-10728,2026-10-31T01:32:00,CUST-0121,Analytics Modules,Asia Pacific,11326.02,44,0.1135,True,True
+ANM-10729,2026-10-05T13:14:00,CUST-0067,Data Hardware,Asia Pacific,181.71,1,-0.1632,False,True
+ANM-10730,2026-10-22T15:04:00,CUST-0055,Data Hardware,Europe,397.43,6,-0.1866,False,True
+ANM-10731,2026-10-14T10:21:00,CUST-0010,Enterprise SaaS,Latin America,199.6,2,-0.1926,False,True
+ANM-10732,2026-11-13T09:08:00,CUST-0100,Security Suites,Latin America,228.25,3,-0.2118,False,True
+ANM-10733,2026-11-03T09:23:00,CUST-0257,Analytics Modules,Latin America,744.39,1,-0.0611,False,True
+ANM-10734,2026-10-07T18:10:00,CUST-0244,Security Suites,Europe,245.08,3,-0.2013,False,True
+ANM-10735,2026-11-09T16:54:00,CUST-0180,Analytics Modules,Europe,425.91,6,-0.1997,False,True
+ANM-10736,2026-10-17T11:45:00,CUST-0095,Enterprise SaaS,North America,118.02,3,-0.1663,False,True
+ANM-10737,2026-11-02T17:52:00,CUST-0136,Enterprise SaaS,Europe,919.91,4,-0.1447,False,True
+ANM-10738,2026-11-21T17:48:00,CUST-0197,Cloud Infrastructure,Latin America,460.11,2,-0.1952,False,True
+ANM-10739,2026-10-30T18:20:00,CUST-0001,Analytics Modules,Europe,298.76,1,-0.172,False,True
+ANM-10740,2026-11-21T03:31:00,CUST-0240,Analytics Modules,Latin America,11988.04,42,0.1094,True,True
+ANM-10741,2026-12-04T19:42:00,CUST-0227,Enterprise SaaS,Latin America,152.11,1,-0.1281,False,True
+ANM-10742,2026-11-20T10:23:00,CUST-0253,Cloud Infrastructure,Asia Pacific,632.95,3,-0.1948,False,True
+ANM-10743,2026-11-22T03:27:00,CUST-0025,Security Suites,Asia Pacific,6284.77,18,0.095,True,True
+ANM-10744,2026-11-12T13:11:00,CUST-0247,Enterprise SaaS,Latin America,295.23,1,-0.1648,False,True
+ANM-10745,2026-10-12T13:45:00,CUST-0160,Data Hardware,North America,252.04,4,-0.2169,False,True
+ANM-10746,2026-11-11T16:03:00,CUST-0145,Cloud Infrastructure,North America,240.0,6,-0.1857,False,True
+ANM-10747,2026-10-14T15:41:00,CUST-0047,Cloud Infrastructure,North America,483.99,1,-0.1631,False,True
+ANM-10748,2026-11-01T13:36:00,CUST-0128,Security Suites,Latin America,380.22,5,-0.2248,False,True
+ANM-10749,2026-12-04T20:28:00,CUST-0095,Analytics Modules,Europe,472.7,4,-0.1828,False,True
+ANM-10750,2026-11-23T10:39:00,CUST-0257,Cloud Infrastructure,North America,328.71,5,-0.1932,False,True
+ANM-10751,2026-10-09T09:31:00,CUST-0089,Cloud Infrastructure,North America,438.02,1,-0.1585,False,True
+ANM-10752,2026-10-29T08:40:00,CUST-0057,Data Hardware,Europe,262.34,6,-0.167,False,True
+ANM-10753,2026-10-09T18:02:00,CUST-0247,Analytics Modules,Europe,1125.92,1,0.0297,True,True
+ANM-10754,2026-11-15T13:16:00,CUST-0049,Data Hardware,North America,139.44,6,-0.151,False,True
+ANM-10755,2026-10-22T13:26:00,CUST-0236,Security Suites,North America,660.84,4,-0.1717,False,True
+ANM-10756,2026-10-19T16:28:00,CUST-0251,Analytics Modules,Latin America,700.89,3,-0.1689,False,True
+ANM-10757,2026-10-06T13:46:00,CUST-0080,Analytics Modules,Latin America,206.71,1,-0.1755,False,True
+ANM-10758,2026-12-03T15:59:00,CUST-0180,Enterprise SaaS,North America,1125.63,4,-0.1119,False,True
+ANM-10759,2026-10-08T08:02:00,CUST-0208,Analytics Modules,Europe,571.07,1,-0.0761,False,True
+ANM-10760,2026-11-10T10:58:00,CUST-0140,Security Suites,Europe,563.48,4,-0.2028,False,True
+ANM-10761,2026-10-15T20:28:00,CUST-0182,Cloud Infrastructure,Europe,335.43,5,-0.1874,False,True
+ANM-10762,2026-11-01T13:01:00,CUST-0035,Analytics Modules,North America,293.1,2,-0.2247,False,True
+ANM-10763,2026-10-31T10:39:00,CUST-0135,Security Suites,Latin America,294.37,2,-0.1495,False,True
+ANM-10764,2026-11-12T12:18:00,CUST-0134,Data Hardware,Asia Pacific,409.44,2,-0.2197,False,True
+ANM-10765,2026-10-15T12:26:00,CUST-0148,Analytics Modules,Latin America,713.84,2,-0.1649,False,True
+ANM-10766,2026-11-18T11:22:00,CUST-0246,Enterprise SaaS,Europe,364.94,1,-0.1705,False,True
+ANM-10767,2026-11-04T11:15:00,CUST-0215,Cloud Infrastructure,Latin America,200.08,2,-0.1885,False,True
+ANM-10768,2026-10-31T17:51:00,CUST-0157,Security Suites,Asia Pacific,519.8,4,-0.2086,False,True
+ANM-10769,2026-10-20T09:13:00,CUST-0105,Enterprise SaaS,North America,548.2,2,-0.1636,False,True
+ANM-10770,2026-11-06T12:32:00,CUST-0106,Analytics Modules,Europe,473.46,5,-0.2032,False,True
+ANM-10771,2026-10-24T14:45:00,CUST-0006,Enterprise SaaS,Latin America,497.71,5,-0.2179,False,True
+ANM-10772,2026-11-05T15:18:00,CUST-0144,Enterprise SaaS,Latin America,284.57,5,-0.1184,False,True
+ANM-10773,2026-10-25T19:07:00,CUST-0066,Analytics Modules,Asia Pacific,198.16,4,-0.1809,False,True
+ANM-10774,2026-10-25T20:53:00,CUST-0231,Enterprise SaaS,North America,204.89,2,-0.167,False,True
+ANM-10775,2026-10-22T11:26:00,CUST-0202,Security Suites,Asia Pacific,134.36,6,-0.1472,False,True
+ANM-10776,2026-10-16T15:31:00,CUST-0238,Cloud Infrastructure,Latin America,376.28,2,-0.206,False,True
+ANM-10777,2026-11-02T08:51:00,CUST-0259,Cloud Infrastructure,North America,315.48,3,-0.1978,False,True
+ANM-10778,2026-11-22T16:46:00,CUST-0105,Cloud Infrastructure,Europe,259.31,3,-0.1953,False,True
+ANM-10779,2026-10-24T09:31:00,CUST-0112,Enterprise SaaS,North America,65.0,5,-0.0924,False,True
+ANM-10780,2026-11-29T08:45:00,CUST-0159,Cloud Infrastructure,North America,166.33,4,-0.17,False,True
+ANM-10781,2026-11-21T16:53:00,CUST-0112,Enterprise SaaS,Latin America,611.83,5,-0.194,False,True
+ANM-10782,2026-10-17T10:21:00,CUST-0073,Cloud Infrastructure,North America,229.17,6,-0.1731,False,True
+ANM-10783,2026-11-08T14:01:00,CUST-0184,Analytics Modules,North America,402.75,3,-0.217,False,True
+ANM-10784,2026-11-04T09:03:00,CUST-0118,Cloud Infrastructure,North America,153.72,6,-0.1284,False,True
+ANM-10785,2026-10-06T17:38:00,CUST-0245,Security Suites,Latin America,728.72,2,-0.161,False,True
+ANM-10786,2026-11-20T17:48:00,CUST-0058,Security Suites,Europe,305.14,6,-0.1977,False,True
+ANM-10787,2026-12-03T15:32:00,CUST-0116,Analytics Modules,Latin America,387.42,2,-0.2133,False,True
+ANM-10788,2026-11-27T18:03:00,CUST-0139,Analytics Modules,Europe,1186.99,6,-0.0935,False,True
+ANM-10789,2026-11-19T13:17:00,CUST-0237,Analytics Modules,Asia Pacific,760.55,3,-0.1791,False,True
+ANM-10790,2026-10-21T10:53:00,CUST-0151,Security Suites,Latin America,279.05,6,-0.1868,False,True
+ANM-10791,2026-10-18T09:44:00,CUST-0018,Data Hardware,Asia Pacific,238.35,1,-0.1656,False,True
+ANM-10792,2026-10-31T10:22:00,CUST-0088,Analytics Modules,Asia Pacific,276.15,3,-0.2102,False,True
+ANM-10793,2026-11-19T10:56:00,CUST-0231,Data Hardware,North America,437.22,6,-0.1493,False,True
+ANM-10794,2026-11-03T12:33:00,CUST-0071,Analytics Modules,North America,311.73,1,-0.1502,False,True
+ANM-10795,2026-12-03T10:27:00,CUST-0089,Enterprise SaaS,Asia Pacific,265.77,2,-0.1953,False,True
+ANM-10796,2026-10-24T15:29:00,CUST-0040,Cloud Infrastructure,Europe,740.22,1,-0.0707,False,True
+ANM-10797,2026-10-28T09:48:00,CUST-0188,Security Suites,North America,310.19,2,-0.1837,False,True
+ANM-10798,2026-12-03T16:54:00,CUST-0037,Analytics Modules,North America,1170.02,3,-0.0309,False,True
+ANM-10799,2026-10-16T12:25:00,CUST-0096,Analytics Modules,Europe,347.2,4,-0.2183,False,True
+ANM-10800,2026-10-19T16:03:00,CUST-0185,Enterprise SaaS,North America,881.76,2,-0.0638,False,True
+ANM-10801,2026-11-15T14:06:00,CUST-0233,Analytics Modules,Asia Pacific,402.03,1,-0.1807,False,True
+ANM-10802,2026-10-27T19:51:00,CUST-0058,Data Hardware,Europe,560.95,2,-0.1661,False,True
+ANM-10803,2026-10-29T13:42:00,CUST-0087,Cloud Infrastructure,Europe,221.73,6,-0.174,False,True
+ANM-10804,2026-11-25T11:56:00,CUST-0031,Security Suites,North America,206.53,6,-0.1807,False,True
+ANM-10805,2026-11-22T15:31:00,CUST-0114,Security Suites,Asia Pacific,425.32,2,-0.2098,False,True
+ANM-10806,2026-10-24T16:51:00,CUST-0260,Security Suites,North America,568.9,2,-0.1983,False,True
+ANM-10807,2026-10-09T13:35:00,CUST-0080,Data Hardware,Asia Pacific,337.69,1,-0.1887,False,True
+ANM-10808,2026-10-30T15:25:00,CUST-0068,Enterprise SaaS,Latin America,162.79,6,-0.1768,False,True
+ANM-10809,2026-10-31T14:40:00,CUST-0104,Cloud Infrastructure,Latin America,156.31,5,-0.2037,False,True
+ANM-10810,2026-10-26T11:35:00,CUST-0233,Analytics Modules,Asia Pacific,150.67,5,-0.1853,False,True
+ANM-10811,2026-11-08T12:11:00,CUST-0143,Security Suites,Latin America,124.94,2,-0.1702,False,True
+ANM-10812,2026-12-01T19:25:00,CUST-0159,Cloud Infrastructure,Latin America,350.8,4,-0.2,False,True
+ANM-10813,2026-11-10T16:36:00,CUST-0203,Analytics Modules,Asia Pacific,613.25,1,-0.1182,False,True
+ANM-10814,2026-10-11T09:42:00,CUST-0186,Cloud Infrastructure,Europe,327.87,5,-0.2126,False,True
+ANM-10815,2026-10-17T20:34:00,CUST-0156,Analytics Modules,Asia Pacific,95.28,4,-0.1076,False,True
+ANM-10816,2026-10-09T17:56:00,CUST-0146,Cloud Infrastructure,Latin America,297.4,2,-0.12,False,True
+ANM-10817,2026-11-25T08:38:00,CUST-0139,Security Suites,Asia Pacific,302.01,5,-0.1936,False,True
+ANM-10818,2026-11-04T17:58:00,CUST-0048,Cloud Infrastructure,Europe,1046.07,4,-0.1236,False,True
+ANM-10819,2026-10-30T15:00:00,CUST-0108,Data Hardware,North America,148.2,3,-0.2004,False,True
+ANM-10820,2026-11-21T19:07:00,CUST-0221,Analytics Modules,North America,266.43,2,-0.2004,False,True
+ANM-10821,2026-11-22T14:05:00,CUST-0011,Security Suites,Europe,844.06,1,-0.051,False,True
+ANM-10822,2026-10-18T14:29:00,CUST-0216,Enterprise SaaS,Latin America,423.05,6,-0.2017,False,True
+ANM-10823,2026-10-25T12:59:00,CUST-0148,Security Suites,Asia Pacific,450.26,2,-0.1883,False,True
+ANM-10824,2026-10-26T12:28:00,CUST-0091,Cloud Infrastructure,North America,351.79,2,-0.2101,False,True
+ANM-10825,2026-11-18T16:45:00,CUST-0030,Data Hardware,Latin America,396.02,5,-0.2163,False,True
+ANM-10826,2026-11-04T18:45:00,CUST-0199,Security Suites,Europe,506.58,2,-0.1319,False,True
+ANM-10827,2026-12-03T19:09:00,CUST-0001,Enterprise SaaS,Europe,211.62,3,-0.1751,False,True
+ANM-10828,2026-11-26T18:40:00,CUST-0142,Data Hardware,Latin America,535.36,5,-0.1302,False,True
+ANM-10829,2026-11-03T15:19:00,CUST-0043,Data Hardware,Europe,155.22,4,-0.1639,False,True
+ANM-10830,2026-11-15T14:36:00,CUST-0237,Enterprise SaaS,Asia Pacific,395.68,4,-0.2208,False,True
+ANM-10831,2026-10-07T12:59:00,CUST-0048,Analytics Modules,Latin America,364.42,1,-0.1698,False,True
+ANM-10832,2026-11-06T17:40:00,CUST-0209,Data Hardware,Asia Pacific,235.34,3,-0.1961,False,True
+ANM-10833,2026-11-29T12:56:00,CUST-0150,Analytics Modules,Asia Pacific,326.2,3,-0.2044,False,True
+ANM-10834,2026-12-03T11:20:00,CUST-0011,Data Hardware,Europe,234.53,4,-0.2166,False,True
+ANM-10835,2026-10-21T19:58:00,CUST-0188,Security Suites,Latin America,183.2,1,-0.1408,False,True
+ANM-10836,2026-11-24T15:39:00,CUST-0229,Data Hardware,North America,271.92,1,-0.1902,False,True
+ANM-10837,2026-11-23T12:03:00,CUST-0058,Analytics Modules,Europe,179.97,5,-0.2023,False,True
+ANM-10838,2026-11-09T19:34:00,CUST-0252,Analytics Modules,Latin America,394.47,5,-0.1796,False,True
+ANM-10839,2026-11-18T20:58:00,CUST-0208,Security Suites,Europe,175.47,5,-0.165,False,True
+ANM-10840,2026-10-28T02:26:00,CUST-0193,Security Suites,North America,9450.27,23,0.0917,True,True
+ANM-10841,2026-11-05T14:27:00,CUST-0088,Enterprise SaaS,Europe,172.46,6,-0.1439,False,True
+ANM-10842,2026-11-27T14:36:00,CUST-0032,Enterprise SaaS,Europe,241.9,2,-0.2126,False,True
+ANM-10843,2026-10-18T17:25:00,CUST-0112,Enterprise SaaS,Asia Pacific,234.27,4,-0.1788,False,True
+ANM-10844,2026-11-08T20:54:00,CUST-0210,Data Hardware,North America,684.6,1,-0.0745,False,True
+ANM-10845,2026-10-28T15:17:00,CUST-0153,Data Hardware,Europe,396.1,6,-0.1821,False,True
+ANM-10846,2026-12-04T18:49:00,CUST-0169,Cloud Infrastructure,Latin America,293.99,2,-0.2012,False,True
+ANM-10847,2026-10-27T15:37:00,CUST-0204,Security Suites,North America,434.54,5,-0.2179,False,True
+ANM-10848,2026-11-17T19:11:00,CUST-0089,Security Suites,Latin America,103.65,2,-0.1254,False,True
+ANM-10849,2026-11-04T13:45:00,CUST-0010,Analytics Modules,North America,322.56,5,-0.2212,False,True
+ANM-10850,2026-11-16T13:31:00,CUST-0230,Enterprise SaaS,Europe,990.92,3,-0.132,False,True
+ANM-10851,2026-10-05T13:13:00,CUST-0160,Security Suites,Asia Pacific,355.24,1,-0.185,False,True
+ANM-10852,2026-11-20T20:14:00,CUST-0148,Enterprise SaaS,Latin America,342.87,2,-0.1846,False,True
+ANM-10853,2026-10-10T15:31:00,CUST-0150,Enterprise SaaS,Europe,446.51,5,-0.2066,False,True
+ANM-10854,2026-10-10T09:56:00,CUST-0222,Security Suites,North America,540.55,2,-0.1779,False,True
+ANM-10855,2026-11-09T08:03:00,CUST-0201,Security Suites,Latin America,110.1,2,-0.1372,False,True
+ANM-10856,2026-11-16T14:32:00,CUST-0175,Data Hardware,Latin America,130.94,4,-0.1915,False,True
+ANM-10857,2026-11-11T18:00:00,CUST-0204,Cloud Infrastructure,Asia Pacific,370.8,2,-0.1736,False,True
+ANM-10858,2026-10-06T14:18:00,CUST-0076,Cloud Infrastructure,North America,222.92,1,-0.1902,False,True
+ANM-10859,2026-10-28T15:56:00,CUST-0186,Security Suites,Asia Pacific,679.67,4,-0.1947,False,True
+ANM-10860,2026-11-01T18:41:00,CUST-0254,Enterprise SaaS,Europe,277.73,5,-0.1966,False,True
+ANM-10861,2026-12-02T14:41:00,CUST-0062,Analytics Modules,Europe,113.98,5,-0.1721,False,True
+ANM-10862,2026-10-14T19:55:00,CUST-0149,Enterprise SaaS,North America,164.45,6,-0.151,False,True
+ANM-10863,2026-11-29T16:13:00,CUST-0178,Data Hardware,Europe,72.8,1,-0.1181,False,True
+ANM-10864,2026-12-01T17:55:00,CUST-0135,Security Suites,Latin America,290.39,3,-0.1909,False,True
+ANM-10865,2026-11-17T18:31:00,CUST-0252,Data Hardware,North America,297.79,2,-0.2108,False,True
+ANM-10866,2026-11-05T16:41:00,CUST-0105,Data Hardware,Latin America,261.53,6,-0.2037,False,True
+ANM-10867,2026-10-11T08:19:00,CUST-0057,Data Hardware,Asia Pacific,597.88,4,-0.1693,False,True
+ANM-10868,2026-10-18T13:17:00,CUST-0036,Enterprise SaaS,Asia Pacific,638.54,1,-0.1248,False,True
+ANM-10869,2026-11-22T09:06:00,CUST-0221,Data Hardware,Latin America,300.75,5,-0.1997,False,True
+ANM-10870,2026-11-12T14:33:00,CUST-0179,Data Hardware,North America,102.1,1,-0.1405,False,True
+ANM-10871,2026-10-18T09:50:00,CUST-0151,Cloud Infrastructure,Latin America,463.82,2,-0.1381,False,True
+ANM-10872,2026-11-02T14:24:00,CUST-0113,Data Hardware,Europe,448.29,5,-0.2135,False,True
+ANM-10873,2026-11-23T23:54:00,CUST-0107,Analytics Modules,Europe,11935.39,22,0.1324,True,True
+ANM-10874,2026-11-10T08:45:00,CUST-0243,Cloud Infrastructure,Europe,566.69,5,-0.1733,False,True
+ANM-10875,2026-10-27T09:55:00,CUST-0177,Security Suites,Asia Pacific,174.05,4,-0.181,False,True
+ANM-10876,2026-10-07T14:42:00,CUST-0251,Security Suites,Europe,997.06,6,-0.116,False,True
+ANM-10877,2026-10-25T09:08:00,CUST-0209,Analytics Modules,Latin America,194.87,4,-0.1789,False,True
+ANM-10878,2026-12-03T19:32:00,CUST-0200,Cloud Infrastructure,North America,498.73,1,-0.1269,False,True
+ANM-10879,2026-10-23T17:44:00,CUST-0144,Data Hardware,Asia Pacific,130.58,1,-0.1475,False,True
+ANM-10880,2026-11-19T17:30:00,CUST-0064,Security Suites,Asia Pacific,198.02,5,-0.1622,False,True
+ANM-10881,2026-10-13T10:05:00,CUST-0170,Cloud Infrastructure,Asia Pacific,760.52,1,-0.0812,False,True
+ANM-10882,2026-11-11T18:56:00,CUST-0187,Analytics Modules,Asia Pacific,286.15,3,-0.2002,False,True
+ANM-10883,2026-11-22T16:19:00,CUST-0136,Security Suites,Asia Pacific,524.24,1,-0.1512,False,True
+ANM-10884,2026-11-06T13:41:00,CUST-0006,Cloud Infrastructure,Latin America,376.28,2,-0.2203,False,True
+ANM-10885,2026-11-19T08:47:00,CUST-0250,Enterprise SaaS,North America,311.77,4,-0.1826,False,True
+ANM-10886,2026-11-20T14:22:00,CUST-0215,Analytics Modules,Europe,699.33,2,-0.1437,False,True
+ANM-10887,2026-10-31T18:00:00,CUST-0092,Security Suites,Asia Pacific,289.99,3,-0.2123,False,True
+ANM-10888,2026-10-19T08:40:00,CUST-0129,Analytics Modules,Europe,124.04,6,-0.1084,False,True
+ANM-10889,2026-10-15T08:16:00,CUST-0033,Data Hardware,Latin America,212.35,1,-0.165,False,True
+ANM-10890,2026-11-10T12:53:00,CUST-0244,Analytics Modules,Asia Pacific,447.27,1,-0.1642,False,True
+ANM-10891,2026-11-30T14:29:00,CUST-0060,Data Hardware,Asia Pacific,410.56,2,-0.2207,False,True
+ANM-10892,2026-11-05T14:26:00,CUST-0099,Data Hardware,North America,139.51,5,-0.1917,False,True
+ANM-10893,2026-11-08T13:44:00,CUST-0112,Analytics Modules,Europe,221.76,3,-0.2119,False,True
+ANM-10894,2026-11-22T11:53:00,CUST-0069,Cloud Infrastructure,Asia Pacific,239.86,4,-0.1996,False,True
+ANM-10895,2026-10-11T08:10:00,CUST-0166,Enterprise SaaS,Europe,270.15,1,-0.135,False,True
+ANM-10896,2026-10-07T08:15:00,CUST-0259,Cloud Infrastructure,Latin America,154.97,5,-0.1645,False,True
+ANM-10897,2026-12-01T01:23:00,CUST-0223,Analytics Modules,North America,5113.97,20,0.125,True,True
+ANM-10898,2026-10-17T16:50:00,CUST-0138,Analytics Modules,North America,221.24,5,-0.2118,False,True
+ANM-10899,2026-10-26T18:48:00,CUST-0035,Cloud Infrastructure,Europe,504.89,1,-0.1131,False,True
+ANM-10900,2026-11-18T01:52:00,CUST-0225,Cloud Infrastructure,Europe,13991.85,20,0.1096,True,True
+ANM-10901,2026-10-27T09:08:00,CUST-0067,Enterprise SaaS,Latin America,304.85,2,-0.1521,False,True
+ANM-10902,2026-11-26T13:16:00,CUST-0237,Enterprise SaaS,Latin America,266.23,2,-0.2125,False,True
+ANM-10903,2026-11-30T20:16:00,CUST-0103,Data Hardware,Europe,356.72,3,-0.1694,False,True
+ANM-10904,2026-10-05T11:14:00,CUST-0135,Data Hardware,Asia Pacific,210.79,1,-0.1778,False,True
+ANM-10905,2026-10-27T14:58:00,CUST-0114,Enterprise SaaS,Europe,175.78,1,-0.1796,False,True
+ANM-10906,2026-11-19T14:41:00,CUST-0119,Cloud Infrastructure,Asia Pacific,196.94,4,-0.1314,False,True
+ANM-10907,2026-11-07T12:17:00,CUST-0043,Analytics Modules,Asia Pacific,232.96,2,-0.1303,False,True
+ANM-10908,2026-10-08T13:39:00,CUST-0144,Analytics Modules,Asia Pacific,174.18,3,-0.1241,False,True
+ANM-10909,2026-11-08T14:48:00,CUST-0105,Analytics Modules,Latin America,361.09,5,-0.2184,False,True
+ANM-10910,2026-10-11T00:46:00,CUST-0221,Security Suites,Asia Pacific,7817.6,19,0.0854,True,True
+ANM-10911,2026-10-13T17:19:00,CUST-0125,Security Suites,Europe,137.98,3,-0.1435,False,True
+ANM-10912,2026-11-13T15:13:00,CUST-0251,Security Suites,North America,334.9,2,-0.1961,False,True
+ANM-10913,2026-10-23T08:48:00,CUST-0078,Analytics Modules,Asia Pacific,292.67,3,-0.2043,False,True
+ANM-10914,2026-10-25T08:35:00,CUST-0086,Cloud Infrastructure,Latin America,398.55,2,-0.1859,False,True
+ANM-10915,2026-10-19T13:10:00,CUST-0010,Enterprise SaaS,Asia Pacific,327.96,1,-0.167,False,True
+ANM-10916,2026-11-12T19:42:00,CUST-0193,Data Hardware,Latin America,148.49,1,-0.1473,False,True
+ANM-10917,2026-12-01T08:54:00,CUST-0020,Analytics Modules,Europe,164.96,6,-0.155,False,True
+ANM-10918,2026-11-24T08:47:00,CUST-0075,Security Suites,North America,335.69,1,-0.1589,False,True
+ANM-10919,2026-10-28T16:50:00,CUST-0237,Analytics Modules,Asia Pacific,581.63,5,-0.1748,False,True
+ANM-10920,2026-10-18T13:30:00,CUST-0159,Enterprise SaaS,North America,97.73,6,-0.1225,False,True
+ANM-10921,2026-10-20T10:20:00,CUST-0146,Analytics Modules,North America,399.47,3,-0.1998,False,True
+ANM-10922,2026-10-30T10:54:00,CUST-0210,Analytics Modules,Asia Pacific,635.42,2,-0.1762,False,True
+ANM-10923,2026-11-29T16:21:00,CUST-0201,Analytics Modules,Europe,303.64,5,-0.2097,False,True
+ANM-10924,2026-12-03T14:32:00,CUST-0231,Data Hardware,Asia Pacific,447.02,6,-0.1844,False,True
+ANM-10925,2026-10-18T16:02:00,CUST-0173,Analytics Modules,Asia Pacific,224.37,1,-0.1929,False,True
+ANM-10926,2026-11-01T11:24:00,CUST-0117,Enterprise SaaS,Europe,309.31,6,-0.1881,False,True
+ANM-10927,2026-10-18T14:13:00,CUST-0034,Enterprise SaaS,Asia Pacific,135.44,6,-0.1607,False,True
+ANM-10928,2026-11-24T19:05:00,CUST-0097,Enterprise SaaS,Asia Pacific,90.98,1,-0.0966,False,True
+ANM-10929,2026-11-10T12:29:00,CUST-0184,Enterprise SaaS,Asia Pacific,554.75,1,-0.1178,False,True
+ANM-10930,2026-10-10T13:27:00,CUST-0066,Analytics Modules,Asia Pacific,192.15,5,-0.1932,False,True
+ANM-10931,2026-11-24T10:41:00,CUST-0175,Enterprise SaaS,Europe,257.1,1,-0.1812,False,True
+ANM-10932,2026-11-30T16:20:00,CUST-0035,Cloud Infrastructure,Asia Pacific,154.08,4,-0.201,False,True
+ANM-10933,2026-10-26T08:15:00,CUST-0016,Cloud Infrastructure,Asia Pacific,152.1,1,-0.136,False,True
+ANM-10934,2026-10-29T11:27:00,CUST-0095,Security Suites,North America,300.18,5,-0.2124,False,True
+ANM-10935,2026-10-08T17:17:00,CUST-0060,Data Hardware,North America,221.13,2,-0.2082,False,True
+ANM-10936,2026-10-11T08:37:00,CUST-0227,Data Hardware,North America,406.62,1,-0.1467,False,True
+ANM-10937,2026-10-20T20:10:00,CUST-0099,Security Suites,North America,423.65,1,-0.1384,False,True
+ANM-10938,2026-12-03T13:43:00,CUST-0109,Cloud Infrastructure,Europe,394.05,2,-0.1991,False,True
+ANM-10939,2026-11-05T13:18:00,CUST-0105,Security Suites,Latin America,376.62,4,-0.2085,False,True
+ANM-10940,2026-10-11T14:19:00,CUST-0083,Analytics Modules,Latin America,786.64,1,-0.0347,False,True
+ANM-10941,2026-11-08T16:43:00,CUST-0239,Analytics Modules,Latin America,183.61,5,-0.2067,False,True
+ANM-10942,2026-10-07T13:53:00,CUST-0193,Data Hardware,Asia Pacific,320.47,4,-0.2109,False,True
+ANM-10943,2026-10-26T19:06:00,CUST-0042,Analytics Modules,North America,615.84,2,-0.1682,False,True
+ANM-10944,2026-11-27T00:41:00,CUST-0057,Enterprise SaaS,Europe,13088.14,24,0.0996,True,True
+ANM-10945,2026-11-03T10:07:00,CUST-0022,Enterprise SaaS,Latin America,151.11,4,-0.1577,False,True
+ANM-10946,2026-10-23T17:56:00,CUST-0067,Security Suites,Latin America,278.16,5,-0.2145,False,True
+ANM-10947,2026-11-30T11:49:00,CUST-0171,Enterprise SaaS,Latin America,697.13,2,-0.1403,False,True
+ANM-10948,2026-11-13T20:23:00,CUST-0244,Analytics Modules,Europe,436.79,5,-0.1241,False,True
+ANM-10949,2026-10-22T11:14:00,CUST-0126,Security Suites,Europe,367.75,4,-0.1913,False,True
+ANM-10950,2026-11-25T11:57:00,CUST-0022,Data Hardware,Asia Pacific,293.03,6,-0.1973,False,True
+ANM-10951,2026-11-13T17:10:00,CUST-0013,Enterprise SaaS,North America,267.44,3,-0.2143,False,True
+ANM-10952,2026-10-24T18:13:00,CUST-0108,Security Suites,North America,387.04,5,-0.1514,False,True
+ANM-10953,2026-10-18T09:04:00,CUST-0069,Security Suites,North America,287.49,3,-0.2087,False,True
+ANM-10954,2026-11-03T15:24:00,CUST-0150,Data Hardware,Asia Pacific,322.65,1,-0.1948,False,True
+ANM-10955,2026-10-08T12:31:00,CUST-0031,Cloud Infrastructure,North America,344.89,1,-0.1802,False,True
+ANM-10956,2026-10-09T15:14:00,CUST-0060,Data Hardware,Asia Pacific,227.48,6,-0.1858,False,True
+ANM-10957,2026-11-06T15:48:00,CUST-0145,Data Hardware,Europe,442.6,5,-0.2183,False,True
+ANM-10958,2026-11-24T20:55:00,CUST-0074,Cloud Infrastructure,Latin America,1640.63,3,0.0045,True,True
+ANM-10959,2026-10-19T20:40:00,CUST-0095,Data Hardware,North America,124.29,5,-0.134,False,True
+ANM-10960,2026-11-19T16:49:00,CUST-0058,Cloud Infrastructure,Europe,394.73,1,-0.1572,False,True
+ANM-10961,2026-10-14T16:17:00,CUST-0014,Analytics Modules,North America,217.43,1,-0.1914,False,True
+ANM-10962,2026-10-30T19:03:00,CUST-0090,Data Hardware,Europe,453.76,4,-0.1941,False,True
+ANM-10963,2026-11-10T10:09:00,CUST-0086,Analytics Modules,Asia Pacific,338.87,4,-0.2138,False,True
+ANM-10964,2026-11-01T17:32:00,CUST-0234,Data Hardware,North America,502.21,6,-0.1513,False,True
+ANM-10965,2026-11-02T18:40:00,CUST-0233,Analytics Modules,Asia Pacific,630.51,5,-0.1541,False,True
+ANM-10966,2026-10-10T09:11:00,CUST-0113,Analytics Modules,Latin America,367.17,2,-0.2006,False,True
+ANM-10967,2026-11-21T19:12:00,CUST-0075,Cloud Infrastructure,North America,615.62,5,-0.1534,False,True
+ANM-10968,2026-10-09T17:05:00,CUST-0109,Data Hardware,North America,90.98,3,-0.1438,False,True
+ANM-10969,2026-12-02T12:09:00,CUST-0159,Analytics Modules,Latin America,792.15,5,-0.1506,False,True
+ANM-10970,2026-10-19T04:34:00,CUST-0101,Data Hardware,Asia Pacific,9012.92,29,0.0905,True,True
+ANM-10971,2026-10-10T14:12:00,CUST-0197,Enterprise SaaS,Latin America,597.54,1,-0.0961,False,True
+ANM-10972,2026-11-10T19:33:00,CUST-0251,Security Suites,Asia Pacific,168.86,1,-0.1039,False,True
+ANM-10973,2026-11-30T20:55:00,CUST-0105,Cloud Infrastructure,Asia Pacific,209.16,6,-0.1353,False,True
+ANM-10974,2026-10-17T18:08:00,CUST-0031,Security Suites,North America,357.9,1,-0.0645,False,True
+ANM-10975,2026-10-14T16:26:00,CUST-0032,Analytics Modules,Asia Pacific,327.22,6,-0.1755,False,True
+ANM-10976,2026-11-14T09:56:00,CUST-0227,Enterprise SaaS,Europe,385.94,5,-0.2117,False,True
+ANM-10977,2026-11-03T19:13:00,CUST-0109,Cloud Infrastructure,Latin America,599.73,1,-0.1186,False,True
+ANM-10978,2026-10-16T09:42:00,CUST-0086,Security Suites,North America,125.1,6,-0.1339,False,True
+ANM-10979,2026-11-22T10:40:00,CUST-0162,Data Hardware,North America,564.31,1,-0.0737,False,True
+ANM-10980,2026-10-27T08:16:00,CUST-0249,Security Suites,Asia Pacific,331.81,1,-0.1384,False,True
+ANM-10981,2026-11-08T20:50:00,CUST-0111,Security Suites,Latin America,295.28,4,-0.1285,False,True
+ANM-10982,2026-11-24T14:43:00,CUST-0082,Cloud Infrastructure,Latin America,147.07,2,-0.1859,False,True
+ANM-10983,2026-10-15T11:56:00,CUST-0225,Analytics Modules,Asia Pacific,435.58,2,-0.2013,False,True
+ANM-10984,2026-11-14T09:15:00,CUST-0022,Enterprise SaaS,Europe,87.55,2,-0.1085,False,True
+ANM-10985,2026-10-09T13:27:00,CUST-0220,Security Suites,Europe,471.83,4,-0.2094,False,True
+ANM-10986,2026-10-31T17:30:00,CUST-0136,Enterprise SaaS,Latin America,145.38,1,-0.1646,False,True
+ANM-10987,2026-11-03T20:37:00,CUST-0006,Cloud Infrastructure,North America,340.16,2,-0.172,False,True
+ANM-10988,2026-11-09T15:23:00,CUST-0060,Analytics Modules,North America,309.34,4,-0.2315,False,True
+ANM-10989,2026-11-10T15:39:00,CUST-0177,Data Hardware,Asia Pacific,628.44,3,-0.158,False,True
+ANM-10990,2026-10-16T18:33:00,CUST-0196,Data Hardware,Europe,299.39,5,-0.2033,False,True
+ANM-10991,2026-10-24T19:24:00,CUST-0051,Enterprise SaaS,Europe,225.48,2,-0.1734,False,True
+ANM-10992,2026-10-19T11:23:00,CUST-0171,Data Hardware,Latin America,249.98,4,-0.2033,False,True
+ANM-10993,2026-11-09T20:03:00,CUST-0258,Security Suites,Europe,665.2,5,-0.1617,False,True
+ANM-10994,2026-11-18T14:44:00,CUST-0179,Analytics Modules,Latin America,443.62,3,-0.2205,False,True
+ANM-10995,2026-11-29T20:13:00,CUST-0183,Security Suites,North America,267.17,2,-0.1823,False,True
+ANM-10996,2026-10-18T09:52:00,CUST-0051,Enterprise SaaS,Europe,290.02,4,-0.2086,False,True
+ANM-10997,2026-11-09T01:24:00,CUST-0166,Security Suites,North America,12642.48,33,0.093,True,True
+ANM-10998,2026-11-03T02:46:00,CUST-0185,Enterprise SaaS,Asia Pacific,4531.14,13,0.1313,True,True
+ANM-10999,2026-11-06T16:10:00,CUST-0029,Security Suites,Latin America,125.47,4,-0.1358,False,True

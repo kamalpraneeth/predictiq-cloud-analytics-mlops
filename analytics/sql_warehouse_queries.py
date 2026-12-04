@@ -1,0 +1,144 @@
+"""Practical SQL reporting queries on the PredictIQ Star Schema (SQLite & PostgreSQL compatible)."""
+
+from typing import Any, Dict, List
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
+    "monthly_revenue_running_total_moving_avg": {
+        "title": "Monthly Revenue, Running Total & 3-Month Moving Average (CTE + Window Functions)",
+        "sql": """
+            WITH monthly_sales AS (
+                SELECT
+                    d.year,
+                    d.month,
+                    PRINTF_OR_LPAD,
+                    ROUND(SUM(f.revenue), 2) AS monthly_revenue,
+                    ROUND(SUM(COALESCE(f.profit, 0)), 2) AS monthly_profit,
+                    COUNT(DISTINCT f.order_id) AS total_orders
+                FROM fact_sales f
+                INNER JOIN dim_date d ON f.date_key = d.date_key
+                GROUP BY d.year, d.month
+            )
+            SELECT
+                year,
+                month,
+                monthly_revenue,
+                monthly_profit,
+                total_orders,
+                ROUND(SUM(monthly_revenue) OVER (
+                    ORDER BY year, month
+                    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                ), 2) AS running_total_revenue,
+                ROUND(AVG(monthly_revenue) OVER (
+                    ORDER BY year, month
+                    ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+                ), 2) AS moving_avg_3m_revenue,
+                LAG(monthly_revenue) OVER (ORDER BY year, month) AS prev_month_revenue
+            FROM monthly_sales
+            ORDER BY year, month
+        """,
+    },
+    "regional_product_ranking": {
+        "title": "Regional Category Performance & Dense Rank (INNER JOIN + GROUP BY + HAVING + Window RANK)",
+        "sql": """
+            SELECT
+                r.region_name,
+                p.category,
+                COUNT(DISTINCT f.order_id) AS order_count,
+                SUM(f.quantity) AS units_sold,
+                ROUND(SUM(f.revenue), 2) AS total_revenue,
+                ROUND(SUM(COALESCE(f.profit, 0)), 2) AS total_profit,
+                CASE
+                    WHEN SUM(f.revenue) > 0 THEN ROUND((SUM(COALESCE(f.profit, 0)) / SUM(f.revenue)) * 100.0, 2)
+                    ELSE 0.0
+                END AS profit_margin_pct,
+                RANK() OVER (PARTITION BY r.region_name ORDER BY SUM(f.revenue) DESC) AS region_category_rank
+            FROM fact_sales f
+            INNER JOIN dim_region r ON f.region_key = r.region_key
+            INNER JOIN dim_product p ON f.product_key = p.product_key
+            GROUP BY r.region_name, p.category
+            HAVING SUM(f.revenue) > 0
+            ORDER BY r.region_name, total_revenue DESC
+        """,
+    },
+    "customer_ltv_and_churn_join": {
+        "title": "Customer LTV vs Churn Risk Tier (LEFT JOIN + Subquery + CASE Segmentation)",
+        "sql": """
+            SELECT
+                c.customer_id,
+                r.region_name,
+                COALESCE(c.rfm_segment, 'Unassigned') AS rfm_segment,
+                COALESCE(c.churn_risk_tier, 'Unscored') AS churn_risk_tier,
+                COUNT(f.sales_key) AS order_lines,
+                ROUND(COALESCE(SUM(f.revenue), 0), 2) AS lifetime_revenue,
+                CASE
+                    WHEN COALESCE(SUM(f.revenue), 0) >= (
+                        SELECT COALESCE(AVG(cust_tot), 0)
+                        FROM (
+                            SELECT SUM(revenue) AS cust_tot
+                            FROM fact_sales
+                            GROUP BY customer_key
+                        ) sub_avg
+                    ) THEN 'Above Average LTV'
+                    ELSE 'Standard LTV'
+                END AS ltv_tier
+            FROM dim_customer c
+            LEFT JOIN fact_sales f ON c.customer_key = f.customer_key
+            LEFT JOIN dim_region r ON c.region_key = r.region_key
+            GROUP BY c.customer_id, r.region_name, c.rfm_segment, c.churn_risk_tier
+            ORDER BY lifetime_revenue DESC
+            LIMIT 25
+        """,
+    },
+    "customer_retention_cohorts": {
+        "title": "Monthly Customer Acquisition & Repeat Cohort Retention (CTE + Cohort Analysis)",
+        "sql": """
+            WITH first_purchase AS (
+                SELECT
+                    f.customer_key,
+                    MIN(d.year * 100 + d.month) AS cohort_ym
+                FROM fact_sales f
+                INNER JOIN dim_date d ON f.date_key = d.date_key
+                GROUP BY f.customer_key
+            ),
+            activity AS (
+                SELECT
+                    fp.cohort_ym,
+                    (d.year * 100 + d.month) AS activity_ym,
+                    COUNT(DISTINCT f.customer_key) AS active_customers
+                FROM fact_sales f
+                INNER JOIN dim_date d ON f.date_key = d.date_key
+                INNER JOIN first_purchase fp ON f.customer_key = fp.customer_key
+                GROUP BY fp.cohort_ym, (d.year * 100 + d.month)
+            )
+            SELECT
+                cohort_ym,
+                activity_ym,
+                active_customers,
+                FIRST_VALUE(active_customers) OVER (
+                    PARTITION BY cohort_ym ORDER BY activity_ym
+                ) AS cohort_size,
+                ROUND(
+                    (active_customers * 100.0) /
+                    NULLIF(FIRST_VALUE(active_customers) OVER (PARTITION BY cohort_ym ORDER BY activity_ym), 0),
+                    2
+                ) AS retention_pct
+            FROM activity
+            ORDER BY cohort_ym DESC, activity_ym ASC
+            LIMIT 48
+        """,
+    },
+}
+
+
+def run_named_warehouse_query(db: Session, query_name: str) -> List[Dict[str, Any]]:
+    """Execute a safe, predefined parameterized star-schema SQL report."""
+    spec = STAR_SCHEMA_QUERIES[query_name]
+    sql_str = spec["sql"]
+    # Clean cross-dialect monthly_revenue query (no sqlite/pg function mismatch)
+    if query_name == "monthly_revenue_running_total_moving_avg":
+        sql_str = sql_str.replace("PRINTF_OR_LPAD,", "(d.year * 100 + d.month) AS year_month,")
+    rows = db.execute(text(sql_str)).mappings().all()
+    return [dict(r) for r in rows]

@@ -1,0 +1,706 @@
+"""Star-schema BI dashboards, dynamic filtering, cohort retention, and EDA service."""
+
+from datetime import date
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import pandas as pd
+from sqlalchemy import case, func
+from sqlalchemy.orm import Session
+
+from analytics.eda_stats import compute_statistical_eda
+from analytics.sql_warehouse_queries import STAR_SCHEMA_QUERIES, run_named_warehouse_query
+from app.models.activity_log import ActivityLog
+from app.models.analytics_record import CustomerChurnRecord
+from app.models.ml_run import MLModelRun
+from app.models.prediction import PredictionResult
+from app.models.warehouse import (
+    DimCustomer,
+    DimDate,
+    DimProduct,
+    DimRegion,
+    FactSales,
+)
+
+
+_CACHE_LOCK = threading.RLock()
+_CACHE_GENERATION = 0
+_ANALYTICS_CACHE: Dict[Tuple[Any, ...], Tuple[float, Any]] = {}
+_ANALYTICS_CACHE_TTL_SEC = 15.0
+_ANALYTICS_CACHE_MAX_ENTRIES = 256
+
+
+def invalidate_analytics_cache() -> None:
+    """Invalidate cached BI/dashboard payloads after ETL, dataset, or ML writes."""
+    global _CACHE_GENERATION
+    with _CACHE_LOCK:
+        _CACHE_GENERATION += 1
+        _ANALYTICS_CACHE.clear()
+
+
+def _cached_analytics(
+    db: Session, name: str, params: Tuple[Any, ...], loader: Callable[[], Any]
+) -> Any:
+    bind = db.get_bind()
+    bind_key = str(getattr(bind, "url", id(bind)))
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        gen = _CACHE_GENERATION
+        cache_key = (bind_key, gen, name, params)
+        hit = _ANALYTICS_CACHE.get(cache_key)
+        if hit is not None and (now - hit[0]) < _ANALYTICS_CACHE_TTL_SEC:
+            return hit[1]
+
+    result = loader()
+
+    with _CACHE_LOCK:
+        if _CACHE_GENERATION == gen:
+            if len(_ANALYTICS_CACHE) >= _ANALYTICS_CACHE_MAX_ENTRIES:
+                oldest_key = min(_ANALYTICS_CACHE, key=lambda k: _ANALYTICS_CACHE[k][0])
+                _ANALYTICS_CACHE.pop(oldest_key, None)
+            _ANALYTICS_CACHE[(bind_key, gen, name, params)] = (time.monotonic(), result)
+    return result
+
+
+def _load_filtered_star_sales(
+    db: Session,
+    *,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    region: Optional[str] = None,
+    category: Optional[str] = None,
+    product: Optional[str] = None,
+    customer_segment: Optional[str] = None,
+    subscription_type: Optional[str] = None,
+) -> pd.DataFrame:
+    query = (
+        db.query(
+            FactSales.order_id,
+            FactSales.quantity,
+            FactSales.unit_price,
+            FactSales.discount_pct,
+            FactSales.revenue,
+            FactSales.cost,
+            FactSales.profit,
+            FactSales.payment_method,
+            FactSales.is_outlier,
+            FactSales.is_synthetic,
+            DimDate.full_date.label("order_date"),
+            DimDate.year,
+            DimDate.quarter,
+            DimDate.month,
+            DimRegion.region_name.label("region"),
+            DimProduct.product_name.label("product"),
+            DimProduct.category,
+            DimCustomer.customer_id,
+            DimCustomer.rfm_segment,
+            DimCustomer.plan_tier,
+        )
+        .join(DimDate, FactSales.date_key == DimDate.date_key)
+        .join(DimRegion, FactSales.region_key == DimRegion.region_key)
+        .join(DimProduct, FactSales.product_key == DimProduct.product_key)
+        .join(DimCustomer, FactSales.customer_key == DimCustomer.customer_key)
+    )
+
+    if start_date:
+        query = query.filter(DimDate.full_date >= start_date)
+    if end_date:
+        query = query.filter(DimDate.full_date <= end_date)
+    if region and region != "All":
+        query = query.filter(DimRegion.region_name == region)
+    if category and category != "All":
+        query = query.filter(DimProduct.category == category)
+    if product and product != "All":
+        query = query.filter(DimProduct.product_name == product)
+    if customer_segment and customer_segment != "All":
+        query = query.filter(DimCustomer.rfm_segment == customer_segment)
+    if subscription_type and subscription_type != "All":
+        query = query.filter(DimCustomer.plan_tier == subscription_type)
+
+    rows = query.all()
+    if not rows:
+        return pd.DataFrame()
+    cols = [col["name"] for col in query.column_descriptions]
+    return pd.DataFrame.from_records(rows, columns=cols)
+
+
+def get_filter_options(db: Session) -> Dict[str, List[str]]:
+    def _compute() -> Dict[str, List[str]]:
+        categories = [r[0] for r in db.query(DimProduct.category).distinct().order_by(DimProduct.category).all()]
+        products = [r[0] for r in db.query(DimProduct.product_name).distinct().order_by(DimProduct.product_name).all()]
+        regions = [r[0] for r in db.query(DimRegion.region_name).distinct().order_by(DimRegion.region_name).all()]
+        segments = [
+            r[0]
+            for r in db.query(DimCustomer.rfm_segment)
+            .filter(DimCustomer.rfm_segment.isnot(None))
+            .distinct()
+            .order_by(DimCustomer.rfm_segment)
+            .all()
+        ]
+        subscriptions = [
+            r[0]
+            for r in db.query(DimCustomer.plan_tier)
+            .filter(DimCustomer.plan_tier.isnot(None))
+            .distinct()
+            .order_by(DimCustomer.plan_tier)
+            .all()
+        ]
+        return {
+            "categories": categories,
+            "products": products,
+            "regions": regions,
+            "customer_segments": segments,
+            "subscription_types": subscriptions,
+        }
+
+    return _cached_analytics(db, "filter_options", (), _compute)
+
+
+def get_executive_dashboard(
+    db: Session,
+    *,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    region: Optional[str] = None,
+    category: Optional[str] = None,
+    product: Optional[str] = None,
+    customer_segment: Optional[str] = None,
+    subscription_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    cache_params = (start_date, end_date, region, category, product, customer_segment, subscription_type)
+    return _cached_analytics(
+        db,
+        "executive_dashboard",
+        cache_params,
+        lambda: _compute_executive_dashboard(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+            region=region,
+            category=category,
+            product=product,
+            customer_segment=customer_segment,
+            subscription_type=subscription_type,
+        ),
+    )
+
+
+def _compute_executive_dashboard(
+    db: Session,
+    *,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    region: Optional[str] = None,
+    category: Optional[str] = None,
+    product: Optional[str] = None,
+    customer_segment: Optional[str] = None,
+    subscription_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    options = get_filter_options(db)
+    df = _load_filtered_star_sales(
+        db,
+        start_date=start_date,
+        end_date=end_date,
+        region=region,
+        category=category,
+        product=product,
+        customer_segment=customer_segment,
+        subscription_type=subscription_type,
+    )
+
+    activities = db.query(ActivityLog).order_by(ActivityLog.created_at.desc()).limit(12).all()
+    activity_list = [
+        {
+            "id": a.id,
+            "user_email": a.user_email,
+            "action": a.action,
+            "category": a.category,
+            "description": a.description,
+            "created_at": a.created_at.isoformat(),
+        }
+        for a in activities
+    ]
+
+    latest_forecast = (
+        db.query(PredictionResult)
+        .filter(PredictionResult.task_type == "sales_forecasting")
+        .order_by(PredictionResult.created_at.desc())
+        .first()
+    )
+    predicted_30d = (
+        latest_forecast.summary_json.get("total_predicted_revenue")
+        if latest_forecast and latest_forecast.summary_json
+        else None
+    )
+
+    churn_query = db.query(CustomerChurnRecord)
+    if region and region != "All":
+        churn_query = churn_query.filter(CustomerChurnRecord.region == region)
+    if subscription_type and subscription_type != "All":
+        churn_query = churn_query.filter(CustomerChurnRecord.plan_tier == subscription_type)
+    total_churn_rows, scored_count, avg_prob, high_risk_sum, avg_churned, has_synth_churn_int = (
+        churn_query.with_entities(
+            func.count(CustomerChurnRecord.id),
+            func.count(CustomerChurnRecord.predicted_churn_prob),
+            func.avg(CustomerChurnRecord.predicted_churn_prob),
+            func.sum(
+                case(
+                    (
+                        (CustomerChurnRecord.predicted_churn_prob.isnot(None))
+                        & (CustomerChurnRecord.risk_tier == "High"),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            func.avg(CustomerChurnRecord.churned),
+            func.max(case((CustomerChurnRecord.is_synthetic.is_(True), 1), else_=0)),
+        ).one()
+    )
+
+    churn_rate_pct: Optional[float] = None
+    retention_rate_pct: Optional[float] = None
+    high_risk_count = 0
+    if total_churn_rows:
+        if scored_count and avg_prob is not None:
+            churn_rate_pct = round(float(avg_prob) * 100.0, 2)
+            high_risk_count = int(high_risk_sum or 0)
+        elif avg_churned is not None:
+            churn_rate_pct = round(float(avg_churned) * 100.0, 2)
+        if churn_rate_pct is not None:
+            retention_rate_pct = round(100.0 - churn_rate_pct, 2)
+
+    champion_run = (
+        db.query(MLModelRun)
+        .filter(MLModelRun.is_champion.is_(True), MLModelRun.status == "completed")
+        .order_by(MLModelRun.completed_at.desc())
+        .first()
+    )
+    champion_summary = (
+        {
+            "task_type": champion_run.task_type,
+            "algorithm": champion_run.algorithm,
+            "metric_name": champion_run.primary_metric_name,
+            "metric_value": champion_run.primary_metric_value,
+        }
+        if champion_run
+        else None
+    )
+
+    if df.empty:
+        return {
+            "filter_options": options,
+            "has_synthetic_data": bool(has_synth_churn_int),
+            "kpis": {
+                "total_revenue": 0.0,
+                "total_profit": None,
+                "profit_margin_pct": None,
+                "total_orders": 0,
+                "total_customers": 0,
+                "average_order_value": 0.0,
+                "revenue_growth_pct": 0.0,
+                "customer_churn_rate_pct": churn_rate_pct,
+                "customer_retention_rate_pct": retention_rate_pct,
+                "repeat_customer_rate_pct": 0.0,
+                "high_risk_customers_count": high_risk_count,
+                "predicted_future_revenue_30d": predicted_30d,
+                "champion_model_summary": champion_summary,
+            },
+            "monthly_sales_trends": [],
+            "revenue_by_category": [],
+            "revenue_by_region": [],
+            "top_products": [],
+            "recent_activities": activity_list,
+        }
+
+    total_rev = round(float(df["revenue"].sum()), 2)
+    profit_available = df["profit"].notna().any()
+    total_profit = round(float(df["profit"].dropna().sum()), 2) if profit_available else None
+    margin_pct = (
+        round((total_profit / total_rev) * 100.0, 2)
+        if profit_available and total_profit is not None and total_rev > 0
+        else None
+    )
+    total_orders = int(df["order_id"].nunique())
+    total_customers = int(df["customer_id"].nunique())
+    aov = round(total_rev / max(total_orders, 1), 2)
+
+    orders_per_cust = df.groupby("customer_id")["order_id"].nunique()
+    repeat_rate = round(float((orders_per_cust > 1).mean()) * 100.0, 2) if len(orders_per_cust) else 0.0
+
+    df["order_dt"] = pd.to_datetime(df["order_date"])
+    df["month_label"] = df["order_dt"].dt.to_period("M").astype(str)
+    monthly = (
+        df.groupby("month_label", as_index=False)
+        .agg(
+            revenue=("revenue", "sum"),
+            profit=("profit", "sum"),
+            orders=("order_id", "nunique"),
+        )
+        .sort_values("month_label")
+    )
+
+    growth_pct = 0.0
+    if len(monthly) >= 2:
+        prev_rev = float(monthly.iloc[-2]["revenue"])
+        curr_rev = float(monthly.iloc[-1]["revenue"])
+        if prev_rev > 0:
+            growth_pct = round(((curr_rev - prev_rev) / prev_rev) * 100.0, 2)
+
+    by_category = (
+        df.groupby("category", as_index=False)
+        .agg(revenue=("revenue", "sum"), profit=("profit", "sum"), orders=("order_id", "nunique"))
+        .sort_values("revenue", ascending=False)
+    )
+    by_region = (
+        df.groupby("region", as_index=False)
+        .agg(revenue=("revenue", "sum"), profit=("profit", "sum"), orders=("order_id", "nunique"))
+        .sort_values("revenue", ascending=False)
+    )
+    top_products = (
+        df.groupby(["product", "category"], as_index=False)
+        .agg(revenue=("revenue", "sum"), units_sold=("quantity", "sum"), profit=("profit", "sum"))
+        .sort_values("revenue", ascending=False)
+        .head(10)
+    )
+
+    return {
+        "filter_options": options,
+        "has_synthetic_data": bool(df["is_synthetic"].any()),
+        "kpis": {
+            "total_revenue": total_rev,
+            "total_profit": total_profit,
+            "profit_margin_pct": margin_pct,
+            "total_orders": total_orders,
+            "total_customers": total_customers,
+            "average_order_value": aov,
+            "revenue_growth_pct": growth_pct,
+            "customer_churn_rate_pct": churn_rate_pct,
+            "customer_retention_rate_pct": retention_rate_pct,
+            "repeat_customer_rate_pct": repeat_rate,
+            "high_risk_customers_count": high_risk_count,
+            "predicted_future_revenue_30d": predicted_30d,
+            "champion_model_summary": champion_summary,
+        },
+        "monthly_sales_trends": [
+            {
+                "month": r["month_label"],
+                "revenue": round(float(r["revenue"]), 2),
+                "profit": round(float(r["profit"]), 2) if pd.notna(r["profit"]) else 0.0,
+                "orders": int(r["orders"]),
+            }
+            for _, r in monthly.iterrows()
+        ],
+        "revenue_by_category": [
+            {
+                "category": r["category"],
+                "revenue": round(float(r["revenue"]), 2),
+                "profit": round(float(r["profit"]), 2) if pd.notna(r["profit"]) else 0.0,
+                "orders": int(r["orders"]),
+            }
+            for _, r in by_category.iterrows()
+        ],
+        "revenue_by_region": [
+            {
+                "region": r["region"],
+                "revenue": round(float(r["revenue"]), 2),
+                "profit": round(float(r["profit"]), 2) if pd.notna(r["profit"]) else 0.0,
+                "orders": int(r["orders"]),
+            }
+            for _, r in by_region.iterrows()
+        ],
+        "top_products": [
+            {
+                "product": r["product"],
+                "category": r["category"],
+                "revenue": round(float(r["revenue"]), 2),
+                "units_sold": int(r["units_sold"]),
+                "profit": round(float(r["profit"]), 2) if pd.notna(r["profit"]) else 0.0,
+            }
+            for _, r in top_products.iterrows()
+        ],
+        "recent_activities": activity_list,
+    }
+
+
+def get_sales_analytics(
+    db: Session,
+    *,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    region: Optional[str] = None,
+    category: Optional[str] = None,
+    product: Optional[str] = None,
+) -> Dict[str, Any]:
+    cache_params = (start_date, end_date, region, category, product)
+    return _cached_analytics(
+        db,
+        "sales_analytics",
+        cache_params,
+        lambda: _compute_sales_analytics(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+            region=region,
+            category=category,
+            product=product,
+        ),
+    )
+
+
+def _compute_sales_analytics(
+    db: Session,
+    *,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    region: Optional[str] = None,
+    category: Optional[str] = None,
+    product: Optional[str] = None,
+) -> Dict[str, Any]:
+    options = get_filter_options(db)
+    df = _load_filtered_star_sales(
+        db,
+        start_date=start_date,
+        end_date=end_date,
+        region=region,
+        category=category,
+        product=product,
+    )
+    if df.empty:
+        return {
+            "filter_options": options,
+            "has_synthetic_data": False,
+            "summary": {},
+            "daily_series": [],
+            "quarterly_trends": [],
+            "yoy_comparison": [],
+            "payment_method_mix": [],
+            "category_margins": [],
+            "warehouse_sql_reports": {},
+        }
+
+    df["order_dt"] = pd.to_datetime(df["order_date"])
+    total_rev = float(df["revenue"].sum())
+    profit_avail = df["profit"].notna().any()
+    total_profit = float(df["profit"].dropna().sum()) if profit_avail else None
+    margin_pct = (
+        round((total_profit / total_rev) * 100.0, 2)
+        if total_profit is not None and total_rev > 0
+        else None
+    )
+
+    daily = (
+        df.groupby("order_dt", as_index=False)
+        .agg(revenue=("revenue", "sum"), profit=("profit", "sum"), orders=("order_id", "nunique"))
+        .sort_values("order_dt")
+    )
+    daily["rolling_7d_revenue"] = daily["revenue"].rolling(7, min_periods=1).mean()
+
+    df["quarter_label"] = df["order_dt"].dt.to_period("Q").astype(str)
+    quarterly = (
+        df.groupby("quarter_label", as_index=False)
+        .agg(revenue=("revenue", "sum"), profit=("profit", "sum"), orders=("order_id", "nunique"))
+        .sort_values("quarter_label")
+    )
+
+    # YoY check: only present when >= 2 distinct years share overlapping months
+    yoy_rows = []
+    if df["year"].nunique() >= 2:
+        ym = df.groupby(["month", "year"], as_index=False)["revenue"].sum()
+        piv = ym.pivot(index="month", columns="year", values="revenue").dropna()
+        years_sorted = sorted(piv.columns)
+        if len(years_sorted) >= 2:
+            prev_y, curr_y = years_sorted[-2], years_sorted[-1]
+            for m, row in piv.iterrows():
+                yoy_rows.append(
+                    {
+                        "month": int(m),
+                        "previous_year": int(prev_y),
+                        "previous_revenue": round(float(row[prev_y]), 2),
+                        "current_year": int(curr_y),
+                        "current_revenue": round(float(row[curr_y]), 2),
+                    }
+                )
+
+    payment_mix = (
+        df.groupby("payment_method", as_index=False)
+        .agg(revenue=("revenue", "sum"), orders=("order_id", "nunique"))
+        .sort_values("revenue", ascending=False)
+    )
+    cat_margins = (
+        df.groupby("category", as_index=False)
+        .agg(
+            revenue=("revenue", "sum"),
+            profit=("profit", "sum"),
+            avg_discount=("discount_pct", "mean"),
+            units=("quantity", "sum"),
+        )
+        .sort_values("revenue", ascending=False)
+    )
+
+    sql_reports = {
+        key: {
+            "title": STAR_SCHEMA_QUERIES[key]["title"],
+            "rows": run_named_warehouse_query(db, key)[:20],
+        }
+        for key in ("monthly_revenue_running_total_moving_avg", "regional_product_ranking")
+    }
+
+    return {
+        "filter_options": options,
+        "has_synthetic_data": bool(df["is_synthetic"].any()),
+        "summary": {
+            "total_revenue": round(total_rev, 2),
+            "total_profit": round(total_profit, 2) if total_profit is not None else None,
+            "profit_margin_pct": margin_pct,
+            "avg_discount_pct": round(float(df["discount_pct"].mean()), 2),
+            "total_units": int(df["quantity"].sum()),
+        },
+        "daily_series": [
+            {
+                "date": r["order_dt"].strftime("%Y-%m-%d"),
+                "revenue": round(float(r["revenue"]), 2),
+                "profit": round(float(r["profit"]), 2) if pd.notna(r["profit"]) else 0.0,
+                "rolling_7d_revenue": round(float(r["rolling_7d_revenue"]), 2),
+            }
+            for _, r in daily.tail(90).iterrows()
+        ],
+        "quarterly_trends": [
+            {
+                "quarter": r["quarter_label"],
+                "revenue": round(float(r["revenue"]), 2),
+                "profit": round(float(r["profit"]), 2) if pd.notna(r["profit"]) else 0.0,
+                "orders": int(r["orders"]),
+            }
+            for _, r in quarterly.iterrows()
+        ],
+        "yoy_comparison": yoy_rows,
+        "payment_method_mix": [
+            {
+                "payment_method": r["payment_method"],
+                "revenue": round(float(r["revenue"]), 2),
+                "orders": int(r["orders"]),
+            }
+            for _, r in payment_mix.iterrows()
+        ],
+        "category_margins": [
+            {
+                "category": r["category"],
+                "revenue": round(float(r["revenue"]), 2),
+                "profit": round(float(r["profit"]), 2) if pd.notna(r["profit"]) else 0.0,
+                "margin_pct": round(
+                    (float(r["profit"]) / float(r["revenue"])) * 100.0, 2
+                )
+                if pd.notna(r["profit"]) and r["revenue"] > 0
+                else 0.0,
+                "avg_discount_pct": round(float(r["avg_discount"]), 2),
+                "units": int(r["units"]),
+            }
+            for _, r in cat_margins.iterrows()
+        ],
+        "warehouse_sql_reports": sql_reports,
+    }
+
+
+def get_customer_analytics(
+    db: Session,
+    *,
+    region: Optional[str] = None,
+    customer_segment: Optional[str] = None,
+    subscription_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    options = get_filter_options(db)
+    sales_df = _load_filtered_star_sales(
+        db,
+        region=region,
+        customer_segment=customer_segment,
+        subscription_type=subscription_type,
+    )
+    churn_q = db.query(CustomerChurnRecord)
+    if region and region != "All":
+        churn_q = churn_q.filter(CustomerChurnRecord.region == region)
+    if subscription_type and subscription_type != "All":
+        churn_q = churn_q.filter(CustomerChurnRecord.plan_tier == subscription_type)
+    churn_rows = churn_q.all()
+
+    churn_df = pd.DataFrame(
+        [
+            {
+                "customer_id": c.customer_id,
+                "region": c.region,
+                "plan_tier": c.plan_tier,
+                "contract_type": c.contract_type,
+                "payment_method": c.payment_method,
+                "tenure_months": c.tenure_months,
+                "monthly_charges": c.monthly_charges,
+                "total_charges": c.total_charges,
+                "support_tickets": c.support_tickets,
+                "login_frequency_30d": c.login_frequency_30d,
+                "churned": c.churned,
+                "risk_tier": c.risk_tier,
+                "is_synthetic": c.is_synthetic,
+            }
+            for c in churn_rows
+        ]
+    )
+
+    cohorts = run_named_warehouse_query(db, "customer_retention_cohorts")
+    ltv_rows = run_named_warehouse_query(db, "customer_ltv_and_churn_join")
+
+    top_customers = []
+    if not sales_df.empty:
+        tc = (
+            sales_df.groupby(["customer_id", "region"], as_index=False)
+            .agg(
+                lifetime_revenue=("revenue", "sum"),
+                orders=("order_id", "nunique"),
+                avg_order_value=("revenue", "mean"),
+            )
+            .sort_values("lifetime_revenue", ascending=False)
+            .head(20)
+        )
+        top_customers = [
+            {
+                "customer_id": r["customer_id"],
+                "region": r["region"],
+                "lifetime_revenue": round(float(r["lifetime_revenue"]), 2),
+                "orders": int(r["orders"]),
+                "avg_order_value": round(float(r["avg_order_value"]), 2),
+            }
+            for _, r in tc.iterrows()
+        ]
+
+    eda = compute_statistical_eda(churn_df, target_col="churned") if not churn_df.empty else {}
+    tier_breakdown = []
+    if not churn_df.empty:
+        tb = (
+            churn_df.groupby("plan_tier", as_index=False)
+            .agg(
+                customers=("customer_id", "count"),
+                churn_rate_pct=("churned", lambda s: round(float(s.mean()) * 100.0, 2)),
+                avg_mrr=("monthly_charges", "mean"),
+            )
+        )
+        tier_breakdown = [
+            {
+                "plan_tier": r["plan_tier"],
+                "customers": int(r["customers"]),
+                "churn_rate_pct": float(r["churn_rate_pct"]),
+                "avg_mrr": round(float(r["avg_mrr"]), 2),
+            }
+            for _, r in tb.iterrows()
+        ]
+
+    return {
+        "filter_options": options,
+        "has_synthetic_data": bool(
+            (not sales_df.empty and sales_df["is_synthetic"].any())
+            or (not churn_df.empty and churn_df["is_synthetic"].any())
+        ),
+        "top_customers": top_customers,
+        "cohort_retention": cohorts,
+        "warehouse_ltv_join": ltv_rows,
+        "subscription_tier_churn": tier_breakdown,
+        "statistical_eda": eda,
+    }

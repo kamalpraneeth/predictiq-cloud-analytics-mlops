@@ -1,0 +1,58 @@
+name: PredictIQ CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend-quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Ruff lint
+        run: ruff check backend data_engineering analytics ml_pipelines mlops tests
+      - name: Bandit security scan
+        run: bandit -r backend/app data_engineering analytics ml_pipelines mlops -ll
+      - name: Pip dependency vulnerability audit
+        run: pip-audit -r backend/requirements.txt --progress-spinner off
+      - name: Run Pytest with coverage
+        env:
+          OMP_NUM_THREADS: "1"
+          DO_NOT_TRACK: "1"
+        run: pytest --cov=backend/app --cov=data_engineering --cov=analytics --cov=ml_pipelines --cov=mlops --cov-report=term-missing
+
+  frontend-build-and-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker-compose-validate:
+    runs-on: ubuntu-latest
+    needs: [backend-quality-and-tests, frontend-build-and-tests]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config -q
+      - run: docker build -f infrastructure/docker/backend.Dockerfile -t predictiq-backend:ci .
+      - run: docker build -f infrastructure/docker/frontend.Dockerfile -t predictiq-frontend:ci .

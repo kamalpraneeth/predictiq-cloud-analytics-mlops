@@ -1,0 +1,11 @@
+product_key,product_id,product_name,category,standard_unit_price,standard_unit_cost
+1,PRD-108,ChurnGuard Risk Pack,Analytics Modules,390.0,95.0
+2,PRD-101,PredictCloud Compute Node,Cloud Infrastructure,1250.0,710.0
+3,PRD-106,Telemetry Gateway Appliance,Data Hardware,540.0,310.0
+4,PRD-107,ForecastPro Add-on,Analytics Modules,310.0,85.0
+5,PRD-102,EdgeStream Storage Array,Cloud Infrastructure,890.0,480.0
+6,PRD-103,Enterprise BI Suite Seat,Enterprise SaaS,420.0,110.0
+7,PRD-105,Neural Accelerator Card,Data Hardware,1650.0,1080.0
+8,PRD-104,AutoML Pipeline License,Enterprise SaaS,680.0,180.0
+9,PRD-109,ZeroTrust IAM Shield,Security Suites,520.0,150.0
+10,PRD-110,AnomalyWatch SIEM Core,Security Suites,760.0,230.0

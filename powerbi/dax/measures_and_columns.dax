@@ -1,0 +1,117 @@
+// =============================================================================
+// PredictIQ DAX Measures & Calculated Columns for Microsoft Power BI
+// =============================================================================
+
+// --- Core Revenue & Profitability Measures ---
+
+Total Revenue = 
+SUM(fact_sales[revenue])
+
+Total Profit = 
+SUM(fact_sales[profit])
+
+Total Cost = 
+SUM(fact_sales[cost])
+
+Profit Margin = 
+DIVIDE([Total Profit], [Total Revenue], 0)
+
+Total Orders = 
+DISTINCTCOUNT(fact_sales[order_id])
+
+Total Customers = 
+DISTINCTCOUNT(fact_sales[customer_key])
+
+Average Order Value = 
+DIVIDE([Total Revenue], [Total Orders], 0)
+
+Total Units Sold = 
+SUM(fact_sales[quantity])
+
+// --- Time Intelligence Measures (Requires dim_date marked as Date Table) ---
+
+Monthly Revenue = 
+CALCULATE(
+    [Total Revenue],
+    DATESMTD(dim_date[full_date])
+)
+
+Previous Month Revenue = 
+CALCULATE(
+    [Total Revenue],
+    DATEADD(dim_date[full_date], -1, MONTH)
+)
+
+Revenue Growth = 
+VAR CurrRev = [Total Revenue]
+VAR PrevRev = [Previous Month Revenue]
+RETURN
+DIVIDE(CurrRev - PrevRev, PrevRev, BLANK())
+
+Prior Year Revenue = 
+CALCULATE(
+    [Total Revenue],
+    SAMEPERIODLASTYEAR(dim_date[full_date])
+)
+
+Year-over-Year Growth = 
+VAR CurrRev = [Total Revenue]
+VAR PYRev = [Prior Year Revenue]
+RETURN
+IF(ISBLANK(PYRev) || PYRev = 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev, BLANK()))
+
+// --- Customer & Churn Predictive Measures ---
+
+Customer Churn Rate = 
+AVERAGE(fact_churn_predictions[predicted_churn_prob])
+
+Customer Retention Rate = 
+1 - [Customer Churn Rate]
+
+High Risk Customers = 
+CALCULATE(
+    COUNTROWS(fact_churn_predictions),
+    fact_churn_predictions[risk_tier] = "High"
+)
+
+Monthly Revenue at Churn Risk = 
+CALCULATE(
+    SUM(fact_churn_predictions[monthly_charges]),
+    fact_churn_predictions[risk_tier] = "High"
+)
+
+Repeat Customer Rate = 
+VAR CustomersWithMultipleOrders =
+    COUNTROWS(
+        FILTER(
+            VALUES(fact_sales[customer_key]),
+            CALCULATE(DISTINCTCOUNT(fact_sales[order_id])) > 1
+        )
+    )
+RETURN
+DIVIDE(CustomersWithMultipleOrders, [Total Customers], 0)
+
+// --- Forecasting & Anomaly ML Measures ---
+
+Forecasted 30d Revenue = 
+SUM(fact_sales_forecasts[predicted_revenue])
+
+Flagged Anomaly Count = 
+CALCULATE(
+    COUNTROWS(fact_anomalies),
+    fact_anomalies[is_anomaly] = TRUE()
+)
+
+Anomaly Detection Rate = 
+DIVIDE([Flagged Anomaly Count], COUNTROWS(fact_anomalies), 0)
+
+// --- Calculated Columns (Add on respective tables in Model/Data view) ---
+
+// Calculated Column on dim_date:
+// YearMonthLabel = FORMAT(dim_date[full_date], "YYYY-MM")
+
+// Calculated Column on fact_sales:
+// NetMarginTier = IF(DIVIDE(fact_sales[profit], fact_sales[revenue], 0) >= 0.45, "High Margin", IF(DIVIDE(fact_sales[profit], fact_sales[revenue], 0) >= 0.25, "Standard", "Low Margin"))
+
+// Calculated Column on fact_churn_predictions:
+// RiskActionPriority = SWITCH(fact_churn_predictions[risk_tier], "High", "Immediate Executive Outreach", "Medium", "Proactive Engagement Playbook", "Low", "Standard Nurture", "Unscored")

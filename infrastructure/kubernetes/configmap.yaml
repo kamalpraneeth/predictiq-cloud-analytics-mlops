@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: predictiq-config
+  namespace: predictiq
+data:
+  APP_NAME: "PredictIQ"
+  APP_ENV: "production"
+  DEBUG: "false"
+  STORAGE_BACKEND: "local"
+  DRIFT_SHARE_THRESHOLD: "0.30"
+  PSI_THRESHOLD: "0.20"
+  MLFLOW_EXPERIMENT_NAME: "PredictIQ-Enterprise-Models"
+  CORS_ORIGINS: "http://localhost:3000"
