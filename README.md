@@ -1,7 +1,15 @@
 # PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform
 
+[![PredictIQ CI/CD](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165.1-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=111827)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 **Developer:** Batchu Kamal Praneeth  
-**Repository:** `predictiq-cloud-analytics-mlops`
+**Repository:** [`kamalpraneeth/predictiq-cloud-analytics-mlops`](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops)
 
 PredictIQ is an end-to-end enterprise analytics, machine learning, data engineering, MLOps, and Business Intelligence platform engineered to run locally on **Windows CPU-only environments with zero paid cloud subscriptions or API keys**, while providing verified multi-container Docker, PostgreSQL 16, AWS/Terraform IaC, Kubernetes manifests, Prometheus/Grafana observability, and Microsoft Power BI assets.
 
@@ -11,19 +19,29 @@ PredictIQ is an end-to-end enterprise analytics, machine learning, data engineer
 
 ![Executive Overview](docs/screenshots/02_executive_overview.png)
 
-````carousel
-![Churn Prediction & Real-Time SHAP Scoring](docs/screenshots/05_churn_prediction.png)
-<!-- slide -->
-![Sales Analytics & Dimensional Breakdown](docs/screenshots/04_sales_analytics.png)
-<!-- slide -->
-![Sales Forecasting & Confidence Intervals](docs/screenshots/06_sales_forecasting.png)
-<!-- slide -->
-![Model Monitoring & Evidently Drift Audit](docs/screenshots/10_model_monitoring.png)
-<!-- slide -->
-![Grounded AI Business Assistant](docs/screenshots/11_ai_assistant.png)
-<!-- slide -->
-![Microsoft Power BI & Enterprise Reports](docs/screenshots/12_reports_powerbi.png)
-````
+| Churn Prediction & SHAP Explainability | Sales Analytics & Star Schema Metrics |
+| :---: | :---: |
+| ![Churn Prediction & Real-Time SHAP Scoring](docs/screenshots/05_churn_prediction.png) | ![Sales Analytics & Dimensional Breakdown](docs/screenshots/04_sales_analytics.png) |
+
+| Sales Forecasting & Confidence Intervals | Model Monitoring & Evidently Drift Audit |
+| :---: | :---: |
+| ![Sales Forecasting & Confidence Intervals](docs/screenshots/06_sales_forecasting.png) | ![Model Monitoring & Evidently Drift Audit](docs/screenshots/10_model_monitoring.png) |
+
+| Grounded AI Business Assistant | Microsoft Power BI & Enterprise Reports |
+| :---: | :---: |
+| ![Grounded AI Business Assistant](docs/screenshots/11_ai_assistant.png) | ![Microsoft Power BI & Enterprise Reports](docs/screenshots/12_reports_powerbi.png) |
+
+| Data Management & Ingestion | Customer Segmentation (RFM K-Means) |
+| :---: | :---: |
+| ![Data Management & Upload](docs/screenshots/03_data_management.png) | ![RFM Customer Segmentation](docs/screenshots/07_segmentation.png) |
+
+| Anomaly Detection (Isolation Forest) | MLflow Model Registry & Governance |
+| :---: | :---: |
+| ![Anomaly Detection Dashboard](docs/screenshots/08_anomaly_detection.png) | ![MLflow Model Registry](docs/screenshots/09_model_registry.png) |
+
+| Authentication Portal | Light Mode Executive Theme |
+| :---: | :---: |
+| ![Login & Registration Portal](docs/screenshots/01_login.png) | ![Light Theme Executive Overview](docs/screenshots/13_executive_toggled_theme.png) |
 
 ---
 
@@ -151,6 +169,8 @@ docker compose --profile mlops --profile monitoring up -d --build
 - Architecture & Mermaid Diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Requirements Traceability Matrix: [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md)
 - Project Status Tracker: [PROJECT_STATUS.md](PROJECT_STATUS.md)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- License: [LICENSE](LICENSE)
 - Optional AWS Terraform & EC2 Deployment: [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md)
 - Power BI Free Data Model & Dashboard Setup: [powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)
 - 5-Minute Interview Demo Script: [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
