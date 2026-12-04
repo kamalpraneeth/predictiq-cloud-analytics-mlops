@@ -1,0 +1,106 @@
+table dim_date
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column full_date
+		dataType: dateTime
+		formatString: yyyy-MM-dd
+		isKey
+		summarizeBy: none
+		sourceColumn: full_date
+
+	column year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: year
+
+	column quarter
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: quarter
+
+	column month
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: month
+
+	column month_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: month_name
+
+	column week_of_year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: week_of_year
+
+	column day_of_month
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: day_of_month
+
+	column day_of_week
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: day_of_week
+
+	column day_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: day_name
+
+	column is_weekend
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	column is_month_end
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_month_end
+
+	column YearMonthSort = dim_date[year] * 100 + dim_date[month]
+		dataType: int64
+		isHidden
+		summarizeBy: none
+
+	column YearQuarterSort = dim_date[year] * 10 + dim_date[quarter]
+		dataType: int64
+		isHidden
+		summarizeBy: none
+
+	column YearQuarter = "Q" & dim_date[quarter] & "-" & dim_date[year]
+		dataType: string
+		sortByColumn: YearQuarterSort
+		summarizeBy: none
+
+	column YearMonth = FORMAT(dim_date[full_date], "yyyy-MM")
+		dataType: string
+		sortByColumn: YearMonthSort
+		summarizeBy: none
+
+	column MonthShort = LEFT(dim_date[month_name], 3) & " " & RIGHT(FORMAT(dim_date[year], "0000"), 2)
+		dataType: string
+		sortByColumn: YearMonthSort
+		summarizeBy: none
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\dim_date.csv"), [Delimiter=",", Columns=12, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date_key", Int64.Type}, {"full_date", type date}, {"year", Int64.Type}, {"quarter", Int64.Type}, {"month", Int64.Type}, {"month_name", type text}, {"week_of_year", Int64.Type}, {"day_of_month", Int64.Type}, {"day_of_week", Int64.Type}, {"day_name", type text}, {"is_weekend", type logical}, {"is_month_end", type logical}})
+				in
+				    Typed

@@ -1,0 +1,186 @@
+table _Measures
+
+	measure 'Total Revenue' = COALESCE(SUM(fact_sales[revenue]), 0)
+		formatString: $#,##0.00
+
+	measure 'Total Profit' = COALESCE(SUM(fact_sales[profit]), 0)
+		formatString: $#,##0.00
+
+	measure 'Total Cost' = COALESCE(SUM(fact_sales[cost]), 0)
+		formatString: $#,##0.00
+
+	measure 'Profit Margin' = DIVIDE([Total Profit], [Total Revenue], 0)
+		formatString: 0.00%
+
+	measure 'Total Orders' = COALESCE(DISTINCTCOUNT(fact_sales[order_id]), 0)
+		formatString: #,##0
+
+	measure 'Total Customers' = COALESCE(DISTINCTCOUNT(fact_sales[customer_key]), 0)
+		formatString: #,##0
+
+	measure 'Active Customers' = COALESCE(DISTINCTCOUNT(fact_sales[customer_key]), 0)
+		formatString: #,##0
+
+	measure 'Registered Customers' = COALESCE(COUNTROWS(dim_customer), 0)
+		formatString: #,##0
+
+	measure 'Average Order Value' = DIVIDE([Total Revenue], [Total Orders], 0)
+		formatString: $#,##0.00
+
+	measure 'Total Units Sold' = COALESCE(SUM(fact_sales[quantity]), 0)
+		formatString: #,##0
+
+	measure 'Average Discount %' = COALESCE(AVERAGE(fact_sales[discount_pct]) / 100, 0)
+		formatString: 0.00%
+
+	measure 'Monthly Revenue' = VAR MTD = DATESMTD(dim_date[full_date]) RETURN CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), MTD)
+		formatString: $#,##0.00
+
+	measure 'Previous Month Revenue' = VAR PrevM = DATEADD(dim_date[full_date], -1, MONTH) RETURN CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), PrevM)
+		formatString: $#,##0.00
+
+	measure 'Revenue Growth' = VAR CurrRev = SUM(fact_sales[revenue]) VAR PrevRev = [Previous Month Revenue] RETURN IF(ISBLANK(PrevRev) || PrevRev = 0, BLANK(), DIVIDE(CurrRev - PrevRev, PrevRev))
+		formatString: +0.00%;-0.00%;0.00%
+
+	measure 'Latest Completed Month Revenue' = VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort])) RETURN COALESCE(CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = TargetYM)), 0)
+		formatString: $#,##0.00
+
+	measure 'Prior Completed Month Revenue' = VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PrevYM = MAXX(FILTER(ALLSELECTED(dim_date[YearMonthSort]), dim_date[YearMonthSort] < MaxFullYM), dim_date[YearMonthSort]) RETURN CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevYM)
+		formatString: $#,##0.00
+
+	measure 'Completed MoM Growth' = VAR CurrM = [Latest Completed Month Revenue] VAR PrevM = [Prior Completed Month Revenue] RETURN IF(ISBLANK(PrevM) || PrevM = 0, BLANK(), DIVIDE(CurrM - PrevM, PrevM))
+		formatString: +0.00%;-0.00%;0.00%
+
+	measure 'MoM Revenue Growth' = [Completed MoM Growth]
+		formatString: +0.00%;-0.00%;0.00%
+
+	measure 'Prior Year Revenue' = VAR PrevY = SAMEPERIODLASTYEAR(dim_date[full_date]) RETURN CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), PrevY)
+		formatString: $#,##0.00
+
+	measure 'Year-over-Year Growth' = VAR CurrRev = SUM(fact_sales[revenue]) VAR PYRev = [Prior Year Revenue] RETURN IF(ISBLANK(PYRev) || PYRev = 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))
+		formatString: +0.00%;-0.00%;0.00%
+
+	measure 'Prior Year Latest Month Rev' = VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort])) VAR PriorYM = TargetYM - 100 RETURN IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), [Prior Year Revenue], CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM))
+		formatString: $#,##0.00
+
+	measure 'Comparable YoY Growth' = VAR CurrRev = IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), SUM(fact_sales[revenue]), [Latest Completed Month Revenue]) VAR PrevYRev = [Prior Year Latest Month Rev] RETURN IF(ISBLANK(PrevYRev) || PrevYRev = 0, BLANK(), DIVIDE(CurrRev - PrevYRev, PrevYRev))
+		formatString: +0.00%;-0.00%;0.00%
+
+	measure 'YoY Revenue Growth' = [Comparable YoY Growth]
+		formatString: +0.00%;-0.00%;0.00%
+
+	measure 'Cumulative Revenue' = CALCULATE([Total Revenue], FILTER(ALLSELECTED(dim_date[full_date]), dim_date[full_date] <= MAX(dim_date[full_date])))
+		formatString: $#,##0.00
+
+	measure 'Product Revenue Rank' = RANKX(ALLSELECTED(dim_product), [Total Revenue], , DESC, Dense)
+		formatString: 0
+
+	measure 'Customer Churn Rate' = COALESCE(AVERAGE(fact_churn_predictions[predicted_churn_prob]), 0)
+		formatString: 0.00%
+
+	measure 'Customer Retention Rate' = 1 - [Customer Churn Rate]
+		formatString: 0.00%
+
+	measure 'High Risk Customers' = COALESCE(CALCULATE(COUNTROWS(fact_churn_predictions), KEEPFILTERS(fact_churn_predictions[risk_tier] = "High")), 0)
+		formatString: #,##0
+
+	measure 'High-Risk Accounts' = [High Risk Customers]
+		formatString: #,##0
+
+	measure 'Monthly Revenue at Churn Risk' = COALESCE(CALCULATE(SUM(fact_churn_predictions[monthly_charges]), KEEPFILTERS(fact_churn_predictions[risk_tier] = "High")), 0)
+		formatString: $#,##0.00
+
+	measure 'MRR at Churn Risk' = [Monthly Revenue at Churn Risk]
+		formatString: $#,##0.00
+
+	measure 'Repeat Customer Rate' = VAR Multi = COUNTROWS(FILTER(VALUES(fact_sales[customer_key]), CALCULATE(DISTINCTCOUNT(fact_sales[order_id])) > 1)) RETURN DIVIDE(Multi, [Total Customers], 0)
+		formatString: 0.00%
+
+	measure 'Repeat Buyer Rate' = [Repeat Customer Rate]
+		formatString: 0.00%
+
+	measure 'Avg Churn Tenure (Mo)' = COALESCE(AVERAGE(fact_churn_predictions[tenure_months]), 0)
+		formatString: 0.0
+
+	measure 'Avg Monthly Charge' = COALESCE(AVERAGE(fact_churn_predictions[monthly_charges]), 0)
+		formatString: $#,##0.00
+
+	measure 'Segmented Customers' = COALESCE(COUNTROWS(fact_customer_segments), 0)
+		formatString: #,##0
+
+	measure 'Avg RFM Recency (Days)' = COALESCE(AVERAGE(fact_customer_segments[recency_days]), 0)
+		formatString: 0.0
+
+	measure 'Avg RFM Frequency' = COALESCE(AVERAGE(fact_customer_segments[frequency]), 0)
+		formatString: 0.0
+
+	measure 'Total RFM Monetary' = COALESCE(SUM(fact_customer_segments[monetary]), 0)
+		formatString: $#,##0.00
+
+	measure 'Tenure (Mo)' = AVERAGE(fact_churn_predictions[tenure_months])
+		formatString: 0
+
+	measure 'Monthly Subscription' = SUM(fact_churn_predictions[monthly_charges])
+		formatString: $#,##0.00
+
+	measure 'Support Tickets' = SUM(fact_churn_predictions[support_tickets])
+		formatString: 0
+
+	measure 'Churn Prob' = AVERAGE(fact_churn_predictions[predicted_churn_prob])
+		formatString: 0.00%
+
+	measure 'Forecasted 30d Revenue' = COALESCE(SUM(fact_sales_forecasts[predicted_revenue]), 0)
+		formatString: $#,##0.00
+
+	measure 'Forecast Revenue' = SUM(fact_sales_forecasts[predicted_revenue])
+		formatString: $#,##0.00
+
+	measure 'Forecast Upper Bound' = SUM(fact_sales_forecasts[upper_bound])
+		formatString: $#,##0.00
+
+	measure 'Forecast Lower Bound' = SUM(fact_sales_forecasts[lower_bound])
+		formatString: $#,##0.00
+
+	measure 'Forecasted Daily Avg' = COALESCE(AVERAGE(fact_sales_forecasts[predicted_revenue]), 0)
+		formatString: $#,##0.00
+
+	measure 'Flagged Anomaly Count' = COALESCE(CALCULATE(COUNTROWS(fact_anomalies), KEEPFILTERS(fact_anomalies[is_anomaly] = TRUE())), 0)
+		formatString: #,##0
+
+	measure 'Flagged Anomalies' = [Flagged Anomaly Count]
+		formatString: #,##0
+
+	measure 'Total Telemetry Tx' = COALESCE(COUNTROWS(fact_anomalies), 0)
+		formatString: #,##0
+
+	measure 'Anomaly Detection Rate' = DIVIDE([Flagged Anomaly Count], [Total Telemetry Tx], 0)
+		formatString: 0.00%
+
+	measure 'Anomaly Amount' = SUM(fact_anomalies[amount])
+		formatString: $#,##0.00
+
+	measure 'Anomaly Score' = MAX(fact_anomalies[anomaly_score])
+		formatString: 0.0000
+
+	measure 'Active Champion Models' = COALESCE(CALCULATE(COUNTROWS(fact_ml_models), KEEPFILTERS(fact_ml_models[is_champion] = TRUE())), 0)
+		formatString: 0
+
+	measure 'Bench Score' = MAX(fact_ml_models[primary_metric_value])
+		formatString: 0.0000
+
+	measure 'Latest Prediction Run' = COALESCE(LEFT(MAX(fact_ml_models[prediction_timestamp]), 16), "N/A")
+
+	measure 'Top Region Label' = VAR TopTbl = TOPN(1, SUMMARIZE(dim_region, dim_region[region_name], "Rev", [Total Revenue]), [Rev], DESC) RETURN COALESCE(MAXX(TopTbl, dim_region[region_name]), "N/A")
+
+	measure 'Data Provenance' = IF(CALCULATE(COUNTROWS(fact_sales), fact_sales[is_synthetic] = TRUE()) > 0, "[SYNTHETIC DEMO]", "Public / Uploaded")
+
+	column _MetricGroup
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: _MetricGroup
+
+	partition _Measures = m
+		mode: import
+		source =
+				#table({"_MetricGroup"}, {{"PredictIQ Enterprise KPIs"}})

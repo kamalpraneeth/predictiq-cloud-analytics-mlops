@@ -1,0 +1,54 @@
+table dim_customer
+
+	column customer_key
+		dataType: int64
+		formatString: 0
+		isKey
+		summarizeBy: none
+		sourceColumn: customer_key
+
+	column customer_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column region_key
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: region_key
+
+	column plan_tier
+		dataType: string
+		summarizeBy: none
+		sourceColumn: plan_tier
+
+	column contract_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: contract_type
+
+	column rfm_segment
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rfm_segment
+
+	column churn_risk_tier
+		dataType: string
+		summarizeBy: none
+		sourceColumn: churn_risk_tier
+
+	column is_synthetic
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_synthetic
+
+	partition dim_customer = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\dim_customer.csv"), [Delimiter=",", Columns=8, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"customer_key", Int64.Type}, {"customer_id", type text}, {"region_key", Int64.Type}, {"plan_tier", type text}, {"contract_type", type text}, {"rfm_segment", type text}, {"churn_risk_tier", type text}, {"is_synthetic", type logical}})
+				in
+				    Typed

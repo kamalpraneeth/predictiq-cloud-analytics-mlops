@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "PredictIQ_Enterprise_Analytics"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "715568fc-5867-5975-a600-b81c3624f0f3"
+  }
+}

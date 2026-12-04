@@ -1,0 +1,32 @@
+relationship c0fcb754-2493-2614-d62f-77116b302188
+	fromColumn: fact_sales.date_key
+	toColumn: dim_date.date_key
+
+relationship 36d296fc-810d-3fc5-9312-de02afa5074d
+	fromColumn: fact_sales.region_key
+	toColumn: dim_region.region_key
+
+relationship 7d5de434-837d-126f-5a03-ec13d5281e14
+	fromColumn: fact_sales.product_key
+	toColumn: dim_product.product_key
+
+relationship b9a082be-6a3f-14b0-cbec-0cfb1e037a0d
+	fromColumn: fact_sales.customer_key
+	toColumn: dim_customer.customer_key
+
+relationship 7e3000e1-1929-3447-fe18-c3b1e1e47d61
+	fromColumn: fact_churn_predictions.customer_id
+	toColumn: dim_customer.customer_id
+
+relationship 20c1c623-d6d9-cd20-129f-66a98aa5e6e5
+	fromColumn: fact_customer_segments.customer_id
+	toColumn: dim_customer.customer_id
+
+relationship 569e0be6-e6f4-8c9a-f752-fcb695bf15ea
+	fromColumn: fact_anomalies.customer_id
+	toColumn: dim_customer.customer_id
+
+relationship fedb9588-535e-95c7-19a6-a6f3b1c1ba42
+	fromColumn: dim_customer.region_key
+	toColumn: dim_region.region_key
+	isActive: false

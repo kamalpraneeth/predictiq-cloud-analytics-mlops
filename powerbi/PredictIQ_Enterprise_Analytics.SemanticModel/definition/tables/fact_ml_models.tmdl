@@ -1,0 +1,72 @@
+table fact_ml_models
+
+	column run_id
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: run_id
+
+	column task_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: task_type
+
+	column algorithm
+		dataType: string
+		summarizeBy: none
+		sourceColumn: algorithm
+
+	column model_version
+		dataType: string
+		summarizeBy: none
+		sourceColumn: model_version
+
+	column dataset_version
+		dataType: string
+		summarizeBy: none
+		sourceColumn: dataset_version
+
+	column is_champion
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_champion
+
+	column primary_metric_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: primary_metric_name
+
+	column primary_metric_value
+		dataType: double
+		formatString: 0.0000
+		summarizeBy: sum
+		sourceColumn: primary_metric_value
+
+	column mlflow_run_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: mlflow_run_id
+
+	column completed_at
+		dataType: string
+		summarizeBy: none
+		sourceColumn: completed_at
+
+	column prediction_timestamp
+		dataType: string
+		summarizeBy: none
+		sourceColumn: prediction_timestamp
+
+	column DatasetScope = "[SYNTHETIC DEMO]"
+		dataType: string
+		summarizeBy: none
+
+	partition fact_ml_models = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\fact_ml_models.csv"), [Delimiter=",", Columns=11, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"run_id", Int64.Type}, {"task_type", type text}, {"algorithm", type text}, {"model_version", type text}, {"dataset_version", type text}, {"is_champion", type logical}, {"primary_metric_name", type text}, {"primary_metric_value", type number}, {"mlflow_run_id", type text}, {"completed_at", type text}, {"prediction_timestamp", type text}})
+				in
+				    Typed

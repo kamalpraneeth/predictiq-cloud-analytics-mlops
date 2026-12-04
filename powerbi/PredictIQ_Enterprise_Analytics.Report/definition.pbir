@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "datasetReference": {
+    "byPath": {
+      "path": "../PredictIQ_Enterprise_Analytics.SemanticModel"
+    },
+    "byConnection": null
+  }
+}

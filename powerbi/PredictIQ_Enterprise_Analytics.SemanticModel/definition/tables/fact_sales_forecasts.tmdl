@@ -1,0 +1,35 @@
+table fact_sales_forecasts
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-MM-dd
+		summarizeBy: none
+		sourceColumn: date
+
+	column predicted_revenue
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: predicted_revenue
+
+	column lower_bound
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: lower_bound
+
+	column upper_bound
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: upper_bound
+
+	partition fact_sales_forecasts = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\fact_sales_forecasts.csv"), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"predicted_revenue", type number}, {"lower_bound", type number}, {"upper_bound", type number}})
+				in
+				    Typed

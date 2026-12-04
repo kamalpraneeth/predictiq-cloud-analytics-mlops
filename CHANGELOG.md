@@ -2,6 +2,13 @@
 
 All notable changes to **PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform** are documented in this file.
 
+## [1.2.0] - 2026-12-04
+
+### Added (Phase 8 – Power BI Project & Enterprise Reporting)
+- Added `scripts/build_powerbi_project.py` generating the complete native Power BI Project (`powerbi/PredictIQ_Enterprise_Analytics.pbip`), TMDL Semantic Model (`11` tables, `8` relationships, `dim_date` Date Table keyed on `full_date`, `59` validated DAX measures), `5`-page `1920 × 1080` PBIR-Legacy report (`Executive Overview`, `Sales Analytics`, `Customer Analytics`, `Regional & Product`, `Predictive Intelligence`), `PredictIQ Tooltip`, `Customer Drill-Through`, `5` per-page Reset Filter bookmarks, reusable `powerbi/themes/PredictIQ_Enterprise_Theme.json`, and `powerbi/sample_data/fact_ml_models.csv`.
+- Synced `powerbi/dax/measures_and_columns.dax`, `powerbi/power_query/transform_star_schema.pq`, `powerbi/DATA_MODEL_AND_RELATIONSHIPS.md`, and `powerbi/DASHBOARD_GUIDE.md` with exact Desktop `.pbix` save & screenshot export steps.
+- Added `tests/test_powerbi_project.py` validating `.pbip` structure, theme tokens, TMDL star schema/date table, and zero-overlap/bounds-checked `report.json` visuals; verified TMDL via `Microsoft.PowerBI.Tabular.dll` (`ContainsErrors=False`) and `20 / 20` metric reconciliation checks against FastAPI & SQL warehouse outputs.
+
 ## [1.1.0] - 2026-12-04
 
 ### Security

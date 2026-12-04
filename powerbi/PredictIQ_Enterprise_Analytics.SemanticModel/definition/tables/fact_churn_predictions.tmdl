@@ -1,0 +1,80 @@
+table fact_churn_predictions
+
+	column customer_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: region
+
+	column plan_tier
+		dataType: string
+		summarizeBy: none
+		sourceColumn: plan_tier
+
+	column contract_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: contract_type
+
+	column payment_method
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payment_method
+
+	column tenure_months
+		dataType: int64
+		formatString: #,##0
+		summarizeBy: sum
+		sourceColumn: tenure_months
+
+	column monthly_charges
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: monthly_charges
+
+	column total_charges
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: total_charges
+
+	column support_tickets
+		dataType: int64
+		formatString: #,##0
+		summarizeBy: sum
+		sourceColumn: support_tickets
+
+	column predicted_churn_prob
+		dataType: double
+		formatString: 0.00%
+		summarizeBy: sum
+		sourceColumn: predicted_churn_prob
+
+	column risk_tier
+		dataType: string
+		summarizeBy: none
+		sourceColumn: risk_tier
+
+	column is_synthetic
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_synthetic
+
+	column RiskActionPriority = SWITCH(fact_churn_predictions[risk_tier], "High", "Immediate Executive Outreach", "Medium", "Proactive Engagement Playbook", "Low", "Standard Nurture", "Unscored")
+		dataType: string
+		summarizeBy: none
+
+	partition fact_churn_predictions = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\fact_churn_predictions.csv"), [Delimiter=",", Columns=12, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"customer_id", type text}, {"region", type text}, {"plan_tier", type text}, {"contract_type", type text}, {"payment_method", type text}, {"tenure_months", Int64.Type}, {"monthly_charges", type number}, {"total_charges", type number}, {"support_tickets", Int64.Type}, {"predicted_churn_prob", type number}, {"risk_tier", type text}, {"is_synthetic", type logical}})
+				in
+				    Typed

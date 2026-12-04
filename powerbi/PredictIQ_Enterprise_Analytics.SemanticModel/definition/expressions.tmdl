@@ -1,0 +1,1 @@
+expression ExportFolderPath = "C:\Users\kamal\.gemini\antigravity\scratch\predictiq-cloud-analytics-mlops\powerbi\sample_data" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]

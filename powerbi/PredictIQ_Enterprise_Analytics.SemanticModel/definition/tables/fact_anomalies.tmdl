@@ -1,0 +1,68 @@
+table fact_anomalies
+
+	column transaction_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: transaction_id
+
+	column timestamp
+		dataType: string
+		summarizeBy: none
+		sourceColumn: timestamp
+
+	column customer_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column category
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category
+
+	column region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: region
+
+	column amount
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: amount
+
+	column quantity
+		dataType: int64
+		formatString: #,##0
+		summarizeBy: sum
+		sourceColumn: quantity
+
+	column anomaly_score
+		dataType: double
+		formatString: 0.0000
+		summarizeBy: sum
+		sourceColumn: anomaly_score
+
+	column is_anomaly
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_anomaly
+
+	column is_synthetic
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_synthetic
+
+	column AnomalyStatusLabel = IF(fact_anomalies[is_anomaly] = TRUE(), "Flagged Anomaly", "Normal")
+		dataType: string
+		summarizeBy: none
+
+	partition fact_anomalies = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\fact_anomalies.csv"), [Delimiter=",", Columns=10, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"transaction_id", type text}, {"timestamp", type text}, {"customer_id", type text}, {"category", type text}, {"region", type text}, {"amount", type number}, {"quantity", Int64.Type}, {"anomaly_score", type number}, {"is_anomaly", type logical}, {"is_synthetic", type logical}})
+				in
+				    Typed

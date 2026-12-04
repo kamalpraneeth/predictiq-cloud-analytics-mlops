@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "PredictIQ_Enterprise_Analytics"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "8c019750-eedc-5e8d-83d2-6e37e6457d69"
+  }
+}

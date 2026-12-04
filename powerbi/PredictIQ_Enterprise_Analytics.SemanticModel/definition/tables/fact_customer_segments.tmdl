@@ -1,0 +1,50 @@
+table fact_customer_segments
+
+	column customer_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column recency_days
+		dataType: int64
+		formatString: #,##0
+		summarizeBy: sum
+		sourceColumn: recency_days
+
+	column frequency
+		dataType: int64
+		formatString: #,##0
+		summarizeBy: sum
+		sourceColumn: frequency
+
+	column monetary
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: monetary
+
+	column primary_region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: primary_region
+
+	column cluster_id
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: cluster_id
+
+	column segment_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: segment_name
+
+	partition fact_customer_segments = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\fact_customer_segments.csv"), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"customer_id", type text}, {"recency_days", Int64.Type}, {"frequency", Int64.Type}, {"monetary", type number}, {"primary_region", type text}, {"cluster_id", Int64.Type}, {"segment_name", type text}})
+				in
+				    Typed

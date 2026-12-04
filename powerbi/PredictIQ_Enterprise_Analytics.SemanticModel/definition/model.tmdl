@@ -1,0 +1,19 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+ref table _Measures
+ref table dim_date
+ref table dim_region
+ref table dim_product
+ref table dim_customer
+ref table fact_sales
+ref table fact_churn_predictions
+ref table fact_sales_forecasts
+ref table fact_customer_segments
+ref table fact_anomalies
+ref table fact_ml_models

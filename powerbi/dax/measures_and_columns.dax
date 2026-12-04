@@ -1,117 +1,254 @@
 // =============================================================================
-// PredictIQ DAX Measures & Calculated Columns for Microsoft Power BI
+// PredictIQ Validated DAX Measures & Calculated Columns for Microsoft Power BI
+// Synchronized 1:1 with powerbi/PredictIQ_Enterprise_Analytics.SemanticModel
 // =============================================================================
 
-// --- Core Revenue & Profitability Measures ---
+// --- Core Revenue, Margin & Order Economics Measures ---
 
-Total Revenue = 
-SUM(fact_sales[revenue])
+Total Revenue =
+COALESCE(SUM(fact_sales[revenue]), 0)
 
-Total Profit = 
-SUM(fact_sales[profit])
+Total Profit =
+COALESCE(SUM(fact_sales[profit]), 0)
 
-Total Cost = 
-SUM(fact_sales[cost])
+Total Cost =
+COALESCE(SUM(fact_sales[cost]), 0)
 
-Profit Margin = 
+Profit Margin =
 DIVIDE([Total Profit], [Total Revenue], 0)
 
-Total Orders = 
-DISTINCTCOUNT(fact_sales[order_id])
+Total Orders =
+COALESCE(DISTINCTCOUNT(fact_sales[order_id]), 0)
 
-Total Customers = 
-DISTINCTCOUNT(fact_sales[customer_key])
+Total Customers =
+COALESCE(DISTINCTCOUNT(fact_sales[customer_key]), 0)
 
-Average Order Value = 
+Active Customers =
+COALESCE(DISTINCTCOUNT(fact_sales[customer_key]), 0)
+
+Registered Customers =
+COALESCE(COUNTROWS(dim_customer), 0)
+
+Average Order Value =
 DIVIDE([Total Revenue], [Total Orders], 0)
 
-Total Units Sold = 
-SUM(fact_sales[quantity])
+Total Units Sold =
+COALESCE(SUM(fact_sales[quantity]), 0)
 
-// --- Time Intelligence Measures (Requires dim_date marked as Date Table) ---
+Average Discount % =
+COALESCE(AVERAGE(fact_sales[discount_pct]) / 100, 0)
 
-Monthly Revenue = 
-CALCULATE(
-    [Total Revenue],
-    DATESMTD(dim_date[full_date])
-)
+// --- Time Intelligence Measures (Requires dim_date marked as Date Table on full_date) ---
 
-Previous Month Revenue = 
-CALCULATE(
-    [Total Revenue],
-    DATEADD(dim_date[full_date], -1, MONTH)
-)
+Monthly Revenue =
+VAR MTD = DATESMTD(dim_date[full_date])
+RETURN
+CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), MTD)
 
-Revenue Growth = 
-VAR CurrRev = [Total Revenue]
+Previous Month Revenue =
+VAR PrevM = DATEADD(dim_date[full_date], -1, MONTH)
+RETURN
+CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), PrevM)
+
+Revenue Growth =
+VAR CurrRev = SUM(fact_sales[revenue])
 VAR PrevRev = [Previous Month Revenue]
 RETURN
-DIVIDE(CurrRev - PrevRev, PrevRev, BLANK())
+IF(ISBLANK(PrevRev) || PrevRev = 0, BLANK(), DIVIDE(CurrRev - PrevRev, PrevRev))
 
-Prior Year Revenue = 
-CALCULATE(
-    [Total Revenue],
-    SAMEPERIODLASTYEAR(dim_date[full_date])
-)
+Latest Completed Month Revenue =
+VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
+VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
+VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort]))
+RETURN
+COALESCE(CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = TargetYM)), 0)
 
-Year-over-Year Growth = 
-VAR CurrRev = [Total Revenue]
+Prior Completed Month Revenue =
+VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
+VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
+VAR PrevYM = MAXX(FILTER(ALLSELECTED(dim_date[YearMonthSort]), dim_date[YearMonthSort] < MaxFullYM), dim_date[YearMonthSort])
+RETURN
+CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevYM)
+
+Completed MoM Growth =
+VAR CurrM = [Latest Completed Month Revenue]
+VAR PrevM = [Prior Completed Month Revenue]
+RETURN
+IF(ISBLANK(PrevM) || PrevM = 0, BLANK(), DIVIDE(CurrM - PrevM, PrevM))
+
+MoM Revenue Growth =
+[Completed MoM Growth]
+
+Prior Year Revenue =
+VAR PrevY = SAMEPERIODLASTYEAR(dim_date[full_date])
+RETURN
+CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), PrevY)
+
+Year-over-Year Growth =
+VAR CurrRev = SUM(fact_sales[revenue])
 VAR PYRev = [Prior Year Revenue]
 RETURN
-IF(ISBLANK(PYRev) || PYRev = 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev, BLANK()))
+IF(ISBLANK(PYRev) || PYRev = 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))
 
-// --- Customer & Churn Predictive Measures ---
+Prior Year Latest Month Rev =
+VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
+VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
+VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort]))
+VAR PriorYM = TargetYM - 100
+RETURN
+IF(
+    ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]),
+    [Prior Year Revenue],
+    CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM)
+)
 
-Customer Churn Rate = 
-AVERAGE(fact_churn_predictions[predicted_churn_prob])
+Comparable YoY Growth =
+VAR CurrRev =
+    IF(
+        ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]),
+        SUM(fact_sales[revenue]),
+        [Latest Completed Month Revenue]
+    )
+VAR PrevYRev = [Prior Year Latest Month Rev]
+RETURN
+IF(ISBLANK(PrevYRev) || PrevYRev = 0, BLANK(), DIVIDE(CurrRev - PrevYRev, PrevYRev))
 
-Customer Retention Rate = 
+YoY Revenue Growth =
+[Comparable YoY Growth]
+
+Cumulative Revenue =
+CALCULATE([Total Revenue], FILTER(ALLSELECTED(dim_date[full_date]), dim_date[full_date] <= MAX(dim_date[full_date])))
+
+Product Revenue Rank =
+RANKX(ALLSELECTED(dim_product), [Total Revenue], , DESC, Dense)
+
+// --- Customer, RFM & Churn Predictive Measures ---
+
+Customer Churn Rate =
+COALESCE(AVERAGE(fact_churn_predictions[predicted_churn_prob]), 0)
+
+Customer Retention Rate =
 1 - [Customer Churn Rate]
 
-High Risk Customers = 
-CALCULATE(
-    COUNTROWS(fact_churn_predictions),
-    fact_churn_predictions[risk_tier] = "High"
-)
+High Risk Customers =
+COALESCE(CALCULATE(COUNTROWS(fact_churn_predictions), KEEPFILTERS(fact_churn_predictions[risk_tier] = "High")), 0)
 
-Monthly Revenue at Churn Risk = 
-CALCULATE(
-    SUM(fact_churn_predictions[monthly_charges]),
-    fact_churn_predictions[risk_tier] = "High"
-)
+High-Risk Accounts =
+[High Risk Customers]
 
-Repeat Customer Rate = 
-VAR CustomersWithMultipleOrders =
-    COUNTROWS(
-        FILTER(
-            VALUES(fact_sales[customer_key]),
-            CALCULATE(DISTINCTCOUNT(fact_sales[order_id])) > 1
-        )
-    )
+Monthly Revenue at Churn Risk =
+COALESCE(CALCULATE(SUM(fact_churn_predictions[monthly_charges]), KEEPFILTERS(fact_churn_predictions[risk_tier] = "High")), 0)
+
+MRR at Churn Risk =
+[Monthly Revenue at Churn Risk]
+
+Repeat Customer Rate =
+VAR Multi = COUNTROWS(FILTER(VALUES(fact_sales[customer_key]), CALCULATE(DISTINCTCOUNT(fact_sales[order_id])) > 1))
 RETURN
-DIVIDE(CustomersWithMultipleOrders, [Total Customers], 0)
+DIVIDE(Multi, [Total Customers], 0)
 
-// --- Forecasting & Anomaly ML Measures ---
+Repeat Buyer Rate =
+[Repeat Customer Rate]
 
-Forecasted 30d Revenue = 
+Avg Churn Tenure (Mo) =
+COALESCE(AVERAGE(fact_churn_predictions[tenure_months]), 0)
+
+Avg Monthly Charge =
+COALESCE(AVERAGE(fact_churn_predictions[monthly_charges]), 0)
+
+Segmented Customers =
+COALESCE(COUNTROWS(fact_customer_segments), 0)
+
+Avg RFM Recency (Days) =
+COALESCE(AVERAGE(fact_customer_segments[recency_days]), 0)
+
+Avg RFM Frequency =
+COALESCE(AVERAGE(fact_customer_segments[frequency]), 0)
+
+Total RFM Monetary =
+COALESCE(SUM(fact_customer_segments[monetary]), 0)
+
+Tenure (Mo) =
+AVERAGE(fact_churn_predictions[tenure_months])
+
+Monthly Subscription =
+SUM(fact_churn_predictions[monthly_charges])
+
+Support Tickets =
+SUM(fact_churn_predictions[support_tickets])
+
+Churn Prob =
+AVERAGE(fact_churn_predictions[predicted_churn_prob])
+
+// --- Forecasting, Anomaly Detection & MLOps Measures ---
+
+Forecasted 30d Revenue =
+COALESCE(SUM(fact_sales_forecasts[predicted_revenue]), 0)
+
+Forecast Revenue =
 SUM(fact_sales_forecasts[predicted_revenue])
 
-Flagged Anomaly Count = 
-CALCULATE(
-    COUNTROWS(fact_anomalies),
-    fact_anomalies[is_anomaly] = TRUE()
-)
+Forecast Upper Bound =
+SUM(fact_sales_forecasts[upper_bound])
 
-Anomaly Detection Rate = 
-DIVIDE([Flagged Anomaly Count], COUNTROWS(fact_anomalies), 0)
+Forecast Lower Bound =
+SUM(fact_sales_forecasts[lower_bound])
 
-// --- Calculated Columns (Add on respective tables in Model/Data view) ---
+Forecasted Daily Avg =
+COALESCE(AVERAGE(fact_sales_forecasts[predicted_revenue]), 0)
 
-// Calculated Column on dim_date:
-// YearMonthLabel = FORMAT(dim_date[full_date], "YYYY-MM")
+Flagged Anomaly Count =
+COALESCE(CALCULATE(COUNTROWS(fact_anomalies), KEEPFILTERS(fact_anomalies[is_anomaly] = TRUE())), 0)
 
-// Calculated Column on fact_sales:
+Flagged Anomalies =
+[Flagged Anomaly Count]
+
+Total Telemetry Tx =
+COALESCE(COUNTROWS(fact_anomalies), 0)
+
+Anomaly Detection Rate =
+DIVIDE([Flagged Anomaly Count], [Total Telemetry Tx], 0)
+
+Anomaly Amount =
+SUM(fact_anomalies[amount])
+
+Anomaly Score =
+MAX(fact_anomalies[anomaly_score])
+
+Active Champion Models =
+COALESCE(CALCULATE(COUNTROWS(fact_ml_models), KEEPFILTERS(fact_ml_models[is_champion] = TRUE())), 0)
+
+Bench Score =
+MAX(fact_ml_models[primary_metric_value])
+
+Latest Prediction Run =
+COALESCE(LEFT(MAX(fact_ml_models[prediction_timestamp]), 16), "N/A")
+
+Top Region Label =
+VAR TopTbl = TOPN(1, SUMMARIZE(dim_region, dim_region[region_name], "Rev", [Total Revenue]), [Rev], DESC)
+RETURN
+COALESCE(MAXX(TopTbl, dim_region[region_name]), "N/A")
+
+Data Provenance =
+IF(CALCULATE(COUNTROWS(fact_sales), fact_sales[is_synthetic] = TRUE()) > 0, "[SYNTHETIC DEMO]", "Public / Uploaded")
+
+// --- Calculated Columns (Included in SemanticModel TMDL Table Definitions) ---
+
+// dim_date:
+// YearMonthSort = dim_date[year] * 100 + dim_date[month]
+// YearQuarterSort = dim_date[year] * 10 + dim_date[quarter]
+// YearQuarter = "Q" & dim_date[quarter] & "-" & dim_date[year]
+// YearMonth = FORMAT(dim_date[full_date], "yyyy-MM")
+// MonthShort = LEFT(dim_date[month_name], 3) & " " & RIGHT(FORMAT(dim_date[year], "0000"), 2)
+
+// fact_sales:
 // NetMarginTier = IF(DIVIDE(fact_sales[profit], fact_sales[revenue], 0) >= 0.45, "High Margin", IF(DIVIDE(fact_sales[profit], fact_sales[revenue], 0) >= 0.25, "Standard", "Low Margin"))
 
-// Calculated Column on fact_churn_predictions:
+// fact_churn_predictions:
 // RiskActionPriority = SWITCH(fact_churn_predictions[risk_tier], "High", "Immediate Executive Outreach", "Medium", "Proactive Engagement Playbook", "Low", "Standard Nurture", "Unscored")
+
+// fact_anomalies:
+// AnomalyStatusLabel = IF(fact_anomalies[is_anomaly] = TRUE(), "Flagged Anomaly", "Normal")
+
+// fact_ml_models:
+// DatasetScope = "[SYNTHETIC DEMO]"

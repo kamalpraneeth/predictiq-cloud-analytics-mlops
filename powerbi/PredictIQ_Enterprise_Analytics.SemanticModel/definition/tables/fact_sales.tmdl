@@ -1,0 +1,108 @@
+table fact_sales
+
+	column sales_key
+		dataType: int64
+		formatString: 0
+		isKey
+		summarizeBy: none
+		sourceColumn: sales_key
+
+	column dataset_id
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: dataset_id
+
+	column order_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column date_key
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column customer_key
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: customer_key
+
+	column product_key
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: product_key
+
+	column region_key
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: region_key
+
+	column quantity
+		dataType: int64
+		formatString: #,##0
+		summarizeBy: sum
+		sourceColumn: quantity
+
+	column unit_price
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: unit_price
+
+	column discount_pct
+		dataType: double
+		formatString: 0.00
+		summarizeBy: sum
+		sourceColumn: discount_pct
+
+	column revenue
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: revenue
+
+	column cost
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: cost
+
+	column profit
+		dataType: double
+		formatString: $#,##0.00
+		summarizeBy: sum
+		sourceColumn: profit
+
+	column payment_method
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payment_method
+
+	column is_outlier
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_outlier
+
+	column is_synthetic
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_synthetic
+
+	column NetMarginTier = IF(DIVIDE(fact_sales[profit], fact_sales[revenue], 0) >= 0.45, "High Margin", IF(DIVIDE(fact_sales[profit], fact_sales[revenue], 0) >= 0.25, "Standard", "Low Margin"))
+		dataType: string
+		summarizeBy: none
+
+	partition fact_sales = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolderPath & "\fact_sales.csv"), [Delimiter=",", Columns=16, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"sales_key", Int64.Type}, {"dataset_id", Int64.Type}, {"order_id", type text}, {"date_key", Int64.Type}, {"customer_key", Int64.Type}, {"product_key", Int64.Type}, {"region_key", Int64.Type}, {"quantity", Int64.Type}, {"unit_price", type number}, {"discount_pct", type number}, {"revenue", type number}, {"cost", type number}, {"profit", type number}, {"payment_method", type text}, {"is_outlier", type logical}, {"is_synthetic", type logical}})
+				in
+				    Typed
