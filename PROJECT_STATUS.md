@@ -2,7 +2,7 @@
 
 **Developer:** Batchu Kamal Praneeth  
 **Last Updated:** 2026-12-04  
-**Overall Status:** Verified Pre-Publishing Candidate (Zero Paid Services Provisioned)
+**Overall Status:** Published & Verified on GitHub (`main` CI Green, Clean-Clone Verified, Zero Paid Services Provisioned)
 
 ## Phase Progress
 | Phase | Scope | Status | Observed Verification Evidence |
@@ -23,3 +23,8 @@
 - **kubectl:** `v1.32.2` installed locally without an active cluster (`7` Kubernetes resource definitions across `6` YAML files validated syntactically via PyYAML).
 - **Ollama:** Not installed locally (`ollama.available = false`; UI badge displays `Rule-Based Fallback Active` and queries route cleanly through parameterized read-only SQL/ML engine).
 - **Power BI Desktop:** Microsoft Store stub (`PBIDesktopStore.exe`) without CLI/COM automation on host; `.pbix` files are intentionally not fabricated. All SQL views (`9` views verified live on PostgreSQL 16), Power Query M scripts, DAX measures, CSVs/Excel (`predictiq_star_schema.xlsx`), and step-by-step build instructions live in `powerbi/`.
+
+## GitHub Publishing, CI/CD & Reproducibility Verification
+- **Public Repository URL:** `https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops` (`visibility=public`, default branch `main`, `206` files on initial release commit `9bf33c34850b4d76be326b0136c360d1a421c784`).
+- **GitHub Actions CI/CD Run `47335630954`:** **`conclusion=success`** across all `3` workflow jobs (`backend-quality-and-tests`, `frontend-build-and-tests`, `docker-compose-validate`) covering Ruff, Bandit, `pip-audit`, Pytest with coverage, `tsc`, Vitest, Vite build, Compose validation, and Docker image builds for backend & frontend.
+- **Clean-Clone Reproducibility Check (`%TEMP%\predictiq_clean_clone_verify`):** Cloned `https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops.git`, created a fresh `.venv` + installed `backend/requirements.txt` (`pip check`: `No broken requirements found.`), ran `alembic upgrade head`, seeded demo warehouse data (`4,364` sales, `1,200` churn, `1,000` anomaly rows), trained and registered all `4` ML pipelines in MLflow, ran `npm ci` (`288` packages), `tsc --noEmit`, `vitest` (`5/5` passed), and `vite build`, and verified live `uvicorn` (`:8000`) + `vite` (`:5173`) proxy `/api/v1/health`, `/api/v1/auth/login`, `/api/v1/analytics/executive` (`total_revenue=8408516.0`, `orders=4364`), and `/api/v1/predictions/latest/churn_prediction`.
