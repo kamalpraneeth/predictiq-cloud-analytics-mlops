@@ -93,6 +93,8 @@ def test_powerbi_report_five_pages_references_and_bounds():
     ]
     assert "ReportSectionTooltip" in sec_names
     assert "ReportSectionDrillCustomer" in sec_names
+    pods = rp.get("pods", [])
+    assert any(p.get("boundSection") == "ReportSectionDrillCustomer" and p.get("type") == 1 for p in pods)
 
     for s in rp["sections"]:
         width, height = s["width"], s["height"]
@@ -135,6 +137,7 @@ def test_powerbi_report_five_pages_references_and_bounds():
                 or name.endswith("_bar")
                 or "_nav_" in name
                 or "_reset_" in name
+                or "_back" in name
             )
             if not is_chrome_overlay:
                 content_boxes.append((name, x, y, x + w, y + h))

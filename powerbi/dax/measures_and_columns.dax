@@ -59,25 +59,42 @@ IF(ISBLANK(PrevRev) || PrevRev = 0, BLANK(), DIVIDE(CurrRev - PrevRev, PrevRev))
 Latest Completed Month Revenue =
 VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
 VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
-VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort]))
 RETURN
-COALESCE(CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = TargetYM)), 0)
+IF(
+    ISBLANK(MaxFullYM),
+    BLANK(),
+    CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxFullYM))
+)
 
 Prior Completed Month Revenue =
 VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
 VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
-VAR PrevYM = MAXX(FILTER(ALLSELECTED(dim_date[YearMonthSort]), dim_date[YearMonthSort] < MaxFullYM), dim_date[YearMonthSort])
+VAR PrevCalYM = IF(ISBLANK(MaxFullYM), BLANK(), IF(MOD(MaxFullYM, 100) = 1, MaxFullYM - 89, MaxFullYM - 1))
+VAR PrevDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM)
+VAR PrevRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM)
 RETURN
-CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevYM)
+IF(ISBLANK(PrevCalYM) || PrevDays < 15 || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)
 
 Completed MoM Growth =
 VAR CurrM = [Latest Completed Month Revenue]
 VAR PrevM = [Prior Completed Month Revenue]
 RETURN
-IF(ISBLANK(PrevM) || PrevM = 0, BLANK(), DIVIDE(CurrM - PrevM, PrevM))
+IF(ISBLANK(CurrM) || ISBLANK(PrevM) || PrevM <= 0, BLANK(), DIVIDE(CurrM - PrevM, PrevM))
 
 MoM Revenue Growth =
 [Completed MoM Growth]
+
+Partial Month Revenue (MTD) =
+VAR MaxAnyYM = MAX(dim_date[YearMonthSort])
+VAR DaysCnt = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM))
+RETURN
+IF(DaysCnt > 0 && DaysCnt < 15, CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)), BLANK())
+
+Partial Month vs Completed =
+VAR PartRev = [Partial Month Revenue (MTD)]
+VAR CompRev = [Latest Completed Month Revenue]
+RETURN
+IF(ISBLANK(PartRev) || ISBLANK(CompRev) || CompRev <= 0, BLANK(), DIVIDE(PartRev - CompRev, CompRev))
 
 Prior Year Revenue =
 VAR PrevY = SAMEPERIODLASTYEAR(dim_date[full_date])
@@ -88,18 +105,19 @@ Year-over-Year Growth =
 VAR CurrRev = SUM(fact_sales[revenue])
 VAR PYRev = [Prior Year Revenue]
 RETURN
-IF(ISBLANK(PYRev) || PYRev = 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))
+IF(ISBLANK(PYRev) || PYRev <= 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))
 
 Prior Year Latest Month Rev =
 VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
 VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
-VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort]))
-VAR PriorYM = TargetYM - 100
+VAR PriorYM = IF(ISBLANK(MaxFullYM), BLANK(), MaxFullYM - 100)
+VAR PriorDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM)
+VAR PriorRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM)
 RETURN
 IF(
     ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]),
     [Prior Year Revenue],
-    CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM)
+    IF(ISBLANK(PriorYM) || PriorDays < 15 || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev)
 )
 
 Comparable YoY Growth =
@@ -111,7 +129,7 @@ VAR CurrRev =
     )
 VAR PrevYRev = [Prior Year Latest Month Rev]
 RETURN
-IF(ISBLANK(PrevYRev) || PrevYRev = 0, BLANK(), DIVIDE(CurrRev - PrevYRev, PrevYRev))
+IF(ISBLANK(CurrRev) || ISBLANK(PrevYRev) || PrevYRev <= 0, BLANK(), DIVIDE(CurrRev - PrevYRev, PrevYRev))
 
 YoY Revenue Growth =
 [Comparable YoY Growth]
@@ -149,6 +167,11 @@ DIVIDE(Multi, [Total Customers], 0)
 
 Repeat Buyer Rate =
 [Repeat Customer Rate]
+
+Repeat Rate (All Registered) =
+VAR Multi = COUNTROWS(FILTER(VALUES(fact_sales[customer_key]), CALCULATE(DISTINCTCOUNT(fact_sales[order_id])) > 1))
+RETURN
+DIVIDE(Multi, [Registered Customers], 0)
 
 Avg Churn Tenure (Mo) =
 COALESCE(AVERAGE(fact_churn_predictions[tenure_months]), 0)

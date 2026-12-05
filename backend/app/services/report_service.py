@@ -229,7 +229,7 @@ def generate_executive_pdf_report(db: Session) -> bytes:
         ["Profit Margin", f"{kpis['profit_margin_pct']:.2f}%" if kpis["profit_margin_pct"] is not None else "Unavailable"],
         ["Total Orders / Customers", f"{kpis['total_orders']:,} / {kpis['total_customers']:,}"],
         ["Average Order Value", f"${kpis['average_order_value']:,.2f}"],
-        ["Revenue Growth (MoM)", f"{kpis['revenue_growth_pct']:.2f}%"],
+        ["Completed MoM Growth", f"{kpis['revenue_growth_pct']:.2f}% ({kpis.get('latest_completed_month') or 'N/A'})"],
         [
             "30-Day Predicted Revenue",
             f"${kpis['predicted_future_revenue_30d']:,.2f}" if kpis["predicted_future_revenue_30d"] is not None else "Not trained",

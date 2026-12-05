@@ -1,7 +1,7 @@
 # PredictIQ Star Schema & Power BI Data Model Specification
 
 ## 1. Star Schema Architecture
-The Power BI semantic model (`powerbi/PredictIQ_Enterprise_Analytics.SemanticModel`) follows Kimball dimensional modeling with **single-direction one-to-many (`1:*`)** relationships flowing from Dimension tables into Fact tables, plus disconnected horizon/governance tables (`fact_sales_forecasts`, `fact_ml_models`) and a dedicated `_Measures` table (`59` DAX measures).
+The Power BI semantic model (`powerbi/PredictIQ_Enterprise_Analytics.SemanticModel`) follows Kimball dimensional modeling with **single-direction one-to-many (`1:*`)** relationships flowing from Dimension tables into Fact tables, plus disconnected horizon/governance tables (`fact_sales_forecasts`, `fact_ml_models`) and a dedicated `_Measures` table (`62` DAX measures).
 
 ```mermaid
 erDiagram
@@ -18,7 +18,7 @@ erDiagram
 ## 2. Table Inventory (`11` Semantic Model Tables)
 | Table | Kind | Rows (Seeded Demo) | Key / Notes |
 | :--- | :--- | :---: | :--- |
-| `_Measures` | Measures Container | `1` row (`_MetricGroup`) | `59` validated DAX measures |
+| `_Measures` | Measures Container | `1` row (`_MetricGroup`) | `62` validated DAX measures (incl. completed-period & MTD growth, active & registered repeat buyer denominators) |
 | `dim_date` | Dimension (`Time`) | `400` (`2025-10-31`..`2026-12-04`) | Marked as Date Table (`full_date` key) |
 | `dim_region` | Dimension | `4` | `North America`, `Europe`, `Asia Pacific`, `Latin America` |
 | `dim_product` | Dimension | `10` | `5` product categories |
@@ -52,9 +52,9 @@ erDiagram
 ### Mode A: Free Local CSV / Excel Refresh (Configured in `.pbip`)
 1. Open PredictIQ Web App → **Reports & Power BI** → click **Download Power BI CSV Bundle (.zip)** or **Download Star Schema Excel (.xlsx)** (or run `python scripts/train_all_models.py` + `python scripts/build_powerbi_project.py`).
 2. Ensure CSVs (including `fact_ml_models.csv`) are present in `powerbi/sample_data/`.
-3. Open `powerbi/PredictIQ_Enterprise_Analytics.pbip` in Power BI Desktop Free.
-4. If the repo moved to another path, go to **Transform data → Edit parameters** and update `ExportFolderPath` to your local `powerbi\sample_data` directory (or rerun `python scripts/build_powerbi_project.py --export-folder-path "<path>"`).
-5. Click **Home → Refresh** in Power BI Desktop (100% free; requires no Power BI Pro/Premium license).
+3. Open `powerbi/PredictIQ_Enterprise_Analytics.pbip` (or compiled `powerbi/PredictIQ_Enterprise_Analytics.pbix`) in Microsoft Power BI Desktop Free.
+4. If the repo was cloned into a different folder, update `ExportFolderPath` in **Transform data → Edit parameters** to your local `powerbi\sample_data` directory, or run `python scripts/build_powerbi_project.py --export-folder-path "<your-clone>\powerbi\sample_data"` before opening `.pbip`.
+5. Click **Home → Refresh** in Power BI Desktop (100% free; requires no Power BI Pro/Premium license). All `11` tables refresh into VertiPaq cleanly.
 
 ### Mode B: PostgreSQL Live Connection (Docker / RDS)
 1. Ensure PostgreSQL is running (local Docker service or AWS RDS) and execute `powerbi/sql/create_powerbi_views.sql`.

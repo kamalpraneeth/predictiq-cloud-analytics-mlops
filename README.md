@@ -45,6 +45,22 @@ PredictIQ is an end-to-end enterprise analytics, machine learning, data engineer
 
 ---
 
+## Microsoft Power BI Desktop Dashboards (Genuine Desktop Captures)
+
+Rendered live in **Microsoft Power BI Desktop Free (`2.160.1151.0`)** from [`powerbi/PredictIQ_Enterprise_Analytics.pbip`](powerbi/PredictIQ_Enterprise_Analytics.pbip) and compiled into [`powerbi/PredictIQ_Enterprise_Analytics.pbix`](powerbi/PredictIQ_Enterprise_Analytics.pbix) (`543,703` bytes / `0.52 MB`) across `11` refreshed VertiPaq tables (`8` star-schema relationships, `62` DAX measures, `[SYNTHETIC DEMO]` scope labels, completed-period MoM/YoY alignment, and `pods`-bound Customer Drill-Through):
+
+![Power BI Desktop Executive Overview](powerbi/screenshots/01_executive_overview.png)
+
+| Sales Analytics (Completed-Month + MTD Split & Category Drill-Down) | Customer Analytics (Active vs All-Registered Repeat Denominators & Churn Roster) |
+| :---: | :---: |
+| ![Power BI Desktop Sales Analytics](powerbi/screenshots/02_sales_analytics.png) | ![Power BI Desktop Customer Analytics](powerbi/screenshots/03_customer_analytics.png) |
+
+| Regional & Product Performance (Treemap, Margin Rankings & Scope Note) | Predictive Intelligence & MLOps (95% Residual CI & Statistical Anomalies) |
+| :---: | :---: |
+| ![Power BI Desktop Regional and Product Performance](powerbi/screenshots/04_regional_product.png) | ![Power BI Desktop Predictive Intelligence](powerbi/screenshots/05_predictive_intelligence.png) |
+
+---
+
 ## Key Platform Capabilities
 
 | Domain | Implemented Modules & Evidence |
@@ -55,7 +71,7 @@ PredictIQ is an end-to-end enterprise analytics, machine learning, data engineer
 | **Machine Learning & SHAP XAI** | Leakage-free validation-selected Churn (`LogisticRegression`, `RandomForest`, `XGBoost` + ROC/PR curves), 5-model Sales Forecasting (`SeasonalNaive`, `MovingAverage`, `Ridge`, `RandomForest`, `XGBoost` + walk-forward RMSE & causal Fourier seasonality), RFM K-Means Segmentation, Isolation Forest Anomaly Detection (+ independent WDBC benchmark), cached SHAP `LinearExplainer` / `TreeExplainer` |
 | **MLOps & Monitoring** | DB-backed MLflow `3.18.0` tracking (`data/mlflow.db`) & Model Registry, evaluation-guarded promotion & 1-click Champion Rollback ledger, Evidently AI `DataDriftPreset` + PSI + KS + Wasserstein drift & F1 degradation checks, covariate shift simulation |
 | **Grounded AI Assistant & Exports** | Parameterized read-only SQL/ML analyst with prompt/SQL-injection guardrails, unsupported-domain boundaries, optional local Ollama (`llama3.2:1b`) & deterministic fallback; ReportLab PDF, Excel, CSV, JSON exports |
-| **Microsoft Power BI Module** | Native `.pbip` project (`powerbi/PredictIQ_Enterprise_Analytics.pbip`): `11`-table TMDL Semantic Model (`dim_date` Time table, `1:*` single-direction star schema, `59` DAX measures), `5`-page `1920 × 1080` PBIR report + Report Tooltip + Customer Drill-Through + Reset Bookmarks, reusable theme JSON (`powerbi/themes/PredictIQ_Enterprise_Theme.json`), PostgreSQL 16 `vw_pbi_*` views, Power Query M, `10` CSVs + `predictiq_star_schema.xlsx`, and `build_powerbi_project.py` |
+| **Microsoft Power BI Module** | Compiled & Desktop-verified `.pbix` (`powerbi/PredictIQ_Enterprise_Analytics.pbix`, `543,703` bytes) + editable `.pbip` project (`powerbi/PredictIQ_Enterprise_Analytics.pbip`): `11`-table TMDL Semantic Model (`dim_date` Time table, `1:*` single-direction star schema, `62` DAX measures), `5`-page `1920 × 1080` report + Report Tooltip + `pods` Customer Drill-Through + Reset Bookmarks, `PredictIQ_Enterprise_Theme.json`, PostgreSQL `vw_pbi_*` views, Power Query M, `10` CSVs + Excel workbook, and `5` genuine Desktop captures (`powerbi/screenshots/`) |
 | **DevOps, Cloud & Observability** | 6-service Docker Compose (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`), GitHub Actions CI/CD, Terraform AWS IaC (validated via `terraform validate`), Kubernetes YAML (`7` resource specs), Prometheus `/api/v1/metrics` |
 
 ---
@@ -107,10 +123,10 @@ Measured live against single-worker `uvicorn app.main:app` across concurrency le
 
 ## Automated QA, Security & Infrastructure Verification
 
-- **Backend + ML + Power BI Pytest Suite:** `26 / 26` tests covering auth/RBAC, ETL/SQL, ML/MLOps, assistant/reports, and `.pbip` TMDL/PBIR/theme validation (`tests/test_powerbi_project.py`); TMDL model validated via `Microsoft.PowerBI.Tabular.dll` (`ContainsErrors=False`); `20 / 20` Power BI metrics reconciled identically against live FastAPI analytics/prediction services & SQL warehouse queries (`$8,408,516.00` revenue, `4,364` orders, `52.00%` margin, `272` high-risk churn accounts, `$640,371.56` 30d forecast, `50` anomalies)
+- **Backend + ML + Power BI Pytest Suite:** `28 / 28` tests passed (**`87%` coverage** across `3,784` statements) covering auth/RBAC, ETL/SQL, completed-period/MTD growth & repeat-rate regressions, ML/MLOps, assistant/reports, and `.pbip` TMDL/PBIR/theme/`pods` validation (`tests/test_powerbi_project.py`); live Power BI Desktop (`2.160.1151.0`) saved genuine `powerbi/PredictIQ_Enterprise_Analytics.pbix` (`543,703` bytes), refreshed all `11` tables cleanly, verified live DAX via `AdomdClient.dll`, and passed `21 / 21` FastAPI/SQL reconciliation checks + clean-clone `ExportFolderPath` verification
 - **Frontend Tests & Build:** `tsc --noEmit` (`0` errors), Vitest `5 / 5` passed, Vite production bundle compiled cleanly
 - **Playwright Chromium E2E (`tests/e2e/verify_ui_e2e.py`):** `16 / 16` routes verified, interactive region filter, single-customer churn SHAP form, ZIP/XLSX/PDF report downloads, factual/unsupported/injection AI assistant checks, dark/light theme toggle, `13` screenshots captured, `0` page errors, `0` 4xx/500 responses
-- **Static & Security Scans:** Ruff `All checks passed!`; Bandit `0` High / `0` Medium severity issues across `7,755` LOC (`7` Low notes); **`pip-audit` `0` CVEs** across `backend/requirements.txt` (down from `57`); **`npm audit --omit=dev` `0` production vulnerabilities** (`3` dev-only advisories in `vitest`/`tinypool`, excluded from production bundle); `0` hardcoded secrets in repository scan
+- **Static & Security Scans:** Ruff `All checks passed!`; Bandit `0` High / `0` Medium severity issues across `8,302` LOC (`7` Low notes); **`pip-audit` `0` CVEs** across `backend/requirements.txt` (down from `57`); **`npm audit --omit=dev` `0` production vulnerabilities** (`3` dev-only advisories in `vitest`/`tinypool`, excluded from production bundle); `0` hardcoded secrets in repository scan
 - **Docker Compose & Power BI Live Stack:** All `6` services (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`) booted & probed (`HTTP 200`, Prometheus backend target `up`), demo login rejected in production (`401`), PostgreSQL user registration & star schema persisted across container restarts, and all `9` Power BI views (`vw_pbi_*`) executed cleanly on live PostgreSQL 16
 - **IaC & Manifests:** Terraform `1.11.2` (`fmt -check`, `init -backend=false`, `validate`) passed with zero billable resources applied; `7` Kubernetes resource manifests validated cleanly via PyYAML
 

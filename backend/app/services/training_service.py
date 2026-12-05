@@ -128,6 +128,7 @@ def execute_training_sync(
             "horizon_days": pred_bundle["horizon_days"],
             "total_predicted_revenue": pred_bundle["total_predicted_revenue"],
             "avg_daily_predicted": pred_bundle["avg_daily_predicted"],
+            "confidence_interval_method": pred_bundle["confidence_interval_method"],
         }
     elif task_type == "churn_prediction":
         raw_runs, pred_bundle = train_and_evaluate_churn(

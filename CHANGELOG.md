@@ -2,6 +2,18 @@
 
 All notable changes to **PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform** are documented in this file.
 
+## [1.3.0] - 2026-12-05
+
+### Added & Verified (Phase 8 Completion – Microsoft Power BI Desktop & Analytics Alignment)
+- Saved genuine compiled **`powerbi/PredictIQ_Enterprise_Analytics.pbix`** (`543,703` bytes) directly from Microsoft Power BI Desktop (`2.160.1151.0`) with all `11` semantic model tables refreshed into VertiPaq and verified live against `msmdsrv` via `Microsoft.PowerBI.Tabular.dll` (`ContainsErrors=False`) and `Microsoft.PowerBI.AdomdClient.dll`.
+- Captured `5` genuine Microsoft Power BI Desktop report screenshots (`powerbi/screenshots/01_executive_overview.png` .. `05_predictive_intelligence.png`) and embedded them in `README.md`.
+- Added PBIR-Legacy top-level `"pods"` Drillthrough binding + `"howCreated": 5` (`Drillthrough`) in `scripts/build_powerbi_project.py` plus styled `← Back` action chrome (`pd_back_bg`/`pd_back_lbl`) and clean action-button icons across sidebar nav/reset controls; verified live Category Drill-Down, `CUST-0118 -> Customer Drill-Through -> ← Back`, Region slicer + Reset All Filters bookmark, and hover tooltips in Power BI Desktop.
+
+### Fixed (Cross-Platform Analytics Consistency)
+- **MoM & YoY Growth Alignment:** Standardized completed-calendar-month comparisons (`>= 15` active days) in `backend/app/services/analytics_service.py` (`+4.81%` MoM Nov 2026 `$702.65K` vs Oct 2026 `$670.40K`; `+44.96%` YoY vs Nov 2025 `$484.72K`), eliminating the misleading partial-month `-88.57%` comparison while displaying Dec 1–4 MTD (`$80.30K`) separately across FastAPI, React, and Power BI (`62` DAX measures).
+- **Repeat Customer Rate Transparency:** Confirmed via SQL and DAX that `260 / 260` (`100.00%`) of transacting buyers placed `8`–`29` orders while `260 / 1,200` (`21.67%`) of registered accounts transacted; surfaced both denominators explicitly across backend payloads, frontend labels, and Power BI Page 3 KPI cards.
+- **Predictive Metrics & Scope Guardrails:** Added `confidence_interval_method` to `training_service.py` (`95% normal-approximation residual interval: pred +/- 1.96 * test_RMSE * sqrt(1 + 0.02 * h)` floored at `0`), labeled `ModelRegistryPage.tsx` and Power BI MLOps tables with `[SYNTHETIC DEMO]` scope separation, and kept anomaly telemetry strictly labeled as statistical deviations rather than confirmed fraud.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added (Phase 8 – Power BI Project & Enterprise Reporting)

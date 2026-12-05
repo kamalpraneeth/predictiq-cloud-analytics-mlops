@@ -33,6 +33,16 @@ interface SalesAnalyticsData {
     profit_margin_pct?: number | null;
     avg_discount_pct?: number;
     total_units?: number;
+    completed_mom_growth_pct?: number | null;
+    yoy_growth_pct?: number | null;
+    latest_completed_month?: string | null;
+    prior_completed_month?: string | null;
+    partial_month?: {
+      month: string;
+      active_days: number;
+      revenue: number;
+      vs_latest_completed_pct: number | null;
+    } | null;
   };
   daily_series: Array<{ date: string; revenue: number; profit: number; rolling_7d_revenue: number }>;
   quarterly_trends: Array<{ quarter: string; revenue: number; profit: number; orders: number }>;
@@ -99,7 +109,31 @@ export const SalesAnalyticsPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard title="Revenue" value={`$${(data.summary.total_revenue || 0).toLocaleString()}`} icon={<DollarSign className="w-5 h-5" />} />
+        <KpiCard
+          title="Revenue"
+          value={`$${(data.summary.total_revenue || 0).toLocaleString()}`}
+          delta={
+            data.summary.completed_mom_growth_pct != null
+              ? `${data.summary.completed_mom_growth_pct >= 0 ? '+' : ''}${data.summary.completed_mom_growth_pct}% MoM`
+              : undefined
+          }
+          deltaPositive={
+            data.summary.completed_mom_growth_pct != null ? data.summary.completed_mom_growth_pct >= 0 : undefined
+          }
+          subtitle={
+            [
+              data.summary.yoy_growth_pct != null
+                ? `YoY (${data.summary.latest_completed_month}): ${data.summary.yoy_growth_pct >= 0 ? '+' : ''}${data.summary.yoy_growth_pct}%`
+                : null,
+              data.summary.partial_month
+                ? `${data.summary.partial_month.month} MTD (${data.summary.partial_month.active_days}d): $${data.summary.partial_month.revenue.toLocaleString()}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || undefined
+          }
+          icon={<DollarSign className="w-5 h-5" />}
+        />
         <KpiCard title="Net Profit" value={data.summary.total_profit != null ? `$${data.summary.total_profit.toLocaleString()}` : 'Unavailable'} icon={<BarChart3 className="w-5 h-5" />} />
         <KpiCard title="Profit Margin" value={data.summary.profit_margin_pct != null ? `${data.summary.profit_margin_pct}%` : 'Unavailable'} subtitle={`Avg discount ${data.summary.avg_discount_pct ?? 0}%`} icon={<Percent className="w-5 h-5" />} />
         <KpiCard title="Units Sold" value={(data.summary.total_units || 0).toLocaleString()} icon={<Package className="w-5 h-5" />} />

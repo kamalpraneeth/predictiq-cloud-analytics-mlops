@@ -80,6 +80,12 @@ export const ModelRegistryPage: React.FC = () => {
       {error && <ErrorBanner message={error} onRetry={loadRegistry} />}
       {success && <SuccessBanner message={success} />}
 
+      <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+        <strong>Dataset Scope Separation:</strong> Seeded registry runs below are{' '}
+        <code className="font-mono">[SYNTHETIC DEMO]</code> evaluations (e.g., Churn LogReg test ROC-AUC 0.7627, Ridge Forecast test RMSE 9272.34). Independent public benchmarks (IBM Telco Churn XGBoost val ROC-AUC 0.8512, UCI Online Retail Ridge val RMSE 425.58, UCI/WDBC Anomaly ROC-AUC 0.9318) are documented separately in{' '}
+        <code className="font-mono">docs/evaluation_comparison.json</code>.
+      </div>
+
       <ChartCard title="Active Champion Models" subtitle="Models serving production inference; retrained models never auto-promote without evaluation">
         {champions.length === 0 ? (
           <EmptyState title="No champion models active" description="Train models to populate the MLflow registry." />

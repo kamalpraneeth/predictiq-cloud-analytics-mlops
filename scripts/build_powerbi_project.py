@@ -217,8 +217,13 @@ def build_theme_json() -> Dict[str, Any]:
 
 def export_ml_models_csv() -> int:
     db_path = ROOT / "data" / "predictiq.db"
+    fallback_csv = SAMPLE_DATA_DIR / "fact_ml_models.csv"
     if not db_path.exists():
-        raise FileNotFoundError(f"Missing SQLite database at {db_path}; run scripts/seed_demo_data.py & train_all_models.py first.")
+        if fallback_csv.exists():
+            return len(pd.read_csv(fallback_csv))
+        raise FileNotFoundError(
+            f"Missing SQLite database at {db_path} and {fallback_csv}; run scripts/seed_demo_data.py & train_all_models.py first."
+        )
     con = sqlite3.connect(str(db_path))
     try:
         sql = """
@@ -611,34 +616,44 @@ def write_semantic_model(sm_dir: pathlib.Path, export_folder_path: str) -> None:
         ("Revenue Growth", "VAR CurrRev = SUM(fact_sales[revenue]) VAR PrevRev = [Previous Month Revenue] RETURN IF(ISBLANK(PrevRev) || PrevRev = 0, BLANK(), DIVIDE(CurrRev - PrevRev, PrevRev))", "+0.00%;-0.00%;0.00%"),
         (
             "Latest Completed Month Revenue",
-            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort])) RETURN COALESCE(CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = TargetYM)), 0)",
+            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) RETURN IF(ISBLANK(MaxFullYM), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxFullYM)))",
             "$#,##0.00",
         ),
         (
             "Prior Completed Month Revenue",
-            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PrevYM = MAXX(FILTER(ALLSELECTED(dim_date[YearMonthSort]), dim_date[YearMonthSort] < MaxFullYM), dim_date[YearMonthSort]) RETURN CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevYM)",
+            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PrevCalYM = IF(ISBLANK(MaxFullYM), BLANK(), IF(MOD(MaxFullYM, 100) = 1, MaxFullYM - 89, MaxFullYM - 1)) VAR PrevDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) VAR PrevRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) RETURN IF(ISBLANK(PrevCalYM) || PrevDays < 15 || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)",
             "$#,##0.00",
         ),
         (
             "Completed MoM Growth",
-            "VAR CurrM = [Latest Completed Month Revenue] VAR PrevM = [Prior Completed Month Revenue] RETURN IF(ISBLANK(PrevM) || PrevM = 0, BLANK(), DIVIDE(CurrM - PrevM, PrevM))",
+            "VAR CurrM = [Latest Completed Month Revenue] VAR PrevM = [Prior Completed Month Revenue] RETURN IF(ISBLANK(CurrM) || ISBLANK(PrevM) || PrevM <= 0, BLANK(), DIVIDE(CurrM - PrevM, PrevM))",
             "+0.00%;-0.00%;0.00%",
         ),
         ("MoM Revenue Growth", "[Completed MoM Growth]", "+0.00%;-0.00%;0.00%"),
+        (
+            "Partial Month Revenue (MTD)",
+            "VAR MaxAnyYM = MAX(dim_date[YearMonthSort]) VAR DaysCnt = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)) RETURN IF(DaysCnt > 0 && DaysCnt < 15, CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)), BLANK())",
+            "$#,##0.00",
+        ),
+        (
+            "Partial Month vs Completed",
+            "VAR PartRev = [Partial Month Revenue (MTD)] VAR CompRev = [Latest Completed Month Revenue] RETURN IF(ISBLANK(PartRev) || ISBLANK(CompRev) || CompRev <= 0, BLANK(), DIVIDE(PartRev - CompRev, CompRev))",
+            "+0.00%;-0.00%;0.00%",
+        ),
         ("Prior Year Revenue", "VAR PrevY = SAMEPERIODLASTYEAR(dim_date[full_date]) RETURN CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), PrevY)", "$#,##0.00"),
         (
             "Year-over-Year Growth",
-            "VAR CurrRev = SUM(fact_sales[revenue]) VAR PYRev = [Prior Year Revenue] RETURN IF(ISBLANK(PYRev) || PYRev = 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))",
+            "VAR CurrRev = SUM(fact_sales[revenue]) VAR PYRev = [Prior Year Revenue] RETURN IF(ISBLANK(PYRev) || PYRev <= 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))",
             "+0.00%;-0.00%;0.00%",
         ),
         (
             "Prior Year Latest Month Rev",
-            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR TargetYM = COALESCE(MaxFullYM, MAX(dim_date[YearMonthSort])) VAR PriorYM = TargetYM - 100 RETURN IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), [Prior Year Revenue], CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM))",
+            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PriorYM = IF(ISBLANK(MaxFullYM), BLANK(), MaxFullYM - 100) VAR PriorDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) VAR PriorRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) RETURN IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), [Prior Year Revenue], IF(ISBLANK(PriorYM) || PriorDays < 15 || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev))",
             "$#,##0.00",
         ),
         (
             "Comparable YoY Growth",
-            "VAR CurrRev = IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), SUM(fact_sales[revenue]), [Latest Completed Month Revenue]) VAR PrevYRev = [Prior Year Latest Month Rev] RETURN IF(ISBLANK(PrevYRev) || PrevYRev = 0, BLANK(), DIVIDE(CurrRev - PrevYRev, PrevYRev))",
+            "VAR CurrRev = IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), SUM(fact_sales[revenue]), [Latest Completed Month Revenue]) VAR PrevYRev = [Prior Year Latest Month Rev] RETURN IF(ISBLANK(CurrRev) || ISBLANK(PrevYRev) || PrevYRev <= 0, BLANK(), DIVIDE(CurrRev - PrevYRev, PrevYRev))",
             "+0.00%;-0.00%;0.00%",
         ),
         ("YoY Revenue Growth", "[Comparable YoY Growth]", "+0.00%;-0.00%;0.00%"),
@@ -672,6 +687,11 @@ def write_semantic_model(sm_dir: pathlib.Path, export_folder_path: str) -> None:
             "0.00%",
         ),
         ("Repeat Buyer Rate", "[Repeat Customer Rate]", "0.00%"),
+        (
+            "Repeat Rate (All Registered)",
+            "VAR Multi = COUNTROWS(FILTER(VALUES(fact_sales[customer_key]), CALCULATE(DISTINCTCOUNT(fact_sales[order_id])) > 1)) RETURN DIVIDE(Multi, [Registered Customers], 0)",
+            "0.00%",
+        ),
         ("Avg Churn Tenure (Mo)", "COALESCE(AVERAGE(fact_churn_predictions[tenure_months]), 0)", "0.0"),
         ("Avg Monthly Charge", "COALESCE(AVERAGE(fact_churn_predictions[monthly_charges]), 0)", "$#,##0.00"),
         ("Segmented Customers", "COALESCE(COUNTROWS(fact_customer_segments), 0)", "#,##0"),
@@ -869,7 +889,10 @@ def make_action_button(
             "visualType": "actionButton",
             "drillFilterOtherVisuals": True,
             "objects": {
-                "icon": [{"properties": {"shapeType": lit("blank")}, "selector": {"id": "default"}}],
+                "icon": [
+                    {"properties": {"show": lit(False)}},
+                    {"properties": {"shapeType": lit("blank"), "lineColor": solid_color(fill_hex), "weight": lit(0), "transparency": lit(100)}, "selector": {"id": "default"}},
+                ],
                 "outline": [
                     {
                         "properties": {
@@ -894,6 +917,7 @@ def make_action_button(
                             "fontFamily": lit("Segoe UI"),
                             "fontSize": lit(font_size),
                             "horizontalAlignment": lit("left" if w > 150 else "center"),
+                            "verticalAlignment": lit("middle"),
                         },
                         "selector": {"id": "default"},
                     }
@@ -1010,6 +1034,7 @@ def make_chart(
     filters: Optional[List[Any]] = None,
     extra_objects: Optional[Dict[str, Any]] = None,
     use_tooltip: bool = False,
+    column_properties: Optional[Dict[str, Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     proto: Dict[str, Any] = {
         "Version": 2,
@@ -1043,6 +1068,8 @@ def make_chart(
     }
     if extra_objects:
         cfg["singleVisual"]["objects"] = extra_objects
+    if column_properties:
+        cfg["singleVisual"]["columnProperties"] = column_properties
     return vc_wrap(x, y, w, h, z, cfg, filters=filters)
 
 
@@ -1059,6 +1086,7 @@ def make_table(
     order_by: Optional[List[Dict[str, Any]]] = None,
     filters: Optional[List[Any]] = None,
     show_totals: bool = True,
+    column_properties: Optional[Dict[str, Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     projections = {"Values": [{"queryRef": s["Name"]} for s in select_items]}
     extra: Dict[str, Any] = {"columnWidth": []}
@@ -1079,6 +1107,7 @@ def make_table(
         order_by=order_by,
         filters=filters,
         extra_objects=extra,
+        column_properties=column_properties,
     )
 
 
@@ -1102,24 +1131,14 @@ def add_enterprise_chrome(prefix: str, active_idx: int, page_title: str, page_su
     )
     items.append(make_shape(f"{prefix}_brand_line", 16, 98, 204, 1, 115, "#334155"))
 
-    # Navigation Buttons matching 5 Pages cleanly (crisp textbox visual + transparent clickable actionButton overlay)
+    # Navigation Buttons matching 5 Pages cleanly (rounded shape + vertically centered textbox + transparent actionButton)
     for idx, (sec_name, disp_name) in enumerate(PAGE_SPECS):
         is_active = idx == active_idx
         fill = BLUE if is_active else NAVY_SOFT
         txt = "#FFFFFF" if is_active else "#CBD5E1"
         y_btn = 122 + idx * 54
-        items.append(
-            make_textbox(
-                f"{prefix}_nav_lbl_{idx}",
-                14,
-                y_btn,
-                208,
-                40,
-                120 + idx,
-                [(disp_name, txt, "10", is_active)],
-                bg_hex=fill,
-            )
-        )
+        items.append(make_shape(f"{prefix}_nav_bg_{idx}", 14, y_btn, 208, 40, 150 + idx, fill, border_hex=BLUE if is_active else "#334155", radius=8))
+        items.append(make_textbox(f"{prefix}_nav_lbl_{idx}", 24, y_btn + 4, 188, 34, 170 + idx, [(disp_name, txt, "10", True)]))
         items.append(
             make_action_button(
                 f"{prefix}_nav_{idx}",
@@ -1127,29 +1146,18 @@ def add_enterprise_chrome(prefix: str, active_idx: int, page_title: str, page_su
                 y_btn,
                 208,
                 40,
-                170 + idx,
+                200 + idx,
                 "",
-                fill,
+                NAVY,
                 txt,
                 {"type": lit("PageNavigation"), "navigationSection": lit(sec_name)},
-                font_size=10,
             )
         )
 
     # Per-page Reset Filters Bookmark Button (stays on active page while clearing slicers)
     reset_bookmark_id = f"{RESET_BOOKMARK_PREFIX}{active_idx}"
-    items.append(
-        make_textbox(
-            f"{prefix}_reset_lbl",
-            14,
-            920,
-            208,
-            38,
-            140,
-            [("Reset All Filters", "#FFFFFF", "9.5", True)],
-            bg_hex=NAVY_SOFT,
-        )
-    )
+    items.append(make_shape(f"{prefix}_reset_bg", 14, 920, 208, 38, 160, NAVY_SOFT, border_hex="#334155", radius=8))
+    items.append(make_textbox(f"{prefix}_reset_lbl", 24, 923, 188, 34, 180, [("Reset All Filters", "#FFFFFF", "9", True)]))
     items.append(
         make_action_button(
             f"{prefix}_reset_btn",
@@ -1157,13 +1165,11 @@ def add_enterprise_chrome(prefix: str, active_idx: int, page_title: str, page_su
             920,
             208,
             38,
-            180,
+            208,
             "",
-            NAVY_SOFT,
+            NAVY,
             "#FFFFFF",
             {"type": lit("Bookmark"), "bookmark": lit(reset_bookmark_id)},
-            border_hex="#334155",
-            font_size=9,
         )
     )
 
@@ -1219,7 +1225,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             "Revenue, profitability, order economics & regional trends [SYNTHETIC DEMO]",
         )
     )
-    v1.append(make_slicer("p1_sl_date", 1040, 12, 340, 68, 210, "Order Date Range", "dim_date", "full_date", mode="Between"))
+    v1.append(make_slicer("p1_sl_date", 1018, 12, 362, 68, 210, "Order Date Range", "dim_date", "full_date", mode="Between"))
     v1.append(make_slicer("p1_sl_reg", 1396, 12, 240, 68, 211, "Region", "dim_region", "region_name", mode="Dropdown"))
     v1.append(make_slicer("p1_sl_cat", 1652, 12, 244, 68, 212, "Category", "dim_product", "category", mode="Dropdown"))
 
@@ -1230,7 +1236,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         ("Total Orders", "Total Orders", BLUE),
         ("Active Customers", "Active Customers", TEAL),
         ("Avg Order Value", "Average Order Value", BLUE),
-        ("MoM Revenue Growth", "MoM Revenue Growth", GREEN),
+        ("Completed MoM Growth", "Completed MoM Growth", GREEN),
     ]
     for idx, (label, meas, acc) in enumerate(kpi1):
         v1.extend(make_kpi_card(f"p1_kpi_{idx}", 258 + idx * 236, 110, 224, 118, 300 + idx * 2, label, "_Measures", meas, acc, font_size=18))
@@ -1307,6 +1313,31 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                 col_select("c", "dim_customer", "rfm_segment"),
                 meas_select("m", "_Measures", "Total Customers"),
             ],
+            filters=[
+                {
+                    "name": "FilterExcludeUnassignedSeg",
+                    "type": "Categorical",
+                    "expression": {"Column": {"Expression": {"SourceRef": {"Entity": "dim_customer"}}, "Property": "rfm_segment"}},
+                    "filter": {
+                        "Version": 2,
+                        "From": [{"Name": "c", "Entity": "dim_customer", "Type": 0}],
+                        "Where": [
+                            {
+                                "Condition": {
+                                    "Not": {
+                                        "Expression": {
+                                            "In": {
+                                                "Expressions": [{"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "rfm_segment"}}],
+                                                "Values": [[{"Literal": {"Value": "'Unassigned'"}}]],
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                    },
+                }
+            ],
         )
     )
     v1.append(
@@ -1368,12 +1399,13 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     kpi2 = [
         ("Total Revenue", "Total Revenue", BLUE),
         ("Latest Full Month Rev", "Latest Completed Month Revenue", TEAL),
-        ("Prior Yr Same Month Rev", "Prior Year Latest Month Rev", BLUE),
-        ("YoY Revenue Growth", "YoY Revenue Growth", GREEN),
-        ("Total Units Sold", "Total Units Sold", TEAL),
+        ("Partial Month Rev (MTD)", "Partial Month Revenue (MTD)", AMBER),
+        ("Completed MoM Growth", "Completed MoM Growth", GREEN),
+        ("Completed YoY Growth", "YoY Revenue Growth", GREEN),
+        ("Total Units Sold", "Total Units Sold", BLUE),
     ]
     for idx, (lbl, meas, acc) in enumerate(kpi2):
-        v2.extend(make_kpi_card(f"p2_kpi_{idx}", 258, 110 + idx * 194, 276, 178, 300 + idx * 2, lbl, "_Measures", meas, acc))
+        v2.extend(make_kpi_card(f"p2_kpi_{idx}", 258, 110 + idx * 160, 276, 148, 300 + idx * 2, lbl, "_Measures", meas, acc, font_size=17))
 
     # Top Row Right 3 cards
     v2.append(
@@ -1382,7 +1414,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             "clusteredBarChart",
             550,
             110,
-            430,
+            414,
             430,
             400,
             "Revenue & Profit by Category (Drill-Down)",
@@ -1408,9 +1440,9 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         make_chart(
             "p2_pay_donut",
             "donutChart",
-            996,
+            980,
             110,
-            370,
+            354,
             430,
             401,
             "Revenue by Payment Method",
@@ -1428,21 +1460,23 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     v2.append(
         make_table(
             "p2_prod_tbl",
-            1382,
+            1350,
             110,
-            514,
+            546,
             430,
             402,
             "Product Ranking (Top to Bottom)",
             [("p", "dim_product"), ("m", "_Measures")],
             [
                 col_select("p", "dim_product", "product_name"),
-                col_select("p", "dim_product", "category"),
                 meas_select("m", "_Measures", "Total Revenue"),
                 meas_select("m", "_Measures", "Total Profit"),
                 meas_select("m", "_Measures", "Profit Margin"),
             ],
             order_by=[{"Direction": 2, "Expression": {"Measure": {"Expression": {"SourceRef": {"Source": "m"}}, "Property": "Total Revenue"}}}],
+            column_properties={
+                "dim_product.product_name": {"displayName": "Product"},
+            },
         )
     )
 
@@ -1511,12 +1545,13 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     kpi3 = [
         ("Customer Churn Rate", "Customer Churn Rate", RED),
         ("Customer Retention Rate", "Customer Retention Rate", GREEN),
-        ("Repeat Buyer Rate", "Repeat Buyer Rate", TEAL),
+        ("Repeat Rate (Active)", "Repeat Customer Rate", TEAL),
+        ("Repeat Rate (All Reg.)", "Repeat Rate (All Registered)", BLUE),
         ("High-Risk Accounts", "High-Risk Accounts", RED),
         ("MRR at Churn Risk", "MRR at Churn Risk", AMBER),
     ]
     for idx, (lbl, meas, acc) in enumerate(kpi3):
-        v3.extend(make_kpi_card(f"p3_kpi_{idx}", 258 + idx * 330, 110, 314, 118, 300 + idx * 2, lbl, "_Measures", meas, acc))
+        v3.extend(make_kpi_card(f"p3_kpi_{idx}", 258 + idx * 275, 110, 263, 118, 300 + idx * 2, lbl, "_Measures", meas, acc, font_size=18))
 
     # Middle Row
     v3.append(
@@ -1608,7 +1643,6 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                 col_select("c", "dim_customer", "customer_id"),
                 col_select("c", "dim_customer", "rfm_segment"),
                 col_select("fc", "fact_churn_predictions", "contract_type"),
-                col_select("fc", "fact_churn_predictions", "plan_tier"),
                 meas_select("m", "_Measures", "Tenure (Mo)"),
                 meas_select("m", "_Measures", "Monthly Subscription"),
                 meas_select("m", "_Measures", "Support Tickets"),
@@ -1618,6 +1652,13 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             ],
             order_by=[{"Direction": 2, "Expression": {"Measure": {"Expression": {"SourceRef": {"Source": "m"}}, "Property": "Churn Prob"}}}],
             show_totals=False,
+            column_properties={
+                "dim_customer.customer_id": {"displayName": "Customer"},
+                "dim_customer.rfm_segment": {"displayName": "RFM Segment"},
+                "fact_churn_predictions.contract_type": {"displayName": "Contract"},
+                "fact_churn_predictions.risk_tier": {"displayName": "Risk"},
+                "fact_churn_predictions.RiskActionPriority": {"displayName": "Recommended Action"},
+            },
         )
     )
 
@@ -1822,7 +1863,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             612,
             382,
             400,
-            "30-Day Revenue Forecast & 95% Confidence Bounds",
+            "30-Day Revenue Forecast (95% Normal Residual CI)",
             [("ff", "fact_sales_forecasts"), ("m", "_Measures")],
             {
                 "Category": [{"queryRef": "fact_sales_forecasts.date", "active": True}],
@@ -1895,7 +1936,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             "p5_high_risk_tbl",
             258,
             644,
-            468,
+            456,
             416,
             403,
             "High-Risk Churn Accounts (Right-Click -> Drill Through)",
@@ -1909,39 +1950,51 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             ],
             order_by=[{"Direction": 2, "Expression": {"Measure": {"Expression": {"SourceRef": {"Source": "m"}}, "Property": "Churn Prob"}}}],
             show_totals=False,
+            column_properties={
+                "dim_customer.customer_id": {"displayName": "Customer"},
+                "fact_churn_predictions.contract_type": {"displayName": "Contract"},
+                "_Measures.Monthly Subscription": {"displayName": "MRR"},
+                "fact_churn_predictions.risk_tier": {"displayName": "Risk"},
+            },
         )
     )
     v5.append(
         make_table(
             "p5_anom_tbl",
-            742,
+            730,
             644,
-            492,
+            534,
             416,
             404,
-            "Isolation Forest Anomaly Telemetry",
+            "Anomaly Telemetry (Statistical Deviations, Not Fraud)",
             [("fa", "fact_anomalies"), ("m", "_Measures")],
             [
                 col_select("fa", "fact_anomalies", "transaction_id"),
                 col_select("fa", "fact_anomalies", "category"),
-                col_select("fa", "fact_anomalies", "region"),
                 meas_select("m", "_Measures", "Anomaly Amount"),
                 meas_select("m", "_Measures", "Anomaly Score"),
                 col_select("fa", "fact_anomalies", "AnomalyStatusLabel"),
             ],
             order_by=[{"Direction": 2, "Expression": {"Measure": {"Expression": {"SourceRef": {"Source": "m"}}, "Property": "Anomaly Score"}}}],
             show_totals=False,
+            column_properties={
+                "fact_anomalies.transaction_id": {"displayName": "Tx ID"},
+                "fact_anomalies.category": {"displayName": "Category"},
+                "_Measures.Anomaly Amount": {"displayName": "Amount"},
+                "_Measures.Anomaly Score": {"displayName": "Score"},
+                "fact_anomalies.AnomalyStatusLabel": {"displayName": "Status"},
+            },
         )
     )
     v5.append(
         make_table(
             "p5_mlops_tbl",
-            1250,
+            1280,
             644,
-            646,
+            616,
             416,
             405,
-            "MLflow Model Registry, Versions & Timestamps",
+            "MLflow Registry, Versions & Timestamps [SYNTHETIC DEMO]",
             [("ml", "fact_ml_models"), ("m", "_Measures")],
             [
                 col_select("ml", "fact_ml_models", "task_type"),
@@ -1952,8 +2005,17 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                 meas_select("m", "_Measures", "Bench Score"),
                 col_select("ml", "fact_ml_models", "prediction_timestamp"),
             ],
-            order_by=[{"Direction": 1, "Expression": {"Column": {"Expression": {"SourceRef": {"Source": "ml"}}, "Property": "task_type"}}}],
+            order_by=[{"Direction": 2, "Expression": {"Column": {"Expression": {"SourceRef": {"Source": "ml"}}, "Property": "is_champion"}}}],
             show_totals=False,
+            column_properties={
+                "fact_ml_models.task_type": {"displayName": "Task"},
+                "fact_ml_models.algorithm": {"displayName": "Algorithm"},
+                "fact_ml_models.model_version": {"displayName": "Ver"},
+                "fact_ml_models.is_champion": {"displayName": "Champ"},
+                "fact_ml_models.primary_metric_name": {"displayName": "Metric"},
+                "_Measures.Bench Score": {"displayName": "Val"},
+                "fact_ml_models.prediction_timestamp": {"displayName": "Run Time"},
+            },
         )
     )
 
@@ -2001,6 +2063,8 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     # =========================================================================
     vd: List[Dict[str, Any]] = []
     vd.extend(add_enterprise_chrome("pd", 2, "Customer 360 Drill-Through", "Single-customer financial, churn & anomaly audit view"))
+    vd.append(make_shape("pd_back_bg", 1750, 24, 136, 40, 240, NAVY, border_hex="#334155", radius=8))
+    vd.append(make_textbox("pd_back_lbl", 1758, 28, 120, 34, 245, [("← Back", "#FFFFFF", "10", True)]))
     vd.append(
         make_action_button(
             "pd_back",
@@ -2009,7 +2073,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             136,
             40,
             250,
-            "← Back",
+            "",
             NAVY,
             "#FFFFFF",
             {"type": lit("Back")},
@@ -2049,7 +2113,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             "name": stable_id("drill_customer_id", 20),
             "expression": {"Column": {"Expression": {"SourceRef": {"Entity": "dim_customer"}}, "Property": "customer_id"}},
             "type": "Categorical",
-            "howCreated": 3,
+            "howCreated": 5,
         }
     ]
     sections.append(
@@ -2127,6 +2191,7 @@ def write_report(rp_dir: pathlib.Path, theme: Dict[str, Any]) -> None:
     )
 
     sections, bookmarks = build_pages()
+    drill_filter_id = stable_id("drill_customer_id", 20)
     report_obj = {
         "config": json.dumps(
             {
@@ -2141,6 +2206,27 @@ def write_report(rp_dir: pathlib.Path, theme: Dict[str, Any]) -> None:
             }
         ),
         "layoutOptimization": 0,
+        "pods": [
+            {
+                "name": stable_id("pod_drill_customer", 20),
+                "boundSection": DRILL_SECTION,
+                "type": 1,
+                "parameters": json.dumps(
+                    [
+                        {
+                            "name": f"Param_{drill_filter_id}",
+                            "boundFilter": drill_filter_id,
+                            "fieldExpr": {
+                                "Column": {
+                                    "Expression": {"SourceRef": {"Entity": "dim_customer"}},
+                                    "Property": "customer_id",
+                                }
+                            },
+                        }
+                    ]
+                ),
+            }
+        ],
         "resourcePackages": [
             {
                 "resourcePackage": {

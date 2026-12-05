@@ -32,6 +32,7 @@ interface ForecastLatest {
     horizon_days?: number;
     total_predicted_revenue?: number;
     avg_daily_predicted?: number;
+    confidence_interval_method?: string;
   };
   predictions: {
     recent_actuals?: Array<{ date: string; actual_revenue: number }>;
@@ -153,7 +154,13 @@ export const SalesForecastingPage: React.FC = () => {
             <KpiCard title="WAPE / R²" value={`${data.champion_model?.metrics?.wape ?? '—'}%`} subtitle={`R²: ${data.champion_model?.metrics?.r2 ?? '—'}`} icon={<TrendingUp className="w-5 h-5" />} />
           </div>
 
-          <ChartCard title="Historical Revenue & Recursive Multi-Step Forecast" subtitle="Includes 95% residual confidence envelope">
+          <ChartCard
+            title="Historical Revenue & Recursive Multi-Step Forecast"
+            subtitle={
+              data.summary.confidence_interval_method ||
+              '95% normal-approximation residual interval: pred ± 1.96 * test_RMSE * sqrt(1 + 0.02 * h), floored at 0'
+            }
+          >
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={combined}>

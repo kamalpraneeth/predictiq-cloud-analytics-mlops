@@ -77,7 +77,7 @@ export const KpiCard: React.FC<{
       </div>
     </div>
     {(delta || subtitle) && (
-      <div className="mt-3 flex items-center gap-2 text-xs">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
         {delta && (
           <span
             className={`font-semibold ${
@@ -92,7 +92,7 @@ export const KpiCard: React.FC<{
           </span>
         )}
         {subtitle && (
-          <span className="text-slate-500 dark:text-slate-400 truncate">
+          <span className="text-slate-500 dark:text-slate-400 leading-snug">
             {subtitle}
           </span>
         )}

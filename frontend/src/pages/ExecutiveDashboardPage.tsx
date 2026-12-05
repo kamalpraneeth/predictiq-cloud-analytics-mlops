@@ -51,11 +51,25 @@ interface ExecutiveResponse {
     profit_margin_pct: number | null;
     total_orders: number;
     total_customers: number;
+    registered_customers_count?: number;
+    repeat_buyers_count?: number;
     average_order_value: number;
     revenue_growth_pct: number;
+    completed_mom_growth_pct?: number | null;
+    yoy_growth_pct?: number | null;
+    latest_completed_month?: string | null;
+    prior_completed_month?: string | null;
+    partial_month?: {
+      month: string;
+      active_days: number;
+      revenue: number;
+      vs_latest_completed_pct: number | null;
+    } | null;
+    growth_basis?: string;
     customer_churn_rate_pct: number | null;
     customer_retention_rate_pct: number | null;
     repeat_customer_rate_pct: number;
+    repeat_rate_all_registered_pct?: number;
     high_risk_customers_count: number;
     predicted_future_revenue_30d: number | null;
     champion_model_summary: {
@@ -270,8 +284,27 @@ export const ExecutiveDashboardPage: React.FC = () => {
         <KpiCard
           title="Total Revenue"
           value={fmtUsd(kpis.total_revenue)}
-          delta={`${kpis.revenue_growth_pct >= 0 ? '+' : ''}${kpis.revenue_growth_pct}% MoM`}
-          deltaPositive={kpis.revenue_growth_pct >= 0}
+          delta={
+            kpis.completed_mom_growth_pct != null
+              ? `${kpis.completed_mom_growth_pct >= 0 ? '+' : ''}${kpis.completed_mom_growth_pct}% MoM (${kpis.latest_completed_month})`
+              : 'Insufficient completed MoM'
+          }
+          deltaPositive={
+            kpis.completed_mom_growth_pct != null ? kpis.completed_mom_growth_pct >= 0 : undefined
+          }
+          subtitle={
+            [
+              kpis.yoy_growth_pct != null
+                ? `YoY: ${kpis.yoy_growth_pct >= 0 ? '+' : ''}${kpis.yoy_growth_pct}%`
+                : null,
+              kpis.partial_month
+                ? `${kpis.partial_month.month} MTD (${kpis.partial_month.active_days}d): ${fmtUsd(kpis.partial_month.revenue)}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Completed calendar month basis'
+          }
+          tooltip="MoM growth compares the latest completed calendar month (>=15 active days) against its adjacent completed calendar month; partial trailing months are shown separately."
           icon={<DollarSign className="w-5 h-5" />}
         />
         <KpiCard
@@ -320,7 +353,12 @@ export const ExecutiveDashboardPage: React.FC = () => {
         <KpiCard
           title="Repeat Customer Rate"
           value={`${kpis.repeat_customer_rate_pct}%`}
-          subtitle="Customers with >1 order"
+          subtitle={
+            kpis.registered_customers_count != null
+              ? `${kpis.repeat_buyers_count ?? kpis.total_customers}/${kpis.total_customers} active (${kpis.repeat_rate_all_registered_pct ?? 0}% of ${kpis.registered_customers_count} reg.)`
+              : 'Active buyers with >1 distinct order'
+          }
+          tooltip="Share of transacting accounts with >1 distinct order. In the seeded 400-day B2B synthetic dataset, all 260 active buyers placed 8–29 orders (21.67% of 1,200 registered accounts)."
           icon={<Repeat className="w-5 h-5" />}
         />
         <KpiCard

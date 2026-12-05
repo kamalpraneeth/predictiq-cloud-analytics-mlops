@@ -142,6 +142,11 @@ def _recursive_future_forecast(
     horizon_days: int,
     residual_std: float,
 ) -> List[Dict[str, Any]]:
+    """Generate recursive multi-step forecasts with 95% normal-approximation intervals.
+
+    Uses holdout test RMSE (`residual_std`) and horizon-expanding factor
+    `1.96 * residual_std * sqrt(1 + 0.02 * step)`, lower-bounded at 0.
+    """
     rev_history = list(history_df["revenue"].astype(float).values)
     last_date = pd.to_datetime(history_df["order_date"].max())
     forecasts: List[Dict[str, Any]] = []
@@ -352,6 +357,9 @@ def train_and_evaluate_forecasting(
         "total_predicted_revenue": round(sum(f["predicted_revenue"] for f in future_forecast), 2),
         "avg_daily_predicted": round(
             sum(f["predicted_revenue"] for f in future_forecast) / max(len(future_forecast), 1), 2
+        ),
+        "confidence_interval_method": (
+            "95% normal-approximation residual interval: pred +/- 1.96 * test_RMSE * sqrt(1 + 0.02 * h), floored at 0"
         ),
         "recent_actuals": recent_actuals,
         "future_forecast": future_forecast,

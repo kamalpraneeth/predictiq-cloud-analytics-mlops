@@ -157,6 +157,95 @@ def get_filter_options(db: Session) -> Dict[str, List[str]]:
     return _cached_analytics(db, "filter_options", (), _compute)
 
 
+def _compute_monthly_growth_metrics(df: pd.DataFrame) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """Aggregate monthly revenue and compute completed-calendar-month MoM and YoY growth."""
+    if df.empty:
+        return pd.DataFrame(columns=["month_label", "revenue", "profit", "orders", "active_days"]), {
+            "completed_mom_growth_pct": None,
+            "yoy_growth_pct": None,
+            "latest_completed_month": None,
+            "prior_completed_month": None,
+            "partial_month": None,
+            "growth_basis": "insufficient_completed_periods",
+        }
+
+    work = df.copy()
+    work["order_dt"] = pd.to_datetime(work["order_date"])
+    work["month_label"] = work["order_dt"].dt.to_period("M").astype(str)
+    work["order_day"] = work["order_dt"].dt.date
+
+    monthly = (
+        work.groupby("month_label", as_index=False)
+        .agg(
+            revenue=("revenue", "sum"),
+            profit=("profit", "sum"),
+            orders=("order_id", "nunique"),
+            active_days=("order_day", "nunique"),
+        )
+        .sort_values("month_label")
+        .reset_index(drop=True)
+    )
+
+    completed = monthly[monthly["active_days"] >= 15].copy()
+    completed_by_label = {
+        str(row["month_label"]): float(row["revenue"]) for _, row in completed.iterrows()
+    }
+
+    completed_mom_pct: Optional[float] = None
+    yoy_pct: Optional[float] = None
+    latest_comp_label: Optional[str] = None
+    prior_comp_label: Optional[str] = None
+    latest_comp_rev: Optional[float] = None
+
+    if not completed.empty:
+        latest_row = completed.iloc[-1]
+        latest_comp_label = str(latest_row["month_label"])
+        latest_comp_rev = float(latest_row["revenue"])
+        curr_period = pd.Period(latest_comp_label, freq="M")
+
+        adj_prev_label = str(curr_period - 1)
+        if adj_prev_label in completed_by_label:
+            prev_rev = completed_by_label[adj_prev_label]
+            prior_comp_label = adj_prev_label
+            if prev_rev > 0:
+                completed_mom_pct = round(((latest_comp_rev - prev_rev) / prev_rev) * 100.0, 2)
+
+        py_label = str(curr_period - 12)
+        if py_label in completed_by_label:
+            py_rev = completed_by_label[py_label]
+            if py_rev > 0:
+                yoy_pct = round(((latest_comp_rev - py_rev) / py_rev) * 100.0, 2)
+
+    partial_month: Optional[Dict[str, Any]] = None
+    last_any = monthly.iloc[-1]
+    if int(last_any["active_days"]) < 15:
+        last_rev = float(last_any["revenue"])
+        vs_comp = (
+            round(((last_rev - latest_comp_rev) / latest_comp_rev) * 100.0, 2)
+            if (latest_comp_rev is not None and latest_comp_rev > 0)
+            else None
+        )
+        partial_month = {
+            "month": str(last_any["month_label"]),
+            "active_days": int(last_any["active_days"]),
+            "revenue": round(last_rev, 2),
+            "vs_latest_completed_pct": vs_comp,
+        }
+
+    return monthly, {
+        "completed_mom_growth_pct": completed_mom_pct,
+        "yoy_growth_pct": yoy_pct,
+        "latest_completed_month": latest_comp_label,
+        "prior_completed_month": prior_comp_label,
+        "partial_month": partial_month,
+        "growth_basis": (
+            "completed_calendar_month"
+            if completed_mom_pct is not None
+            else "insufficient_completed_periods"
+        ),
+    }
+
+
 def get_executive_dashboard(
     db: Session,
     *,
@@ -288,6 +377,13 @@ def _compute_executive_dashboard(
         else None
     )
 
+    reg_query = db.query(DimCustomer)
+    if customer_segment and customer_segment != "All":
+        reg_query = reg_query.filter(DimCustomer.rfm_segment == customer_segment)
+    if subscription_type and subscription_type != "All":
+        reg_query = reg_query.filter(DimCustomer.plan_tier == subscription_type)
+    registered_customers_count = int(reg_query.count())
+
     if df.empty:
         return {
             "filter_options": options,
@@ -298,11 +394,20 @@ def _compute_executive_dashboard(
                 "profit_margin_pct": None,
                 "total_orders": 0,
                 "total_customers": 0,
+                "registered_customers_count": registered_customers_count,
+                "repeat_buyers_count": 0,
                 "average_order_value": 0.0,
                 "revenue_growth_pct": 0.0,
+                "completed_mom_growth_pct": None,
+                "yoy_growth_pct": None,
+                "latest_completed_month": None,
+                "prior_completed_month": None,
+                "partial_month": None,
+                "growth_basis": "insufficient_completed_periods",
                 "customer_churn_rate_pct": churn_rate_pct,
                 "customer_retention_rate_pct": retention_rate_pct,
                 "repeat_customer_rate_pct": 0.0,
+                "repeat_rate_all_registered_pct": 0.0,
                 "high_risk_customers_count": high_risk_count,
                 "predicted_future_revenue_30d": predicted_30d,
                 "champion_model_summary": champion_summary,
@@ -327,26 +432,20 @@ def _compute_executive_dashboard(
     aov = round(total_rev / max(total_orders, 1), 2)
 
     orders_per_cust = df.groupby("customer_id")["order_id"].nunique()
+    repeat_buyers_count = int((orders_per_cust > 1).sum()) if len(orders_per_cust) else 0
     repeat_rate = round(float((orders_per_cust > 1).mean()) * 100.0, 2) if len(orders_per_cust) else 0.0
-
-    df["order_dt"] = pd.to_datetime(df["order_date"])
-    df["month_label"] = df["order_dt"].dt.to_period("M").astype(str)
-    monthly = (
-        df.groupby("month_label", as_index=False)
-        .agg(
-            revenue=("revenue", "sum"),
-            profit=("profit", "sum"),
-            orders=("order_id", "nunique"),
-        )
-        .sort_values("month_label")
+    repeat_rate_all_reg = (
+        round((repeat_buyers_count / registered_customers_count) * 100.0, 2)
+        if registered_customers_count > 0
+        else 0.0
     )
 
-    growth_pct = 0.0
-    if len(monthly) >= 2:
-        prev_rev = float(monthly.iloc[-2]["revenue"])
-        curr_rev = float(monthly.iloc[-1]["revenue"])
-        if prev_rev > 0:
-            growth_pct = round(((curr_rev - prev_rev) / prev_rev) * 100.0, 2)
+    monthly, growth_meta = _compute_monthly_growth_metrics(df)
+    growth_pct = (
+        float(growth_meta["completed_mom_growth_pct"])
+        if growth_meta["completed_mom_growth_pct"] is not None
+        else 0.0
+    )
 
     by_category = (
         df.groupby("category", as_index=False)
@@ -374,11 +473,20 @@ def _compute_executive_dashboard(
             "profit_margin_pct": margin_pct,
             "total_orders": total_orders,
             "total_customers": total_customers,
+            "registered_customers_count": registered_customers_count,
+            "repeat_buyers_count": repeat_buyers_count,
             "average_order_value": aov,
             "revenue_growth_pct": growth_pct,
+            "completed_mom_growth_pct": growth_meta["completed_mom_growth_pct"],
+            "yoy_growth_pct": growth_meta["yoy_growth_pct"],
+            "latest_completed_month": growth_meta["latest_completed_month"],
+            "prior_completed_month": growth_meta["prior_completed_month"],
+            "partial_month": growth_meta["partial_month"],
+            "growth_basis": growth_meta["growth_basis"],
             "customer_churn_rate_pct": churn_rate_pct,
             "customer_retention_rate_pct": retention_rate_pct,
             "repeat_customer_rate_pct": repeat_rate,
+            "repeat_rate_all_registered_pct": repeat_rate_all_reg,
             "high_risk_customers_count": high_risk_count,
             "predicted_future_revenue_30d": predicted_30d,
             "champion_model_summary": champion_summary,
@@ -547,6 +655,8 @@ def _compute_sales_analytics(
         for key in ("monthly_revenue_running_total_moving_avg", "regional_product_ranking")
     }
 
+    _, sales_growth_meta = _compute_monthly_growth_metrics(df)
+
     return {
         "filter_options": options,
         "has_synthetic_data": bool(df["is_synthetic"].any()),
@@ -556,6 +666,11 @@ def _compute_sales_analytics(
             "profit_margin_pct": margin_pct,
             "avg_discount_pct": round(float(df["discount_pct"].mean()), 2),
             "total_units": int(df["quantity"].sum()),
+            "completed_mom_growth_pct": sales_growth_meta["completed_mom_growth_pct"],
+            "yoy_growth_pct": sales_growth_meta["yoy_growth_pct"],
+            "latest_completed_month": sales_growth_meta["latest_completed_month"],
+            "prior_completed_month": sales_growth_meta["prior_completed_month"],
+            "partial_month": sales_growth_meta["partial_month"],
         },
         "daily_series": [
             {

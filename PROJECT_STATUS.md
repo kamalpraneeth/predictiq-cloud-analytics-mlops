@@ -1,8 +1,8 @@
 # PredictIQ – Project Status Tracker
 
 **Developer:** Batchu Kamal Praneeth  
-**Last Updated:** 2026-12-04  
-**Overall Status:** Published & Verified on GitHub (`main` CI Green, Clean-Clone Verified, Zero Paid Services Provisioned)
+**Last Updated:** 2026-12-05  
+**Overall Status:** Phases 1–8 100% Complete & Verified (GitHub `main`, Clean-Clone Verified, Genuine Power BI Desktop `.pbix` + Screenshots Verified, Zero Paid Services)
 
 ## Phase Progress
 | Phase | Scope | Status | Observed Verification Evidence |
@@ -14,7 +14,7 @@
 | Phase 5 | Grounded AI Assistant, Safety Guards, PDF/Office Exports, Health & Settings | **Done** | Factual SQL/ML queries, unsupported-domain boundary, prompt/SQL-injection blocking, ZIP/XLSX/PDF downloads verified in Pytest & Playwright |
 | Phase 6 | Docker Compose 6-Container Stack, GitHub Actions CI, AWS Terraform, S3 (`moto`), K8s, Prometheus/Grafana | **Done** | All 6 containers (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`) verified live (`HTTP 200`, Prometheus target `up`, Postgres persistence across restart); Terraform `1.11.2` `fmt`/`init -backend=false`/`validate` passed; `7` K8s YAML docs validated; `moto` S3 tests pass |
 | Phase 7 | Pytest (`87%`), Vitest, Ruff, Bandit, `pip-audit`/`npm audit`, Concurrency Optimization, Playwright E2E & Docs | **Done** | Pytest `23/23` passed (**`87%` coverage**, `3,744` stmts); Vitest `5/5`; `tsc` & `vite build` exit `0`; Ruff clean; Bandit `0` Med/High (`7,755` LOC); **`pip-audit` `0` CVEs**; **`npm audit --omit=dev` `0` prod vulns**; live HTTP concurrency (`c=20` exec `p95` `18353.6ms -> 86.24ms`, `RPS` `1.59 -> 299.79`); Playwright `16/16` routes + interactive flows + `13` screenshots |
-| Phase 8 | Native Power BI Project (`.pbip`), TMDL Model, `5`-Page `1920 × 1080` PBIR Report, Theme JSON & Reconciliation | **Done (Manual Desktop `.pbix`/Screenshots Documented)** | `PredictIQ_Enterprise_Analytics.pbip` + `.SemanticModel` (`11` tables, `8` relationships, `dim_date` `full_date` key, `59` DAX measures) + `.Report` (`5` pages + Tooltip + Customer Drill-Through + `5` Reset Bookmarks) + `PredictIQ_Enterprise_Theme.json` + `fact_ml_models.csv`; `Microsoft.PowerBI.Tabular.dll` (`ContainsErrors=False`), `tests/test_powerbi_project.py` (`3/3`), and `20/20` FastAPI/SQL reconciliation checks pass |
+| Phase 8 | Power BI Desktop Verification, `.pbix`, Screenshots, `62` DAX Measures & Analytics Alignment | **Done (100% Verified in Power BI Desktop)** | `PredictIQ_Enterprise_Analytics.pbix` (`543,703` bytes) saved directly from Microsoft Power BI Desktop (`2.160.1151.0`) + `PredictIQ_Enterprise_Analytics.pbip` (`11` tables refreshed, `8` relationships, `62` DAX measures, `pods` Customer Drill-Through, Tooltip, `5` Reset Bookmarks); `5` genuine Desktop captures (`powerbi/screenshots/01`..`05`); interactive slicer/reset/drill-down/drill-through/back/tooltip verified; completed-period MoM/YoY (`+4.81%`/`+44.96%`), MTD (`$80.30K`) & active/registered repeat denominators (`100.00%`/`21.67%`) reconciled `21/21` against FastAPI & SQL; `28/28` Pytest (**`87%` cov**), Ruff, Bandit (`0` Med/High across `8,302` LOC), `tsc`, Vitest (`5/5`), `vite build`, and fresh-clone `ExportFolderPath` pass |
 
 ## Local Environment Baseline & Honest Limitations
 - **OS & Python:** Windows host (`Python 3.12.8` `.venv` with `0` CVEs in `backend/requirements.txt`; Docker runtime targets `python:3.11-slim`).
@@ -23,7 +23,7 @@
 - **Terraform:** `1.11.2` portable binary verified `fmt -check`, `init -backend=false`, and `validate` (`hashicorp/aws v5.100.0`); zero billable AWS resources applied (`terraform apply` intentionally omitted).
 - **kubectl:** `v1.32.2` installed locally without an active cluster (`7` Kubernetes resource definitions across `6` YAML files validated syntactically via PyYAML).
 - **Ollama:** Not installed locally (`ollama.available = false`; UI badge displays `Rule-Based Fallback Active` and queries route cleanly through parameterized read-only SQL/ML engine).
-- **Power BI Desktop:** Microsoft Store MSIX `2.160.1151.0 (26.11)` (`PBIDesktopStore.exe` / `pbidesktop.exe`) is installed on host; `Microsoft.PowerBI.Tabular.dll` validated the TMDL semantic model (`ContainsErrors=False`, `11` tables, `8` relationships, `59` measures). Because `PBIDesktop.exe` exposes no headless CLI/COM export for `.pbix` saving or page screenshots from an isolated runner, `.pbix` binaries and screenshots are intentionally not fabricated; the complete `.pbip` project, theme JSON, M/DAX/SQL scripts, `10` CSVs + Excel workbook, and exact Desktop Save/Export steps live in `powerbi/`.
+- **Power BI Desktop:** Microsoft Store MSIX `2.160.1151.0 (26.11)` (`PBIDesktopStore.exe` / `pbidesktop.exe`) launched and automated cleanly using authorized desktop execution (`UIAutomationClient` + Win32 `PrintWindow`/`PostMessage` + `Microsoft.PowerBI.Tabular.dll` / `AdomdClient.dll`). Saved genuine `powerbi/PredictIQ_Enterprise_Analytics.pbix` (`543,703` bytes), refreshed all `11` tables cleanly, verified live DAX across all measures, captured all `5` genuine report screenshots (`powerbi/screenshots/`), and verified Customer Drill-Through (`CUST-0118 -> ← Back`), Category Drill-Down, Region Slicer + Reset Bookmark, and Tooltip overlays. All data originates strictly from reproducible `[SYNTHETIC DEMO]` CSV exports (`zero` paid licenses or external credentials).
 
 ## GitHub Publishing, CI/CD & Reproducibility Verification
 - **Public Repository URL:** `https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops` (`visibility=public`, default branch `main`, `206` files on initial release commit `9bf33c34850b4d76be326b0136c360d1a421c784`).

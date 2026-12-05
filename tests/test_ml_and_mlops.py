@@ -89,6 +89,7 @@ def test_train_all_pipelines_mlflow_and_governance(client, admin_headers, analys
     fc_latest = client.get("/api/v1/predictions/latest/sales_forecasting", headers=analyst_headers)
     assert fc_latest.status_code == 200
     assert len(fc_latest.json()["predictions"]["future_forecast"]) == 14
+    assert "1.96" in fc_latest.json()["summary"]["confidence_interval_method"]
 
     # 3. Customer segmentation (RFM + KMeans)
     seg_res = client.post(
