@@ -56,9 +56,13 @@ VAR PrevRev = [Previous Month Revenue]
 RETURN
 IF(ISBLANK(PrevRev) || PrevRev = 0, BLANK(), DIVIDE(CurrRev - PrevRev, PrevRev))
 
+Reporting Cutoff Date =
+CALCULATE(MAX(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), ALLSELECTED(fact_sales))
+
 Latest Completed Month Revenue =
-VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
-VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
+VAR CutoffDt = [Reporting Cutoff Date]
+VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1))
+VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd)
 RETURN
 IF(
     ISBLANK(MaxFullYM),
@@ -67,13 +71,15 @@ IF(
 )
 
 Prior Completed Month Revenue =
-VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
-VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
+VAR CutoffDt = [Reporting Cutoff Date]
+VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1))
+VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd)
 VAR PrevCalYM = IF(ISBLANK(MaxFullYM), BLANK(), IF(MOD(MaxFullYM, 100) = 1, MaxFullYM - 89, MaxFullYM - 1))
-VAR PrevDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM)
+VAR MinDt = CALCULATE(MIN(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), REMOVEFILTERS(dim_date))
+VAR FirstFullYM = IF(DAY(MinDt) = 1, YEAR(MinDt) * 100 + MONTH(MinDt), YEAR(EOMONTH(MinDt, 1)) * 100 + MONTH(EOMONTH(MinDt, 1)))
 VAR PrevRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM)
 RETURN
-IF(ISBLANK(PrevCalYM) || PrevDays < 15 || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)
+IF(ISBLANK(PrevCalYM) || PrevCalYM < FirstFullYM || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)
 
 Completed MoM Growth =
 VAR CurrM = [Latest Completed Month Revenue]
@@ -85,10 +91,10 @@ MoM Revenue Growth =
 [Completed MoM Growth]
 
 Partial Month Revenue (MTD) =
-VAR MaxAnyYM = MAX(dim_date[YearMonthSort])
-VAR DaysCnt = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM))
+VAR CutoffDt = [Reporting Cutoff Date]
+VAR CutoffYM = YEAR(CutoffDt) * 100 + MONTH(CutoffDt)
 RETURN
-IF(DaysCnt > 0 && DaysCnt < 15, CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)), BLANK())
+IF(ISBLANK(CutoffDt) || CutoffDt = EOMONTH(CutoffDt, 0), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = CutoffYM)))
 
 Partial Month vs Completed =
 VAR PartRev = [Partial Month Revenue (MTD)]
@@ -108,16 +114,18 @@ RETURN
 IF(ISBLANK(PYRev) || PYRev <= 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))
 
 Prior Year Latest Month Rev =
-VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15)
-VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort])
+VAR CutoffDt = [Reporting Cutoff Date]
+VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1))
+VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd)
 VAR PriorYM = IF(ISBLANK(MaxFullYM), BLANK(), MaxFullYM - 100)
-VAR PriorDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM)
+VAR MinDt = CALCULATE(MIN(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), REMOVEFILTERS(dim_date))
+VAR FirstFullYM = IF(DAY(MinDt) = 1, YEAR(MinDt) * 100 + MONTH(MinDt), YEAR(EOMONTH(MinDt, 1)) * 100 + MONTH(EOMONTH(MinDt, 1)))
 VAR PriorRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM)
 RETURN
 IF(
     ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]),
     [Prior Year Revenue],
-    IF(ISBLANK(PriorYM) || PriorDays < 15 || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev)
+    IF(ISBLANK(PriorYM) || PriorYM < FirstFullYM || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev)
 )
 
 Comparable YoY Growth =

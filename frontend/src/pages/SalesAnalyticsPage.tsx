@@ -37,9 +37,12 @@ interface SalesAnalyticsData {
     yoy_growth_pct?: number | null;
     latest_completed_month?: string | null;
     prior_completed_month?: string | null;
+    reporting_cutoff_date?: string | null;
+    completed_through_date?: string | null;
     partial_month?: {
       month: string;
       active_days: number;
+      cutoff_day?: number;
       revenue: number;
       vs_latest_completed_pct: number | null;
     } | null;
@@ -126,8 +129,10 @@ export const SalesAnalyticsPage: React.FC = () => {
                 ? `YoY (${data.summary.latest_completed_month}): ${data.summary.yoy_growth_pct >= 0 ? '+' : ''}${data.summary.yoy_growth_pct}%`
                 : null,
               data.summary.partial_month
-                ? `${data.summary.partial_month.month} MTD (${data.summary.partial_month.active_days}d): $${data.summary.partial_month.revenue.toLocaleString()}`
-                : null,
+                ? `${data.summary.partial_month.month} MTD (cutoff ${data.summary.reporting_cutoff_date || `${data.summary.partial_month.active_days}d`}): $${data.summary.partial_month.revenue.toLocaleString()}`
+                : data.summary.reporting_cutoff_date
+                  ? `Cutoff ${data.summary.reporting_cutoff_date}`
+                  : null,
             ]
               .filter(Boolean)
               .join(' · ') || undefined

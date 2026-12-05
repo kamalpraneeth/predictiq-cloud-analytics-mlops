@@ -23,6 +23,7 @@ router = APIRouter(prefix="/analytics", tags=["Business Intelligence"])
 def executive_dashboard(
     start_date: Optional[date] = Query(default=None),
     end_date: Optional[date] = Query(default=None),
+    reporting_cutoff_date: Optional[date] = Query(default=None),
     region: Optional[str] = Query(default=None),
     category: Optional[str] = Query(default=None),
     product: Optional[str] = Query(default=None),
@@ -35,6 +36,7 @@ def executive_dashboard(
         db,
         start_date=start_date,
         end_date=end_date,
+        reporting_cutoff_date=reporting_cutoff_date,
         region=region,
         category=category,
         product=product,
@@ -47,6 +49,7 @@ def executive_dashboard(
 def sales_analytics(
     start_date: Optional[date] = Query(default=None),
     end_date: Optional[date] = Query(default=None),
+    reporting_cutoff_date: Optional[date] = Query(default=None),
     region: Optional[str] = Query(default=None),
     category: Optional[str] = Query(default=None),
     product: Optional[str] = Query(default=None),
@@ -57,6 +60,7 @@ def sales_analytics(
         db,
         start_date=start_date,
         end_date=end_date,
+        reporting_cutoff_date=reporting_cutoff_date,
         region=region,
         category=category,
         product=product,

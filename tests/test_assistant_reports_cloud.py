@@ -65,6 +65,17 @@ def test_reports_pdf_and_powerbi_bundles(client, viewer_headers):
     assert pbi_xlsx.status_code == 200
     assert len(pbi_xlsx.content) > 1000
 
+    pbi_pbix = client.get("/api/v1/reports/powerbi-pbix", headers=viewer_headers)
+    assert pbi_pbix.status_code == 200
+    assert pbi_pbix.content.startswith(b"PK")
+
+    shot = client.get("/api/v1/reports/powerbi-screenshot/01_executive_overview.png", headers=viewer_headers)
+    assert shot.status_code == 200
+    assert shot.content.startswith(b"\x89PNG")
+
+    bad_shot = client.get("/api/v1/reports/powerbi-screenshot/..%2Fsecrets.png", headers=viewer_headers)
+    assert bad_shot.status_code == 404
+
 
 def test_health_metrics_and_settings(client, admin_headers):
     assert client.get("/api/v1/health").status_code == 200

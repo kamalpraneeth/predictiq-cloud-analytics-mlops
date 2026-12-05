@@ -615,13 +615,18 @@ def write_semantic_model(sm_dir: pathlib.Path, export_folder_path: str) -> None:
         ("Previous Month Revenue", "VAR PrevM = DATEADD(dim_date[full_date], -1, MONTH) RETURN CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), PrevM)", "$#,##0.00"),
         ("Revenue Growth", "VAR CurrRev = SUM(fact_sales[revenue]) VAR PrevRev = [Previous Month Revenue] RETURN IF(ISBLANK(PrevRev) || PrevRev = 0, BLANK(), DIVIDE(CurrRev - PrevRev, PrevRev))", "+0.00%;-0.00%;0.00%"),
         (
+            "Reporting Cutoff Date",
+            "CALCULATE(MAX(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), ALLSELECTED(fact_sales))",
+            "yyyy-MM-dd",
+        ),
+        (
             "Latest Completed Month Revenue",
-            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) RETURN IF(ISBLANK(MaxFullYM), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxFullYM)))",
+            "VAR CutoffDt = [Reporting Cutoff Date] VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1)) VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd) RETURN IF(ISBLANK(MaxFullYM), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxFullYM)))",
             "$#,##0.00",
         ),
         (
             "Prior Completed Month Revenue",
-            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PrevCalYM = IF(ISBLANK(MaxFullYM), BLANK(), IF(MOD(MaxFullYM, 100) = 1, MaxFullYM - 89, MaxFullYM - 1)) VAR PrevDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) VAR PrevRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) RETURN IF(ISBLANK(PrevCalYM) || PrevDays < 15 || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)",
+            "VAR CutoffDt = [Reporting Cutoff Date] VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1)) VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd) VAR PrevCalYM = IF(ISBLANK(MaxFullYM), BLANK(), IF(MOD(MaxFullYM, 100) = 1, MaxFullYM - 89, MaxFullYM - 1)) VAR MinDt = CALCULATE(MIN(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), REMOVEFILTERS(dim_date)) VAR FirstFullYM = IF(DAY(MinDt) = 1, YEAR(MinDt) * 100 + MONTH(MinDt), YEAR(EOMONTH(MinDt, 1)) * 100 + MONTH(EOMONTH(MinDt, 1))) VAR PrevRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) RETURN IF(ISBLANK(PrevCalYM) || PrevCalYM < FirstFullYM || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)",
             "$#,##0.00",
         ),
         (
@@ -632,7 +637,7 @@ def write_semantic_model(sm_dir: pathlib.Path, export_folder_path: str) -> None:
         ("MoM Revenue Growth", "[Completed MoM Growth]", "+0.00%;-0.00%;0.00%"),
         (
             "Partial Month Revenue (MTD)",
-            "VAR MaxAnyYM = MAX(dim_date[YearMonthSort]) VAR DaysCnt = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)) RETURN IF(DaysCnt > 0 && DaysCnt < 15, CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)), BLANK())",
+            "VAR CutoffDt = [Reporting Cutoff Date] VAR CutoffYM = YEAR(CutoffDt) * 100 + MONTH(CutoffDt) RETURN IF(ISBLANK(CutoffDt) || CutoffDt = EOMONTH(CutoffDt, 0), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = CutoffYM)))",
             "$#,##0.00",
         ),
         (
@@ -648,7 +653,7 @@ def write_semantic_model(sm_dir: pathlib.Path, export_folder_path: str) -> None:
         ),
         (
             "Prior Year Latest Month Rev",
-            "VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PriorYM = IF(ISBLANK(MaxFullYM), BLANK(), MaxFullYM - 100) VAR PriorDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) VAR PriorRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) RETURN IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), [Prior Year Revenue], IF(ISBLANK(PriorYM) || PriorDays < 15 || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev))",
+            "VAR CutoffDt = [Reporting Cutoff Date] VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1)) VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd) VAR PriorYM = IF(ISBLANK(MaxFullYM), BLANK(), MaxFullYM - 100) VAR MinDt = CALCULATE(MIN(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), REMOVEFILTERS(dim_date)) VAR FirstFullYM = IF(DAY(MinDt) = 1, YEAR(MinDt) * 100 + MONTH(MinDt), YEAR(EOMONTH(MinDt, 1)) * 100 + MONTH(EOMONTH(MinDt, 1))) VAR PriorRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) RETURN IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), [Prior Year Revenue], IF(ISBLANK(PriorYM) || PriorYM < FirstFullYM || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev))",
             "$#,##0.00",
         ),
         (
@@ -1863,7 +1868,7 @@ def build_pages() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             612,
             382,
             400,
-            "30-Day Revenue Forecast (95% Normal Residual CI)",
+            "30-Day Revenue Forecast (Approx. 95% Normal Residual CI)",
             [("ff", "fact_sales_forecasts"), ("m", "_Measures")],
             {
                 "Category": [{"queryRef": "fact_sales_forecasts.date", "active": True}],

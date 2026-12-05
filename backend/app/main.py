@@ -7,6 +7,8 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -76,13 +78,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
 @app.middleware("http")
-async def prometheus_telemetry_middleware(request: Request, call_next):
+async def security_headers_and_telemetry_middleware(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     elapsed = time.perf_counter() - start
@@ -92,6 +94,16 @@ async def prometheus_telemetry_middleware(request: Request, call_next):
     HTTP_REQUEST_LATENCY.labels(request.method, path).observe(elapsed)
     if response.status_code >= 400:
         HTTP_ERROR_COUNT.labels(request.method, path, status_str).inc()
+
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("X-XSS-Protection", "0")
+    if settings.APP_ENV.lower() == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
     return response
 
 
@@ -111,12 +123,32 @@ app.include_router(reports.router, prefix=settings.API_V1_PREFIX)
 app.include_router(settings_route.router, prefix=settings.API_V1_PREFIX)
 
 
-@app.get("/", tags=["Root"])
-def root() -> dict:
-    return {
-        "name": settings.APP_NAME,
-        "developer": "Batchu Kamal Praneeth",
-        "status": "online",
-        "docs": "/docs",
-        "metrics": f"{settings.API_V1_PREFIX}/metrics",
-    }
+_SPA_DIST_DIR = PROJECT_ROOT / "frontend" / "dist"
+if settings.SERVE_FRONTEND_SPA and (_SPA_DIST_DIR / "index.html").exists():
+    assets_dir = _SPA_DIST_DIR / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="spa_assets")
+
+    @app.get("/", include_in_schema=False)
+    def serve_spa_root():
+        return FileResponse(_SPA_DIST_DIR / "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa_fallback(full_path: str):
+        if full_path.startswith(("api/", "docs", "redoc", "openapi.json")):
+            return JSONResponse(status_code=404, content={"detail": "Not Found"})
+        candidate = (_SPA_DIST_DIR / full_path).resolve()
+        if candidate.is_file() and str(candidate).startswith(str(_SPA_DIST_DIR.resolve())):
+            return FileResponse(candidate)
+        return FileResponse(_SPA_DIST_DIR / "index.html")
+else:
+
+    @app.get("/", tags=["Root"])
+    def root() -> dict:
+        return {
+            "name": settings.APP_NAME,
+            "developer": "Batchu Kamal Praneeth",
+            "status": "online",
+            "docs": "/docs",
+            "metrics": f"{settings.API_V1_PREFIX}/metrics",
+        }

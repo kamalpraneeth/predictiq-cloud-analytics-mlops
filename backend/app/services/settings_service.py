@@ -5,6 +5,7 @@ from typing import Any, Dict
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.security import redact_uri_credentials
 from app.models.setting import SystemSetting
 from app.models.user import User
 from app.services.activity_service import record_activity
@@ -33,7 +34,7 @@ def get_runtime_settings(db: Session) -> Dict[str, Any]:
         "database_dialect": "sqlite" if env.DATABASE_URL.startswith("sqlite") else "postgresql",
         "storage_backend": storage_backend,
         "s3_bucket_configured": bool(env.AWS_S3_BUCKET),
-        "mlflow_tracking_uri": env.MLFLOW_TRACKING_URI,
+        "mlflow_tracking_uri": redact_uri_credentials(env.MLFLOW_TRACKING_URI),
         "drift_share_threshold": drift_t,
         "psi_threshold": psi_t,
         "performance_drop_threshold": perf_t,

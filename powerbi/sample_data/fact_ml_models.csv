@@ -1,11 +1,21 @@
 run_id,task_type,algorithm,model_version,dataset_version,is_champion,primary_metric_name,primary_metric_value,mlflow_run_id,completed_at,prediction_timestamp
 10,anomaly_detection,IsolationForest,1,v1,True,f1_vs_benchmark,0.9474,0f443f62ad65450a89eaa336f6ecbc0b,2026-12-04 11:05:30,2026-12-04 11:05:30
+20,anomaly_detection,IsolationForest,2,v1,False,f1_vs_benchmark,0.9474,98229d6de6b2491e861f99e2e3c1fc75,2026-12-05 10:27:41,2026-12-05 10:27:41
 1,churn_prediction,LogisticRegression,1,v1,True,roc_auc,0.7627,126c5d28c5854d0bb6fda75a07b16e27,2026-12-04 11:04:39,2026-12-04 11:04:52
-2,churn_prediction,RandomForest,2,v1,False,roc_auc,0.7348,037e858fcbb34fb1840b8b58ccdb8565,2026-12-04 11:04:46,2026-12-04 11:04:52
-3,churn_prediction,XGBoost,3,v1,False,roc_auc,0.7146,52a9605aa9dd4bd8b61cbc112dd48cec,2026-12-04 11:04:52,2026-12-04 11:04:52
+2,churn_prediction,RandomForest,2,v1,False,roc_auc,0.7348,037e858fcbb34fb1840b8b58ccdb8565,2026-12-04 11:04:46,2026-12-05 10:26:10
+3,churn_prediction,XGBoost,3,v1,False,roc_auc,0.7146,52a9605aa9dd4bd8b61cbc112dd48cec,2026-12-04 11:04:52,2026-12-05 10:26:10
+11,churn_prediction,LogisticRegression,4,v1,False,roc_auc,0.7627,db0c140c1ea14dcc99e3d3bd25261e80,2026-12-05 10:25:46,2026-12-05 10:26:10
+12,churn_prediction,RandomForest,5,v1,False,roc_auc,0.7348,65b26479bb6a4827b0d756cfff87caf6,2026-12-05 10:25:57,2026-12-05 10:26:10
+13,churn_prediction,XGBoost,6,v1,False,roc_auc,0.7146,0f2280c8bd2047c19710f8e99bc854b2,2026-12-05 10:26:10,2026-12-05 10:26:10
 9,customer_segmentation,KMeans,1,v1,True,silhouette_score,0.2993,33c325f296684511b53ca5d60ae77ed1,2026-12-04 11:05:22,2026-12-04 11:05:22
+19,customer_segmentation,KMeans,2,v1,False,silhouette_score,0.2993,ee48054e0f8a41fa84cdfb1eb853b73e,2026-12-05 10:27:15,2026-12-05 10:27:15
 6,sales_forecasting,Ridge,1,v1,True,rmse,9272.34,13ec4c5f6a5644fb964b6173a9288bce,2026-12-04 11:05:01,2026-12-04 11:05:15
-4,sales_forecasting,SeasonalNaive,v1,v1,False,rmse,13602.04,99a904ff43a646dea24983c79a798739,2026-12-04 11:04:55,2026-12-04 11:05:15
-5,sales_forecasting,MovingAverage,v2,v1,False,rmse,10537.74,a51ae77c30e647968179769503f170a9,2026-12-04 11:04:55,2026-12-04 11:05:15
-7,sales_forecasting,RandomForest,2,v1,False,rmse,9000.59,48c59ebc5db849e48cce6228a59c7f1f,2026-12-04 11:05:08,2026-12-04 11:05:15
-8,sales_forecasting,XGBoost,3,v1,False,rmse,9223.96,c8cfaa344df0465ab407d27ddecd3fc8,2026-12-04 11:05:15,2026-12-04 11:05:15
+4,sales_forecasting,SeasonalNaive,v1,v1,False,rmse,13602.04,99a904ff43a646dea24983c79a798739,2026-12-04 11:04:55,2026-12-05 10:26:57
+5,sales_forecasting,MovingAverage,v2,v1,False,rmse,10537.74,a51ae77c30e647968179769503f170a9,2026-12-04 11:04:55,2026-12-05 10:26:57
+7,sales_forecasting,RandomForest,2,v1,False,rmse,9000.59,48c59ebc5db849e48cce6228a59c7f1f,2026-12-04 11:05:08,2026-12-05 10:26:57
+8,sales_forecasting,XGBoost,3,v1,False,rmse,9223.96,c8cfaa344df0465ab407d27ddecd3fc8,2026-12-04 11:05:15,2026-12-05 10:26:57
+14,sales_forecasting,SeasonalNaive,v1,v1,False,rmse,13602.04,307050dd0f824bff807551154bc3c3e5,2026-12-05 10:26:15,2026-12-05 10:26:57
+15,sales_forecasting,MovingAverage,v2,v1,False,rmse,10537.74,fdef212882dd42c5a526b75855aa5d1e,2026-12-05 10:26:15,2026-12-05 10:26:57
+16,sales_forecasting,Ridge,4,v1,False,rmse,9272.34,036e66c097f241b6a7874f3782e026a7,2026-12-05 10:26:26,2026-12-05 10:26:57
+17,sales_forecasting,RandomForest,5,v1,False,rmse,9000.59,0173979014b5461eba8eefe957a98294,2026-12-05 10:26:41,2026-12-05 10:26:57
+18,sales_forecasting,XGBoost,6,v1,False,rmse,9223.96,b2f1057208a94f54bb4ebb925b7f38aa,2026-12-05 10:26:57,2026-12-05 10:26:57

@@ -1,33 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, Sparkles, User as UserIcon } from 'lucide-react';
+import { Eye, Lock, Mail, Sparkles, User as UserIcon } from 'lucide-react';
+import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ErrorBanner } from '../components/ui/Primitives';
 
-const DEMO_ACCOUNTS = [
-  {
-    label: 'Admin Demo',
-    email: 'admin@predictiq.ai',
-    password: 'PredictIQ#Admin2026',
-    role: 'Full RBAC + Registry',
-  },
-  {
-    label: 'Analyst Demo',
-    email: 'analyst@predictiq.ai',
-    password: 'PredictIQ#Analyst2026',
-    role: 'ETL + ML Training',
-  },
-  {
-    label: 'Viewer Demo',
-    email: 'viewer@predictiq.ai',
-    password: 'PredictIQ#Viewer2026',
-    role: 'Read-Only BI',
-  },
-];
+interface PublicAuthConfig {
+  public_demo_enabled: boolean;
+  dev_accounts_enabled: boolean;
+  environment: string;
+  self_registration_role: string;
+}
+
+const DEMO_ACCOUNTS = import.meta.env.DEV
+  ? [
+      {
+        label: 'Admin Demo',
+        email: 'admin@predictiq.ai',
+        password: 'PredictIQ#Admin2026',
+        role: 'Full RBAC + Registry',
+      },
+      {
+        label: 'Analyst Demo',
+        email: 'analyst@predictiq.ai',
+        password: 'PredictIQ#Analyst2026',
+        role: 'ETL + ML Training',
+      },
+      {
+        label: 'Viewer Demo',
+        email: 'viewer@predictiq.ai',
+        password: 'PredictIQ#Viewer2026',
+        role: 'Read-Only BI',
+      },
+    ]
+  : [];
 
 export const LoginPage: React.FC = () => {
-  const { login, register } = useAuth();
+  const { login, loginDemo, register } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -37,6 +47,39 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [publicConfig, setPublicConfig] = useState<PublicAuthConfig>({
+    public_demo_enabled: true,
+    dev_accounts_enabled: import.meta.env.DEV,
+    environment: import.meta.env.DEV ? 'development' : 'production',
+    self_registration_role: import.meta.env.DEV ? 'analyst' : 'viewer',
+  });
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<PublicAuthConfig>('/auth/public-config')
+      .then((cfg) => {
+        if (active) setPublicConfig(cfg);
+      })
+      .catch(() => {
+        // Keep safe defaults when config endpoint is unreachable during offline test rendering
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleExploreDemo = async () => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      await loginDemo();
+      navigate('/');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start demonstration session.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,7 +257,34 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          {import.meta.env.DEV && (
+          {publicConfig.public_demo_enabled && (
+            <div className="mt-5 p-4 rounded-xl border border-teal-200 dark:border-teal-800/70 bg-gradient-to-br from-teal-50/80 to-blue-50/70 dark:from-teal-950/40 dark:to-blue-950/30">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Eye className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                  Recruiter Live Sandbox
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-600/15 text-teal-700 dark:text-teal-300">
+                  Read-Only · Synthetic Data
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mb-3 leading-relaxed">
+                Explore Executive, Sales &amp; Customer BI, Churn + SHAP scoring, Sales Forecasts, Segmentation, Anomalies, Registry, Monitoring, AI Assistant, and Power BI{' '}
+                <code className="font-mono">.pbix</code> + captures with zero credentials.
+              </p>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleExploreDemo}
+                className="w-full py-2.5 px-4 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors shadow-sm flex items-center justify-center gap-2"
+              >
+                <Sparkles className="w-4 h-4" />
+                Explore Demo
+              </button>
+            </div>
+          )}
+
+          {import.meta.env.DEV && publicConfig.dev_accounts_enabled && DEMO_ACCOUNTS.length > 0 && (
             <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">
                 Local Demonstration Accounts (Development Mode Only · Argon2 + JWT)

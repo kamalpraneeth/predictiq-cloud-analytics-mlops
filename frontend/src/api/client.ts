@@ -78,3 +78,13 @@ export async function apiDownload(path: string, filename: string): Promise<void>
   a.remove();
   window.URL.revokeObjectURL(url);
 }
+
+export async function apiFetchBlobUrl(path: string): Promise<string> {
+  const token = getStoredToken();
+  const headers = new Headers();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(`${API_BASE}${path}`, { headers });
+  if (!res.ok) throw await parseError(res);
+  const blob = await res.blob();
+  return window.URL.createObjectURL(blob);
+}

@@ -1,0 +1,200 @@
+"""Idempotent production bootstrapper for Cloud PaaS / Hugging Face Spaces / Docker deployments.
+
+Executes in order before Uvicorn binds:
+1. Ensures writable data & MLflow directories exist.
+2. Restores pre-baked deterministic seed=42 model artifacts on ephemeral disks.
+3. Runs Alembic schema migrations (`upgrade head`, or `stamp head` if pre-created without stamps).
+4. Creates PostgreSQL Power BI reporting views (`vw_pbi_*`) when running on PostgreSQL.
+5. Ensures demo accounts (disabled in production except isolated `demo@predictiq.ai` viewer).
+6. Seeds star-schema synthetic datasets + ETL + all 4 ML pipelines + initial drift report if DB is empty.
+7. Re-links `MLModelRun.artifact_path` on ephemeral container restarts when local paths change.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
+
+from alembic import command  # noqa: E402
+from alembic.config import Config as AlembicConfig  # noqa: E402
+from sqlalchemy import inspect, text  # noqa: E402
+
+import app.models  # noqa: E402, F401
+from app.core.config import get_settings  # noqa: E402
+from app.core.database import Base, SessionLocal, engine, normalize_database_url  # noqa: E402
+from app.core.security import redact_uri_credentials  # noqa: E402
+from app.models import Dataset, FactSales, MLModelRun, MonitoringReport  # noqa: E402
+from app.services.auth_service import ensure_demo_users, ensure_public_demo_user  # noqa: E402
+from app.services.dataset_service import create_synthetic_dataset  # noqa: E402
+from app.services.etl_service import execute_etl_for_dataset  # noqa: E402
+from app.services.monitoring_service import run_drift_monitoring  # noqa: E402
+from app.services.training_service import execute_training_sync  # noqa: E402
+
+logging.basicConfig(level=logging.INFO, format="[bootstrap] %(levelname)s %(message)s")
+log = logging.getLogger("predictiq.bootstrap")
+
+ALL_ML_TASKS = (
+    "churn_prediction",
+    "sales_forecasting",
+    "customer_segmentation",
+    "anomaly_detection",
+)
+
+
+def _restore_pretrained_models(models_dir: Path) -> int:
+    pretrained_root = Path(os.environ.get("PRETRAINED_MODELS_DIR", str(ROOT / "pretrained_models")))
+    if not pretrained_root.exists():
+        return 0
+    restored = 0
+    for src in pretrained_root.rglob("*.joblib"):
+        rel = src.relative_to(pretrained_root)
+        dest = models_dir / rel
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest)
+            restored += 1
+    return restored
+
+
+def _run_migrations() -> None:
+    settings = get_settings()
+    alembic_ini = ROOT / "backend" / "alembic.ini"
+    cfg = AlembicConfig(str(alembic_ini))
+    cfg.set_main_option("script_location", str(ROOT / "backend" / "alembic"))
+    cfg.set_main_option("prepend_sys_path", str(ROOT / "backend"))
+    migration_url = normalize_database_url(settings.DIRECT_URL or settings.DATABASE_URL)
+    cfg.set_main_option("sqlalchemy.url", migration_url.replace("%", "%%"))
+
+    insp = inspect(engine)
+    has_users = insp.has_table("users")
+    has_alembic = insp.has_table("alembic_version")
+    if has_users and not has_alembic:
+        log.info("Existing schema detected without alembic_version; stamping head.")
+        command.stamp(cfg, "head")
+    else:
+        log.info("Running Alembic migrations (upgrade head)...")
+        command.upgrade(cfg, "head")
+    Base.metadata.create_all(bind=engine)
+
+
+def _ensure_postgres_views() -> None:
+    if engine.dialect.name != "postgresql":
+        return
+    sql_file = ROOT / "powerbi" / "sql" / "create_powerbi_views.sql"
+    if not sql_file.exists():
+        return
+    raw_sql = sql_file.read_text(encoding="utf-8")
+    statements = []
+    for raw_stmt in raw_sql.split(";"):
+        clean_lines = [ln for ln in raw_stmt.splitlines() if not ln.strip().startswith("--")]
+        sql = "\n".join(clean_lines).strip()
+        if sql:
+            statements.append(sql)
+    with engine.begin() as conn:
+        for sql in statements:
+            conn.execute(text(sql))
+    log.info("Verified %d PostgreSQL Power BI view statement(s).", len(statements))
+
+
+def _reconcile_artifact_paths(db, models_dir: Path) -> None:
+    runs = db.query(MLModelRun).filter(MLModelRun.artifact_path.isnot(None)).all()
+    updated = 0
+    for run in runs:
+        if not run.artifact_path:
+            continue
+        p = Path(run.artifact_path)
+        if p.exists():
+            continue
+        candidate = models_dir / run.task_type / p.name
+        if candidate.exists():
+            run.artifact_path = str(candidate)
+            db.add(run)
+            updated += 1
+    if updated:
+        db.commit()
+        log.info("Re-linked %d ML artifact path(s) to local %s.", updated, models_dir)
+
+
+def main() -> int:
+    settings = get_settings()
+    log.info(
+        "Bootstrapping PredictIQ (env=%s, db=%s)",
+        settings.APP_ENV,
+        redact_uri_credentials(settings.DATABASE_URL),
+    )
+
+    data_dir = settings.data_dir_path
+    models_dir = data_dir / "models"
+    for d in (data_dir, models_dir, data_dir / "raw", data_dir / "processed", data_dir / "exports", Path(settings.MLFLOW_ARTIFACT_ROOT)):
+        d.mkdir(parents=True, exist_ok=True)
+
+    restored = _restore_pretrained_models(models_dir)
+    if restored:
+        log.info("Restored %d pre-trained .joblib artifact(s) into %s.", restored, models_dir)
+
+    _run_migrations()
+    _ensure_postgres_views()
+
+    db = SessionLocal()
+    try:
+        ensure_demo_users(db)
+        ensure_public_demo_user(db)
+
+        for dtype in ("retail_transactions", "customer_churn", "anomaly_transactions"):
+            existing = (
+                db.query(Dataset)
+                .filter(Dataset.dataset_type == dtype, Dataset.status == "cleaned")
+                .first()
+            )
+            if existing:
+                continue
+            log.info("Seeding synthetic %s dataset (seed=42) + ETL...", dtype)
+            ds = create_synthetic_dataset(db, dataset_type=dtype, user=None, seed=42)
+            run = execute_etl_for_dataset(db, ds.id, user=None)
+            log.info("Seeded %s: %d->%d rows (quality=%.1f%%)", ds.dataset_type, run.rows_in, run.rows_out, run.quality_score_after or 0.0)
+        log.info("Star schema verified (%d FactSales rows).", db.query(FactSales).count())
+
+        _reconcile_artifact_paths(db, models_dir)
+
+        active_tasks = {
+            row[0]
+            for row in db.query(MLModelRun.task_type)
+            .filter(MLModelRun.is_champion.is_(True), MLModelRun.status == "completed")
+            .all()
+        }
+        missing_tasks = [t for t in ALL_ML_TASKS if t not in active_tasks]
+        if missing_tasks:
+            log.info("Training missing champion ML pipelines: %s", missing_tasks)
+            for task in missing_tasks:
+                runs = execute_training_sync(db, task_type=task, user=None)
+                log.info("Trained %s (%d model candidate(s)).", task, len(runs))
+        else:
+            # Ensure churn champion file exists locally even if DB survived an ephemeral disk reset without matching filename
+            champ_churn = (
+                db.query(MLModelRun)
+                .filter(MLModelRun.task_type == "churn_prediction", MLModelRun.is_champion.is_(True))
+                .first()
+            )
+            if not champ_churn or not champ_churn.artifact_path or not Path(champ_churn.artifact_path).exists():
+                log.info("Re-materializing churn model artifact on fresh filesystem...")
+                execute_training_sync(db, task_type="churn_prediction", user=None)
+
+        if db.query(MonitoringReport).count() == 0:
+            rep = run_drift_monitoring(db, task_type="customer_churn", user=None)
+            log.info("Created baseline Evidently drift report (avg_psi=%s).", rep.avg_psi)
+    finally:
+        db.close()
+
+    log.info("Production bootstrap completed cleanly.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

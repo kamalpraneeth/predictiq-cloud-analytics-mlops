@@ -18,6 +18,7 @@ vi.mock('../context/AuthContext', () => ({
     user: null,
     isLoading: false,
     login: vi.fn(),
+    loginDemo: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
   }),
@@ -68,6 +69,7 @@ describe('PredictIQ Frontend Components', () => {
     );
     expect(screen.getByText('PredictIQ')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign In to Workspace/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Explore Demo/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
     expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();

@@ -1,10 +1,13 @@
 """Reproducible synthetic business dataset generators with configurable size and seed."""
 
-from datetime import datetime, timedelta, timezone
-from typing import Callable, Dict
+from datetime import date, datetime, timedelta, timezone
+from typing import Callable, Dict, Optional
 
 import numpy as np
 import pandas as pd
+
+DEFAULT_REFERENCE_END_DATE = date(2026, 12, 4)
+DEFAULT_REFERENCE_UTC = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
 
 CATEGORIES = [
     "Cloud Infrastructure",
@@ -33,11 +36,14 @@ PAYMENT_METHODS = ["Corporate Card", "ACH Wire", "Enterprise Invoice", "Cloud Ma
 
 
 def generate_retail_transactions(
-    n_days: int = 400, seed: int = 42, inject_dirty_records: bool = True
+    n_days: int = 400,
+    seed: int = 42,
+    inject_dirty_records: bool = True,
+    reference_end_date: Optional[date] = None,
 ) -> pd.DataFrame:
     """Generate reproducible synthetic B2B retail/SaaS order transactions."""
     rng = np.random.default_rng(seed)
-    end_date = datetime.now(timezone.utc).date()
+    end_date = reference_end_date or DEFAULT_REFERENCE_END_DATE
     start_date = end_date - timedelta(days=n_days - 1)
 
     rows = []
@@ -190,11 +196,14 @@ def generate_customer_churn(
 
 
 def generate_anomaly_transactions(
-    n_rows: int = 1000, seed: int = 42, inject_dirty_records: bool = True
+    n_rows: int = 1000,
+    seed: int = 42,
+    inject_dirty_records: bool = True,
+    reference_utc: Optional[datetime] = None,
 ) -> pd.DataFrame:
     """Generate reproducible synthetic transaction telemetry with labeled evaluation anomalies."""
     rng = np.random.default_rng(seed)
-    now = datetime.now(timezone.utc)
+    now = reference_utc or DEFAULT_REFERENCE_UTC
 
     n_anomalies = max(25, int(n_rows * 0.045))
     is_anom = np.array([0] * (n_rows - n_anomalies) + [1] * n_anomalies)

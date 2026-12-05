@@ -3,11 +3,13 @@
 from math import ceil
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.rate_limiter import inference_rate_limiter
 from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
 from app.models.dataset import Dataset
 from app.models.ml_run import MLModelRun
@@ -83,18 +85,32 @@ def get_latest_predictions(
 @router.post("/churn/single")
 def predict_single_churn(
     payload: SingleChurnPredictRequest,
+    request: Request,
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
+    client_ip = request.client.host if request.client else "local"
+    inference_rate_limiter.check_and_record_custom(
+        f"churn_single:{client_ip}:{_user.id}",
+        max_attempts=get_settings().INFERENCE_RATE_LIMIT_MAX_ATTEMPTS,
+        window_seconds=60,
+    )
     return training_service.predict_churn_records(db, [payload.model_dump()])[0]
 
 
 @router.post("/churn/batch")
 def predict_batch_churn(
     payload: BatchChurnPredictRequest,
+    request: Request,
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
+    client_ip = request.client.host if request.client else "local"
+    inference_rate_limiter.check_and_record_custom(
+        f"churn_batch:{client_ip}:{_user.id}",
+        max_attempts=max(10, get_settings().INFERENCE_RATE_LIMIT_MAX_ATTEMPTS // 2),
+        window_seconds=60,
+    )
     results = training_service.predict_churn_records(
         db, [r.model_dump() for r in payload.records]
     )

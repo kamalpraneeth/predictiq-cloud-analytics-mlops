@@ -27,6 +27,7 @@ class UserOut(BaseModel):
     full_name: str
     role: str
     is_active: bool
+    is_demo: bool = False
     created_at: datetime
     last_login_at: Optional[datetime] = None
 

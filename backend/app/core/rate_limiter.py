@@ -16,17 +16,24 @@ class SlidingWindowRateLimiter:
 
     def check_and_record(self, key: str) -> None:
         settings = get_settings()
-        max_attempts = settings.AUTH_RATE_LIMIT_MAX_ATTEMPTS
-        window = settings.AUTH_RATE_LIMIT_WINDOW_SECONDS
+        self.check_and_record_custom(
+            key,
+            max_attempts=settings.AUTH_RATE_LIMIT_MAX_ATTEMPTS,
+            window_seconds=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS,
+        )
+
+    def check_and_record_custom(
+        self, key: str, *, max_attempts: int, window_seconds: int = 60
+    ) -> None:
         now = time.monotonic()
 
         with self._lock:
             q = self._attempts[key]
-            while q and (now - q[0]) > window:
+            while q and (now - q[0]) > window_seconds:
                 q.popleft()
             if len(q) >= max_attempts:
                 raise RateLimitError(
-                    f"Rate limit exceeded ({max_attempts} attempts per {window}s). Please wait."
+                    f"Rate limit exceeded ({max_attempts} attempts per {window_seconds}s). Please wait."
                 )
             q.append(now)
 
@@ -36,3 +43,4 @@ class SlidingWindowRateLimiter:
 
 
 auth_rate_limiter = SlidingWindowRateLimiter()
+inference_rate_limiter = SlidingWindowRateLimiter()

@@ -42,10 +42,13 @@ table _Measures
 	measure 'Revenue Growth' = VAR CurrRev = SUM(fact_sales[revenue]) VAR PrevRev = [Previous Month Revenue] RETURN IF(ISBLANK(PrevRev) || PrevRev = 0, BLANK(), DIVIDE(CurrRev - PrevRev, PrevRev))
 		formatString: +0.00%;-0.00%;0.00%
 
-	measure 'Latest Completed Month Revenue' = VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) RETURN IF(ISBLANK(MaxFullYM), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxFullYM)))
+	measure 'Reporting Cutoff Date' = CALCULATE(MAX(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), ALLSELECTED(fact_sales))
+		formatString: yyyy-MM-dd
+
+	measure 'Latest Completed Month Revenue' = VAR CutoffDt = [Reporting Cutoff Date] VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1)) VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd) RETURN IF(ISBLANK(MaxFullYM), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxFullYM)))
 		formatString: $#,##0.00
 
-	measure 'Prior Completed Month Revenue' = VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PrevCalYM = IF(ISBLANK(MaxFullYM), BLANK(), IF(MOD(MaxFullYM, 100) = 1, MaxFullYM - 89, MaxFullYM - 1)) VAR PrevDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) VAR PrevRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) RETURN IF(ISBLANK(PrevCalYM) || PrevDays < 15 || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)
+	measure 'Prior Completed Month Revenue' = VAR CutoffDt = [Reporting Cutoff Date] VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1)) VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd) VAR PrevCalYM = IF(ISBLANK(MaxFullYM), BLANK(), IF(MOD(MaxFullYM, 100) = 1, MaxFullYM - 89, MaxFullYM - 1)) VAR MinDt = CALCULATE(MIN(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), REMOVEFILTERS(dim_date)) VAR FirstFullYM = IF(DAY(MinDt) = 1, YEAR(MinDt) * 100 + MONTH(MinDt), YEAR(EOMONTH(MinDt, 1)) * 100 + MONTH(EOMONTH(MinDt, 1))) VAR PrevRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PrevCalYM) RETURN IF(ISBLANK(PrevCalYM) || PrevCalYM < FirstFullYM || ISBLANK(PrevRev) || PrevRev <= 0, BLANK(), PrevRev)
 		formatString: $#,##0.00
 
 	measure 'Completed MoM Growth' = VAR CurrM = [Latest Completed Month Revenue] VAR PrevM = [Prior Completed Month Revenue] RETURN IF(ISBLANK(CurrM) || ISBLANK(PrevM) || PrevM <= 0, BLANK(), DIVIDE(CurrM - PrevM, PrevM))
@@ -54,7 +57,7 @@ table _Measures
 	measure 'MoM Revenue Growth' = [Completed MoM Growth]
 		formatString: +0.00%;-0.00%;0.00%
 
-	measure 'Partial Month Revenue (MTD)' = VAR MaxAnyYM = MAX(dim_date[YearMonthSort]) VAR DaysCnt = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)) RETURN IF(DaysCnt > 0 && DaysCnt < 15, CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = MaxAnyYM)), BLANK())
+	measure 'Partial Month Revenue (MTD)' = VAR CutoffDt = [Reporting Cutoff Date] VAR CutoffYM = YEAR(CutoffDt) * 100 + MONTH(CutoffDt) RETURN IF(ISBLANK(CutoffDt) || CutoffDt = EOMONTH(CutoffDt, 0), BLANK(), CALCULATE(SUM(fact_sales[revenue]), KEEPFILTERS(dim_date[YearMonthSort] = CutoffYM)))
 		formatString: $#,##0.00
 
 	measure 'Partial Month vs Completed' = VAR PartRev = [Partial Month Revenue (MTD)] VAR CompRev = [Latest Completed Month Revenue] RETURN IF(ISBLANK(PartRev) || ISBLANK(CompRev) || CompRev <= 0, BLANK(), DIVIDE(PartRev - CompRev, CompRev))
@@ -66,7 +69,7 @@ table _Measures
 	measure 'Year-over-Year Growth' = VAR CurrRev = SUM(fact_sales[revenue]) VAR PYRev = [Prior Year Revenue] RETURN IF(ISBLANK(PYRev) || PYRev <= 0, BLANK(), DIVIDE(CurrRev - PYRev, PYRev))
 		formatString: +0.00%;-0.00%;0.00%
 
-	measure 'Prior Year Latest Month Rev' = VAR FullMonths = FILTER(ALLSELECTED(dim_date[YearMonthSort]), CALCULATE(DISTINCTCOUNT(fact_sales[date_key])) >= 15) VAR MaxFullYM = MAXX(FullMonths, dim_date[YearMonthSort]) VAR PriorYM = IF(ISBLANK(MaxFullYM), BLANK(), MaxFullYM - 100) VAR PriorDays = CALCULATE(DISTINCTCOUNT(fact_sales[date_key]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) VAR PriorRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) RETURN IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), [Prior Year Revenue], IF(ISBLANK(PriorYM) || PriorDays < 15 || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev))
+	measure 'Prior Year Latest Month Rev' = VAR CutoffDt = [Reporting Cutoff Date] VAR CompEnd = IF(CutoffDt = EOMONTH(CutoffDt, 0), CutoffDt, EOMONTH(CutoffDt, -1)) VAR MaxFullYM = YEAR(CompEnd) * 100 + MONTH(CompEnd) VAR PriorYM = IF(ISBLANK(MaxFullYM), BLANK(), MaxFullYM - 100) VAR MinDt = CALCULATE(MIN(dim_date[full_date]), CROSSFILTER(fact_sales[date_key], dim_date[date_key], Both), REMOVEFILTERS(dim_date)) VAR FirstFullYM = IF(DAY(MinDt) = 1, YEAR(MinDt) * 100 + MONTH(MinDt), YEAR(EOMONTH(MinDt, 1)) * 100 + MONTH(EOMONTH(MinDt, 1))) VAR PriorRev = CALCULATE(SUM(fact_sales[revenue]), REMOVEFILTERS(dim_date), dim_date[YearMonthSort] = PriorYM) RETURN IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), [Prior Year Revenue], IF(ISBLANK(PriorYM) || PriorYM < FirstFullYM || ISBLANK(PriorRev) || PriorRev <= 0, BLANK(), PriorRev))
 		formatString: $#,##0.00
 
 	measure 'Comparable YoY Growth' = VAR CurrRev = IF(ISFILTERED(dim_date[YearMonth]) || ISFILTERED(dim_date[MonthShort]) || ISFILTERED(dim_date[quarter]), SUM(fact_sales[revenue]), [Latest Completed Month Revenue]) VAR PrevYRev = [Prior Year Latest Month Rev] RETURN IF(ISBLANK(CurrRev) || ISBLANK(PrevYRev) || PrevYRev <= 0, BLANK(), DIVIDE(CurrRev - PrevYRev, PrevYRev))

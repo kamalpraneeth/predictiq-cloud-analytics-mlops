@@ -1,5 +1,6 @@
 """Argon2 password hashing via pwdlib and JWT access token management."""
 
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
@@ -60,3 +61,10 @@ def decode_access_token(token: str) -> Dict[str, Any]:
         return payload
     except InvalidTokenError as exc:
         raise UnauthorizedError("Invalid or expired authentication token.") from exc
+
+
+def redact_uri_credentials(uri: str) -> str:
+    """Mask embedded username/password pairs inside database or tracking URIs."""
+    if not uri:
+        return uri
+    return re.sub(r"://([^:/@]+):([^/@]+)@", r"://\1:***REDACTED***@", uri)

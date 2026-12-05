@@ -120,22 +120,27 @@ def _load_star_schema_sales(
             db.flush()
             product_map[pid] = obj.product_key
 
-    # Upsert DimCustomer
+    # Upsert DimCustomer (batched flush for WAN PostgreSQL performance)
     customer_map: Dict[str, int] = {
         c.customer_id: c.customer_key for c in db.query(DimCustomer).all()
     }
+    new_customers = []
     for _, row in cleaned_df.drop_duplicates(subset=["customer_id"]).iterrows():
         cid = str(row["customer_id"])
         reg = str(row.get("region", "Global"))
         if cid not in customer_map:
-            obj = DimCustomer(
-                customer_id=cid,
-                region_key=region_map.get(reg),
-                is_synthetic=is_synthetic,
+            new_customers.append(
+                DimCustomer(
+                    customer_id=cid,
+                    region_key=region_map.get(reg),
+                    is_synthetic=is_synthetic,
+                )
             )
-            db.add(obj)
-            db.flush()
-            customer_map[cid] = obj.customer_key
+    if new_customers:
+        db.add_all(new_customers)
+        db.flush()
+        for obj in new_customers:
+            customer_map[obj.customer_id] = obj.customer_key
 
     # Incremental check against existing order_ids
     existing_orders = {r[0] for r in db.query(FactSales.order_id).all()}
@@ -202,19 +207,23 @@ def _persist_operational_tables(
             db.flush()
         existing = {r[0] for r in db.query(CustomerChurnRecord.customer_id).all()}
         region_map = {r.region_name: r.region_key for r in db.query(DimRegion).all()}
+        dim_cust_by_id = {c.customer_id: c for c in db.query(DimCustomer).all()}
         new_rows = []
+        new_dim_customers = []
         for _, r in cleaned_df.iterrows():
             cid = str(r["customer_id"])
             if cid in existing:
                 continue
             existing.add(cid)
+            plan_tier = str(r.get("plan_tier", "Growth"))
+            contract_type = str(r.get("contract_type", "Month-to-Month"))
             new_rows.append(
                 CustomerChurnRecord(
                     dataset_id=dataset_id,
                     customer_id=cid,
                     region=str(r.get("region", "Global")),
-                    plan_tier=str(r.get("plan_tier", "Growth")),
-                    contract_type=str(r.get("contract_type", "Month-to-Month")),
+                    plan_tier=plan_tier,
+                    contract_type=contract_type,
                     payment_method=str(r.get("payment_method", "Electronic Check")),
                     tenure_months=int(r["tenure_months"]),
                     monthly_charges=float(r["monthly_charges"]),
@@ -229,11 +238,10 @@ def _persist_operational_tables(
                     is_synthetic=is_synthetic,
                 )
             )
-            # Also ensure DimCustomer contains plan/contract metadata
-            dc = db.query(DimCustomer).filter(DimCustomer.customer_id == cid).first()
+            dc = dim_cust_by_id.get(cid)
             if dc:
-                dc.plan_tier = str(r.get("plan_tier", "Growth"))
-                dc.contract_type = str(r.get("contract_type", "Month-to-Month"))
+                dc.plan_tier = plan_tier
+                dc.contract_type = contract_type
             else:
                 reg = str(r.get("region", "Global"))
                 if reg not in region_map:
@@ -241,15 +249,17 @@ def _persist_operational_tables(
                     db.add(reg_obj)
                     db.flush()
                     region_map[reg] = reg_obj.region_key
-                db.add(
-                    DimCustomer(
-                        customer_id=cid,
-                        region_key=region_map[reg],
-                        plan_tier=str(r.get("plan_tier", "Growth")),
-                        contract_type=str(r.get("contract_type", "Month-to-Month")),
-                        is_synthetic=is_synthetic,
-                    )
+                new_dc = DimCustomer(
+                    customer_id=cid,
+                    region_key=region_map[reg],
+                    plan_tier=plan_tier,
+                    contract_type=contract_type,
+                    is_synthetic=is_synthetic,
                 )
+                dim_cust_by_id[cid] = new_dc
+                new_dim_customers.append(new_dc)
+        if new_dim_customers:
+            db.bulk_save_objects(new_dim_customers)
         if new_rows:
             db.bulk_save_objects(new_rows)
         return len(new_rows)

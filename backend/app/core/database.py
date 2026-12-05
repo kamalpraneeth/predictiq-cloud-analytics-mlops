@@ -14,7 +14,14 @@ class Base(DeclarativeBase):
     """Declarative base for transactional and star-schema ORM models."""
 
 
+def normalize_database_url(database_url: str) -> str:
+    if database_url.startswith("postgres://"):
+        return "postgresql://" + database_url[len("postgres://") :]
+    return database_url
+
+
 def _build_engine(database_url: str) -> Engine:
+    database_url = normalize_database_url(database_url)
     is_sqlite = database_url.startswith("sqlite")
     if is_sqlite:
         if ":///" in database_url and ":memory:" not in database_url:
@@ -35,12 +42,17 @@ def _build_engine(database_url: str) -> Engine:
 
         return engine
 
-    return create_engine(
-        database_url,
-        pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=20,
-    )
+    kwargs = {
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+        "pool_size": 5,
+        "max_overflow": 10,
+    }
+    if "+psycopg" not in database_url:
+        # psycopg2 defaults to values_only; values_plus_batch accelerates batch UPDATEs over WAN
+        kwargs["executemany_mode"] = "values_plus_batch"
+        kwargs["executemany_batch_page_size"] = 500
+    return create_engine(database_url, **kwargs)
 
 
 _settings = get_settings()

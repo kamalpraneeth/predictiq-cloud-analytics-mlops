@@ -145,3 +145,36 @@ SELECT
     completed_at
 FROM ml_model_runs
 WHERE is_champion = TRUE AND status = 'completed';
+
+-- 10. Completed-Period Revenue vs Partial MTD Cutoff View
+CREATE OR REPLACE VIEW vw_pbi_monthly_growth AS
+WITH cutoff_meta AS (
+    SELECT MAX(d2.full_date) AS reporting_cutoff_date, MAX(d2.year * 100 + d2.month) AS max_ym
+    FROM fact_sales f2 INNER JOIN dim_date d2 ON f2.date_key = d2.date_key
+),
+start_meta AS (
+    SELECT MIN(d3.year * 100 + d3.month) AS min_ym
+    FROM fact_sales f3 INNER JOIN dim_date d3 ON f3.date_key = d3.date_key
+)
+SELECT
+    d.year,
+    d.month,
+    (d.year * 100 + d.month) AS year_month_sort,
+    cm.reporting_cutoff_date,
+    MIN(d.day_of_month) AS first_active_day,
+    MAX(d.day_of_month) AS last_active_day,
+    CASE
+        WHEN (d.year * 100 + d.month) = cm.max_ym AND MAX(d.day_of_month) < (
+            CASE WHEN d.month IN (1,3,5,7,8,10,12) THEN 31 WHEN d.month IN (4,6,9,11) THEN 30 WHEN (d.year % 4 = 0 AND (d.year % 100 <> 0 OR d.year % 400 = 0)) THEN 29 ELSE 28 END
+        ) THEN 'Partial (MTD)'
+        WHEN (d.year * 100 + d.month) = sm.min_ym AND MIN(d.day_of_month) > 1 THEN 'Partial (Leading)'
+        ELSE 'Completed'
+    END AS period_status,
+    ROUND(CAST(SUM(f.revenue) AS NUMERIC), 2) AS monthly_revenue,
+    ROUND(CAST(SUM(COALESCE(f.profit, 0)) AS NUMERIC), 2) AS monthly_profit,
+    COUNT(DISTINCT f.order_id) AS total_orders
+FROM fact_sales f
+INNER JOIN dim_date d ON f.date_key = d.date_key
+CROSS JOIN cutoff_meta cm
+CROSS JOIN start_meta sm
+GROUP BY d.year, d.month, cm.reporting_cutoff_date, cm.max_ym, sm.min_ym;

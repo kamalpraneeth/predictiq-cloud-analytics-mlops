@@ -1,12 +1,13 @@
 """Authentication, Argon2 hashing, rate-limited login, RBAC, and local demo setup."""
 
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Tuple
 
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.exceptions import NotFoundError, UnauthorizedError, ValidationError
+from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from app.core.rate_limiter import auth_rate_limiter
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
@@ -20,11 +21,13 @@ def register_user(db: Session, payload: UserRegister, client_ip: str = "local") 
     if existing:
         raise ValidationError("An account with this email already exists.")
 
+    settings = get_settings()
+    assigned_role = "viewer" if settings.APP_ENV.lower() == "production" else "analyst"
     user = User(
         email=payload.email.lower(),
         full_name=payload.full_name.strip(),
         hashed_password=hash_password(payload.password),
-        role="analyst",
+        role=assigned_role,
         is_active=True,
     )
     db.add(user)
@@ -34,7 +37,7 @@ def register_user(db: Session, payload: UserRegister, client_ip: str = "local") 
         db,
         action="USER_REGISTERED",
         category="auth",
-        description=f"Registered analyst account for {user.email}",
+        description=f"Registered {assigned_role} account for {user.email}",
         user=user,
     )
     return user
@@ -98,9 +101,61 @@ def update_user_role(
     return target
 
 
+def ensure_public_demo_user(db: Session) -> User | None:
+    """Ensure the isolated read-only recruiter demo viewer user exists with an unguessable password."""
+    settings = get_settings()
+    if not settings.public_demo_enabled:
+        return None
+    demo_email = "demo@predictiq.ai"
+    existing = db.query(User).filter(User.email == demo_email).first()
+    if existing:
+        if existing.role != "viewer":
+            existing.role = "viewer"
+            db.add(existing)
+            db.commit()
+            db.refresh(existing)
+        return existing
+    demo_user = User(
+        email=demo_email,
+        full_name="Recruiter Demo Explorer (Read-Only)",
+        hashed_password=hash_password(secrets.token_urlsafe(32)),
+        role="viewer",
+        is_active=True,
+    )
+    db.add(demo_user)
+    db.commit()
+    db.refresh(demo_user)
+    return demo_user
+
+
+def issue_public_demo_token(db: Session, client_ip: str = "local") -> Tuple[str, User]:
+    """Issue a scoped short-lived read-only viewer token for public recruiter exploration."""
+    settings = get_settings()
+    if not settings.public_demo_enabled:
+        raise ForbiddenError("Public demonstration mode is disabled on this environment.")
+    auth_rate_limiter.check_and_record(f"demo:{client_ip}")
+    demo_user = ensure_public_demo_user(db)
+    if not demo_user or not demo_user.is_active:
+        raise ForbiddenError("Public demonstration user is unavailable.")
+
+    demo_user.last_login_at = datetime.now(timezone.utc)
+    db.add(demo_user)
+    db.commit()
+    db.refresh(demo_user)
+
+    token = create_access_token(
+        subject=demo_user.email,
+        role="viewer",
+        expires_delta=timedelta(minutes=60),
+        extra_claims={"is_demo": True},
+    )
+    return token, demo_user
+
+
 def ensure_demo_users(db: Session) -> None:
     """Provision local demonstration accounts strictly in local development/test mode."""
     settings = get_settings()
+    ensure_public_demo_user(db)
     if not settings.demo_accounts_enabled:
         return
     demo_accounts = [

@@ -28,6 +28,8 @@ npm-debug.log*
 .env
 .env.local
 .env.*.local
+.neon
+.neon/
 *.pem
 *.key
 *.tfvars

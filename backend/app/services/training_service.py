@@ -24,12 +24,8 @@ from app.models.warehouse import DimCustomer
 from app.services.activity_service import record_activity
 from app.services.analytics_service import invalidate_analytics_cache
 from app.services.dataset_service import load_dataset_dataframe
-from ml_pipelines.anomaly import train_and_evaluate_anomalies
-from ml_pipelines.churn import _ensure_churn_features, train_and_evaluate_churn
+from ml_pipelines.churn import _ensure_churn_features
 from ml_pipelines.explainability import compute_local_shap_drivers
-from ml_pipelines.forecasting import train_and_evaluate_forecasting
-from ml_pipelines.segmentation import train_and_evaluate_segmentation
-from mlops.mlflow_tracker import log_model_run_to_mlflow, set_mlflow_champion_alias
 
 TASK_TO_DATASET_TYPE = {
     "sales_forecasting": "retail_transactions",
@@ -120,6 +116,8 @@ def execute_training_sync(
     had_champion = _has_existing_champion(db, task_type)
 
     if task_type == "sales_forecasting":
+        from ml_pipelines.forecasting import train_and_evaluate_forecasting
+
         raw_runs, pred_bundle = train_and_evaluate_forecasting(
             df, artifact_dir=artifact_dir, horizon_days=horizon_days
         )
@@ -128,9 +126,16 @@ def execute_training_sync(
             "horizon_days": pred_bundle["horizon_days"],
             "total_predicted_revenue": pred_bundle["total_predicted_revenue"],
             "avg_daily_predicted": pred_bundle["avg_daily_predicted"],
+            "empirical_interval_coverage_pct": pred_bundle["empirical_interval_coverage_pct"],
+            "calibration_sample_days": pred_bundle["calibration_sample_days"],
+            "interval_calibrated": pred_bundle["interval_calibrated"],
+            "interval_is_approximate": pred_bundle["interval_is_approximate"],
+            "calibration_status": pred_bundle["calibration_status"],
             "confidence_interval_method": pred_bundle["confidence_interval_method"],
         }
     elif task_type == "churn_prediction":
+        from ml_pipelines.churn import train_and_evaluate_churn
+
         raw_runs, pred_bundle = train_and_evaluate_churn(
             df,
             artifact_dir=artifact_dir,
@@ -157,6 +162,8 @@ def execute_training_sync(
             if dc.customer_id in score_map:
                 dc.churn_risk_tier = str(score_map[dc.customer_id]["risk_tier"])
     elif task_type == "customer_segmentation":
+        from ml_pipelines.segmentation import train_and_evaluate_segmentation
+
         single_run, pred_bundle = train_and_evaluate_segmentation(
             df, artifact_dir=artifact_dir, n_clusters=n_clusters
         )
@@ -171,6 +178,8 @@ def execute_training_sync(
             if dc.customer_id in seg_map:
                 dc.rfm_segment = str(seg_map[dc.customer_id])
     elif task_type == "anomaly_detection":
+        from ml_pipelines.anomaly import train_and_evaluate_anomalies
+
         single_run, pred_bundle = train_and_evaluate_anomalies(
             df, artifact_dir=artifact_dir, contamination=contamination
         )
@@ -198,6 +207,8 @@ def execute_training_sync(
     reg_name = REGISTRY_NAMES[task_type]
 
     for idx, r in enumerate(raw_runs):
+        from mlops.mlflow_tracker import log_model_run_to_mlflow, set_mlflow_champion_alias
+
         mlflow_meta = log_model_run_to_mlflow(
             task_type=task_type,
             algorithm=r["algorithm"],
@@ -369,6 +380,8 @@ def promote_champion_model(
 
     reg_name = REGISTRY_NAMES.get(target.task_type)
     if reg_name:
+        from mlops.mlflow_tracker import set_mlflow_champion_alias
+
         set_mlflow_champion_alias(reg_name, target.model_version)
 
     action_code = "MODEL_ROLLED_BACK" if is_rollback else "CHAMPION_MODEL_PROMOTED"
@@ -423,8 +436,18 @@ def _load_active_churn_model(db: Session) -> MLModelRun:
         .order_by(MLModelRun.completed_at.desc())
         .first()
     )
-    if not run or not run.artifact_path or not Path(run.artifact_path).exists():
+    resolved_path: Optional[Path] = None
+    if run and run.artifact_path:
+        cand = Path(run.artifact_path)
+        if cand.exists():
+            resolved_path = cand
+        else:
+            fallback = get_settings().data_dir_path / "models" / "churn_prediction" / cand.name
+            if fallback.exists():
+                resolved_path = fallback
+    if not run or resolved_path is None:
         raise ModelNotReadyError("No trained churn model artifact found. Train churn models first.")
+    run.artifact_path = str(resolved_path)
     return run
 
 

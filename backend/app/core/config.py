@@ -1,8 +1,10 @@
 """Centralized runtime settings loaded from environment variables."""
 
+import os
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -39,13 +41,19 @@ class Settings(BaseSettings):
     # Security & Rate Limiting
     SECRET_KEY: str = Field(default=_DEFAULT_DEV_SECRET)
     ENABLE_DEMO_ACCOUNTS: bool = True
+    ENABLE_PUBLIC_DEMO: bool = True
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
     AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 20
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    INFERENCE_RATE_LIMIT_MAX_ATTEMPTS: int = 60
+    REPORTING_CUTOFF_DATE: Optional[str] = None
+    TRUSTED_HOSTS: str = "*"
+    SERVE_FRONTEND_SPA: bool = False
 
-    # Database
+    # Database (Pooled URL for app traffic; optional DIRECT_URL for Alembic/DDL on Neon)
     DATABASE_URL: str = f"sqlite:///{(PROJECT_ROOT / 'data' / 'predictiq.db').as_posix()}"
+    DIRECT_URL: Optional[str] = None
 
     # CORS
     CORS_ORIGINS: str = (
@@ -102,8 +110,22 @@ class Settings(BaseSettings):
         return self.APP_ENV.lower() in ("development", "local", "test") and self.ENABLE_DEMO_ACCOUNTS
 
     @property
+    def public_demo_enabled(self) -> bool:
+        return bool(self.ENABLE_PUBLIC_DEMO)
+
+    @property
+    def reporting_cutoff_date_parsed(self) -> Optional[date]:
+        if not self.REPORTING_CUTOFF_DATE or not str(self.REPORTING_CUTOFF_DATE).strip():
+            return None
+        return date.fromisoformat(str(self.REPORTING_CUTOFF_DATE).strip())
+
+    @property
     def cors_origins_list(self) -> List[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        origins = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+        if render_url.startswith("https://") and render_url not in origins:
+            origins.append(render_url)
+        return origins
 
     @property
     def data_dir_path(self) -> Path:

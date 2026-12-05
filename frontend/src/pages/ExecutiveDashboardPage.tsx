@@ -59,9 +59,12 @@ interface ExecutiveResponse {
     yoy_growth_pct?: number | null;
     latest_completed_month?: string | null;
     prior_completed_month?: string | null;
+    reporting_cutoff_date?: string | null;
+    completed_through_date?: string | null;
     partial_month?: {
       month: string;
       active_days: number;
+      cutoff_day?: number;
       revenue: number;
       vs_latest_completed_pct: number | null;
     } | null;
@@ -298,13 +301,15 @@ export const ExecutiveDashboardPage: React.FC = () => {
                 ? `YoY: ${kpis.yoy_growth_pct >= 0 ? '+' : ''}${kpis.yoy_growth_pct}%`
                 : null,
               kpis.partial_month
-                ? `${kpis.partial_month.month} MTD (${kpis.partial_month.active_days}d): ${fmtUsd(kpis.partial_month.revenue)}`
-                : null,
+                ? `${kpis.partial_month.month} MTD (cutoff ${kpis.reporting_cutoff_date || `${kpis.partial_month.active_days}d`}): ${fmtUsd(kpis.partial_month.revenue)}`
+                : kpis.reporting_cutoff_date
+                  ? `Cutoff ${kpis.reporting_cutoff_date}`
+                  : null,
             ]
               .filter(Boolean)
-              .join(' · ') || 'Completed calendar month basis'
+              .join(' · ') || 'Explicit reporting cutoff basis'
           }
-          tooltip="MoM growth compares the latest completed calendar month (>=15 active days) against its adjacent completed calendar month; partial trailing months are shown separately."
+          tooltip="MoM growth compares the latest completed calendar month as of the explicit reporting cutoff date against its adjacent prior completed month; partial trailing MTD revenue is displayed separately."
           icon={<DollarSign className="w-5 h-5" />}
         />
         <KpiCard

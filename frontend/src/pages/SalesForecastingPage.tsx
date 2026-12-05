@@ -32,6 +32,11 @@ interface ForecastLatest {
     horizon_days?: number;
     total_predicted_revenue?: number;
     avg_daily_predicted?: number;
+    empirical_interval_coverage_pct?: number;
+    calibration_sample_days?: number;
+    interval_calibrated?: boolean;
+    interval_is_approximate?: boolean;
+    calibration_status?: string;
     confidence_interval_method?: string;
   };
   predictions: {
@@ -154,11 +159,26 @@ export const SalesForecastingPage: React.FC = () => {
             <KpiCard title="WAPE / R²" value={`${data.champion_model?.metrics?.wape ?? '—'}%`} subtitle={`R²: ${data.champion_model?.metrics?.r2 ?? '—'}`} icon={<TrendingUp className="w-5 h-5" />} />
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 text-xs text-amber-800 dark:text-amber-200">
+            <span>
+              <strong>Interval Calibration Audit:</strong>{' '}
+              {data.summary.empirical_interval_coverage_pct != null
+                ? `1-step holdout 95% coverage = ${data.summary.empirical_interval_coverage_pct}% (${data.summary.calibration_sample_days ?? 0} test days).`
+                : 'Normal-approximation residual bounds.'}{' '}
+              {data.summary.interval_is_approximate !== false &&
+                'Multi-step recursive horizons use approximate normal residual bounds (uncalibrated for compounding horizon error).'}
+            </span>
+            <StatusBadge
+              label={data.summary.interval_is_approximate === false ? 'Empirically Calibrated' : 'Approximate 95% CI'}
+              variant={data.summary.interval_is_approximate === false ? 'success' : 'warning'}
+            />
+          </div>
+
           <ChartCard
-            title="Historical Revenue & Recursive Multi-Step Forecast"
+            title="Historical Revenue & Recursive Multi-Step Forecast (Approximate 95% CI)"
             subtitle={
               data.summary.confidence_interval_method ||
-              '95% normal-approximation residual interval: pred ± 1.96 * test_RMSE * sqrt(1 + 0.02 * h), floored at 0'
+              'Approximate 95% normal-approximation residual interval: pred +/- 1.96 * test_RMSE * sqrt(1 + 0.02 * h), floored at 0'
             }
           >
             <div className="h-80">

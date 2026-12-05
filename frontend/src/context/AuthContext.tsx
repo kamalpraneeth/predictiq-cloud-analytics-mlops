@@ -6,6 +6,7 @@ interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginDemo: () => Promise<void>;
   register: (fullName: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -49,6 +50,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setUser(res.user);
   };
 
+  const loginDemo = async () => {
+    const res = await apiRequest<TokenResponse>('/auth/demo', {
+      method: 'POST',
+    });
+    setStoredToken(res.access_token);
+    setUser(res.user);
+  };
+
   const register = async (fullName: string, email: string, password: string) => {
     const res = await apiRequest<TokenResponse>('/auth/register', {
       method: 'POST',
@@ -72,7 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, loginDemo, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

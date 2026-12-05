@@ -5,12 +5,19 @@ import { ChartCard, ErrorBanner, KpiCard, LoadingState, StatusBadge } from '../c
 
 interface SystemHealthData {
   status: string;
+  environment?: string;
   python_version: string;
   os_platform: string;
   database_dialect: string;
   database_connected: boolean;
   storage_backend: string;
   mlflow_tracking_uri: string;
+  uptime_seconds?: number;
+  process_rss_mb?: number | null;
+  disk_free_mb?: number;
+  disk_used_pct?: number;
+  http_requests_total?: number;
+  http_errors_total?: number;
   scheduler: { running: boolean; jobs: Array<{ id: string; next_run_time: string | null }> };
   counts: Record<string, number>;
   timestamp: string;
@@ -68,6 +75,17 @@ export const SystemHealthPage: React.FC = () => {
           ))}
         </div>
         <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-3 text-xs">
+          {health.process_rss_mb != null && <StatusBadge label={`RSS RAM: ${health.process_rss_mb} MB`} variant="teal" />}
+          {health.uptime_seconds != null && <StatusBadge label={`Uptime: ${health.uptime_seconds}s`} variant="info" />}
+          {health.disk_free_mb != null && (
+            <StatusBadge label={`Disk Free: ${health.disk_free_mb} MB (${health.disk_used_pct ?? 0}% used)`} />
+          )}
+          {health.http_requests_total != null && (
+            <StatusBadge
+              label={`Requests: ${health.http_requests_total} · Errors: ${health.http_errors_total ?? 0}`}
+              variant={(health.http_errors_total ?? 0) === 0 ? 'success' : 'warning'}
+            />
+          )}
           <StatusBadge label={`OS: ${health.os_platform}`} />
           <StatusBadge label={`MLflow: ${health.mlflow_tracking_uri}`} variant="teal" />
           <StatusBadge label="Prometheus: /api/v1/metrics" variant="info" />

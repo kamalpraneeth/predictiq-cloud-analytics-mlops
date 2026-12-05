@@ -220,9 +220,23 @@ export const AppShell: React.FC = () => {
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {(user?.is_demo || user?.role === 'viewer') && (
+              <>
+                <span className="hidden sm:inline">
+                  <StatusBadge
+                    label={user?.is_demo ? 'Recruiter Demo · Read-Only Sandbox' : 'Read-Only Viewer'}
+                    variant="teal"
+                  />
+                </span>
+                <span className="sm:hidden">
+                  <StatusBadge label={user?.is_demo ? 'Demo' : 'Viewer'} variant="teal" />
+                </span>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={toggleTheme}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
@@ -238,6 +252,7 @@ export const AppShell: React.FC = () => {
               </>
             )}
           </button>
+          </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">

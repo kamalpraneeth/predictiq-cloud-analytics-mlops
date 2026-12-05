@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: predictiq-cloud-analytics
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: ohio
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: ENABLE_DEMO_ACCOUNTS
+        value: "false"
+      - key: ENABLE_PUBLIC_DEMO
+        value: "true"
+      - key: SERVE_FRONTEND_SPA
+        value: "true"
+      - key: REPORTING_CUTOFF_DATE
+        value: "2026-12-04"
+      - key: DO_NOT_TRACK
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://predictiq-cloud-analytics.onrender.com

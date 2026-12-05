@@ -1,8 +1,11 @@
 """Health, readiness, system telemetry, and Prometheus metrics endpoints."""
 
+import os
 import platform
+import shutil
+import time
 from datetime import datetime, timezone
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import text
@@ -11,7 +14,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.metrics import APP_HEALTH_GAUGE, render_prometheus_metrics
+from app.core.metrics import (
+    APP_HEALTH_GAUGE,
+    HTTP_ERROR_COUNT,
+    HTTP_REQUEST_COUNT,
+    render_prometheus_metrics,
+)
+from app.core.security import redact_uri_credentials
 from app.models.dataset import Dataset
 from app.models.etl_run import ETLRun
 from app.models.ml_run import MLModelRun
@@ -20,6 +29,59 @@ from app.models.user import User
 from app.services.scheduler_service import get_scheduler_status
 
 router = APIRouter(tags=["Health & Telemetry"])
+_PROCESS_STARTED_AT = time.monotonic()
+
+
+def _read_process_rss_mb() -> Optional[float]:
+    """Read current RSS memory cross-platform without external psutil dependency."""
+    try:
+        with open("/proc/self/status", "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    kb = int(line.split()[1])
+                    return round(kb / 1024.0, 1)
+    except OSError:
+        pass
+    if os.name == "nt":
+        try:
+            import ctypes
+            import ctypes.wintypes
+
+            k32 = ctypes.windll.kernel32
+            psapi = ctypes.windll.psapi
+            k32.OpenProcess.restype = ctypes.wintypes.HANDLE
+            h = k32.OpenProcess(0x1010, False, os.getpid())
+
+            class _PMC(ctypes.Structure):
+                _fields_ = [
+                    ("cb", ctypes.wintypes.DWORD),
+                    ("PageFaultCount", ctypes.wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            p = _PMC()
+            p.cb = ctypes.sizeof(p)
+            if psapi.GetProcessMemoryInfo(h, ctypes.byref(p), p.cb):
+                return round(p.WorkingSetSize / 1048576.0, 1)
+        except Exception:
+            return None
+    return None
+
+
+def _sum_counter_samples(counter: Any) -> int:
+    total = 0
+    for metric in counter.collect():
+        for sample in metric.samples:
+            if sample.name.endswith("_total"):
+                total += int(sample.value)
+    return total
 
 
 @router.get("/health")
@@ -37,19 +99,17 @@ def health_check() -> Dict[str, Any]:
 def readiness_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
     settings = get_settings()
     db_ok = True
-    db_error = None
     try:
         db.execute(text("SELECT 1"))
-    except Exception as exc:
+    except Exception:
         db_ok = False
-        db_error = str(exc)
 
     APP_HEALTH_GAUGE.set(1 if db_ok else 0)
     return {
         "status": "ready" if db_ok else "degraded",
-        "database": "connected" if db_ok else f"error: {db_error}",
+        "database": "connected" if db_ok else "error",
         "storage_backend": settings.STORAGE_BACKEND,
-        "mlflow_tracking_uri": settings.MLFLOW_TRACKING_URI,
+        "mlflow_tracking_uri": redact_uri_credentials(settings.MLFLOW_TRACKING_URI),
         "scheduler": get_scheduler_status(),
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
@@ -73,14 +133,25 @@ def system_health_summary(
     except Exception:
         db_ok = False
 
+    usage = shutil.disk_usage(settings.data_dir_path)
+    req_total = _sum_counter_samples(HTTP_REQUEST_COUNT)
+    err_total = _sum_counter_samples(HTTP_ERROR_COUNT)
+
     return {
         "status": "healthy" if db_ok else "degraded",
+        "environment": settings.APP_ENV,
         "python_version": platform.python_version(),
         "os_platform": platform.platform(),
         "database_dialect": "sqlite" if settings.DATABASE_URL.startswith("sqlite") else "postgresql",
         "database_connected": db_ok,
         "storage_backend": settings.STORAGE_BACKEND,
-        "mlflow_tracking_uri": settings.MLFLOW_TRACKING_URI,
+        "mlflow_tracking_uri": redact_uri_credentials(settings.MLFLOW_TRACKING_URI),
+        "uptime_seconds": round(time.monotonic() - _PROCESS_STARTED_AT, 1),
+        "process_rss_mb": _read_process_rss_mb(),
+        "disk_free_mb": round(usage.free / 1048576.0, 1),
+        "disk_used_pct": round((usage.used / max(usage.total, 1)) * 100.0, 1),
+        "http_requests_total": req_total,
+        "http_errors_total": err_total,
         "scheduler": get_scheduler_status(),
         "counts": {
             "users": db.query(User).count(),

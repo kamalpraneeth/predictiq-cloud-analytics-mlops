@@ -150,9 +150,10 @@ def test_synthetic_etl_idempotency_and_star_schema_sql(client, analyst_headers):
 
 
 def test_completed_period_growth_and_repeat_rate_regressions():
+    from datetime import date
     from app.services.analytics_service import _compute_monthly_growth_metrics
 
-    # 1. Incomplete trailing month excluded from completed MoM; partial month tracked separately
+    # 1. Trailing partial month excluded by explicit cutoff date; partial MTD tracked separately
     dates_oct = pd.date_range("2026-10-01", "2026-10-20", freq="D")
     dates_nov = pd.date_range("2026-11-01", "2026-11-20", freq="D")
     dates_dec_partial = pd.date_range("2026-12-01", "2026-12-03", freq="D")
@@ -168,9 +169,38 @@ def test_completed_period_growth_and_repeat_rate_regressions():
     assert g["latest_completed_month"] == "2026-11"
     assert g["prior_completed_month"] == "2026-10"
     assert g["completed_mom_growth_pct"] == 50.0
+    assert g["reporting_cutoff_date"] == "2026-12-03"
+    assert g["completed_through_date"] == "2026-11-30"
+    assert g["growth_basis"] == "explicit_reporting_cutoff_date"
     assert g["partial_month"]["month"] == "2026-12"
-    assert g["partial_month"]["active_days"] == 3
+    assert g["partial_month"]["cutoff_day"] == 3
     assert g["partial_month"]["revenue"] == 300.0
+
+    # Explicit mid-month cutoff treats November as partial MTD and October as latest completed
+    _, g_mid = _compute_monthly_growth_metrics(df, reporting_cutoff_date=date(2026, 11, 10))
+    assert g_mid["latest_completed_month"] == "2026-10"
+    assert g_mid["partial_month"]["month"] == "2026-11"
+    assert g_mid["partial_month"]["revenue"] == 1500.0
+
+    # Exact month-end cutoff includes the cutoff month as completed with no trailing partial MTD
+    _, g_eom = _compute_monthly_growth_metrics(df, reporting_cutoff_date=date(2026, 11, 30))
+    assert g_eom["latest_completed_month"] == "2026-11"
+    assert g_eom["completed_mom_growth_pct"] == 50.0
+    assert g_eom["partial_month"] is None
+
+    # Sparse month (e.g., 5 B2B order days) IS still completed when cutoff reaches month-end (no 15-day heuristic)
+    dates_nov_sparse = pd.date_range("2026-11-02", "2026-11-10", freq="2D")
+    df_sparse = pd.DataFrame(
+        {
+            "order_date": list(dates_oct) + list(dates_nov_sparse),
+            "revenue": [100.0] * 20 + [600.0] * len(dates_nov_sparse),
+            "profit": [50.0] * (20 + len(dates_nov_sparse)),
+            "order_id": [f"SP-{i}" for i in range(20 + len(dates_nov_sparse))],
+        }
+    )
+    _, g_sparse = _compute_monthly_growth_metrics(df_sparse, reporting_cutoff_date=date(2026, 11, 30))
+    assert g_sparse["latest_completed_month"] == "2026-11"
+    assert g_sparse["completed_mom_growth_pct"] == 50.0
 
     # 2. Missing intermediate calendar month (Feb missing between Jan and Mar) -> None (no skip-month jump)
     dates_jan = pd.date_range("2026-01-01", "2026-01-20", freq="D")
@@ -183,7 +213,7 @@ def test_completed_period_growth_and_repeat_rate_regressions():
             "order_id": [f"G-{i}" for i in range(40)],
         }
     )
-    _, g_gap = _compute_monthly_growth_metrics(df_gap)
+    _, g_gap = _compute_monthly_growth_metrics(df_gap, reporting_cutoff_date=date(2026, 3, 31))
     assert g_gap["completed_mom_growth_pct"] is None
     assert g_gap["growth_basis"] == "insufficient_completed_periods"
 
@@ -197,10 +227,10 @@ def test_completed_period_growth_and_repeat_rate_regressions():
             "order_id": [f"Z-{i}" for i in range(40)],
         }
     )
-    _, g_zero = _compute_monthly_growth_metrics(df_zero)
+    _, g_zero = _compute_monthly_growth_metrics(df_zero, reporting_cutoff_date=date(2026, 3, 31))
     assert g_zero["completed_mom_growth_pct"] is None
 
-    # 4. YoY completed-period check (Nov 2025 vs Nov 2026)
+    # 4. YoY completed-period check (Nov 2025 vs Nov 2026 with explicit month-end cutoff)
     dates_nov_py = pd.date_range("2025-11-01", "2025-11-20", freq="D")
     df_yoy = pd.DataFrame(
         {
@@ -210,7 +240,7 @@ def test_completed_period_growth_and_repeat_rate_regressions():
             "order_id": [f"Y-{i}" for i in range(60)],
         }
     )
-    _, g_yoy = _compute_monthly_growth_metrics(df_yoy)
+    _, g_yoy = _compute_monthly_growth_metrics(df_yoy, reporting_cutoff_date=date(2026, 11, 30))
     assert g_yoy["yoy_growth_pct"] == 50.0
     assert g_yoy["completed_mom_growth_pct"] == 50.0
 
@@ -225,22 +255,22 @@ def test_completed_period_growth_and_repeat_rate_regressions():
             "order_id": [f"YR-{i}" for i in range(40)],
         }
     )
-    _, g_yr = _compute_monthly_growth_metrics(df_year_roll)
+    _, g_yr = _compute_monthly_growth_metrics(df_year_roll, reporting_cutoff_date=date(2026, 1, 31))
     assert g_yr["latest_completed_month"] == "2026-01"
     assert g_yr["prior_completed_month"] == "2025-12"
     assert g_yr["completed_mom_growth_pct"] == 25.0
 
-    # 6. YoY incomplete prior year month (<15 days) and zero prior-year denominator -> None
-    dates_nov_py_short = pd.date_range("2025-11-01", "2025-11-05", freq="D")
+    # 6. YoY incomplete leading prior-year stub (starts Nov 25 mid-month) and zero prior-year denominator -> None
+    dates_nov_py_stub = pd.date_range("2025-11-25", "2025-11-30", freq="D")
     df_yoy_short = pd.DataFrame(
         {
-            "order_date": list(dates_nov_py_short) + list(dates_oct) + list(dates_nov),
-            "revenue": [100.0] * 5 + [100.0] * 20 + [150.0] * 20,
-            "profit": [50.0] * 45,
-            "order_id": [f"YS-{i}" for i in range(45)],
+            "order_date": list(dates_nov_py_stub) + list(dates_oct) + list(dates_nov),
+            "revenue": [100.0] * 6 + [100.0] * 20 + [150.0] * 20,
+            "profit": [50.0] * 46,
+            "order_id": [f"YS-{i}" for i in range(46)],
         }
     )
-    _, g_yoy_short = _compute_monthly_growth_metrics(df_yoy_short)
+    _, g_yoy_short = _compute_monthly_growth_metrics(df_yoy_short, reporting_cutoff_date=date(2026, 11, 30))
     assert g_yoy_short["yoy_growth_pct"] is None
 
     df_yoy_zero = pd.DataFrame(
@@ -251,7 +281,7 @@ def test_completed_period_growth_and_repeat_rate_regressions():
             "order_id": [f"YZ-{i}" for i in range(60)],
         }
     )
-    _, g_yoy_zero = _compute_monthly_growth_metrics(df_yoy_zero)
+    _, g_yoy_zero = _compute_monthly_growth_metrics(df_yoy_zero, reporting_cutoff_date=date(2026, 11, 30))
     assert g_yoy_zero["yoy_growth_pct"] is None
 
     # 7. Empty DataFrame edge case

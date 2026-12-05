@@ -1,0 +1,64 @@
+name: Deploy PredictIQ to Hugging Face Spaces
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_url:
+        description: "Optional live Space URL to smoke-test after sync"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "backend/**"
+      - "frontend/src/**"
+      - "data_engineering/**"
+      - "analytics/**"
+      - "ml_pipelines/**"
+      - "mlops/**"
+      - "ai_assistant/**"
+      - "scripts/start_production.py"
+
+jobs:
+  sync-huggingface-space:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HF_SPACE_REPO != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure Hugging Face Space remote and push
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "HF_TOKEN secret is not configured; skipping automated Space deploy."
+            exit 0
+          fi
+          # Ensure README YAML frontmatter is respected on Space branch without polluting GitHub main README
+          cp docs/hf_space_README.md README.md || true
+          git config user.name "predictiq-ci"
+          git config user.email "ci@predictiq.local"
+          git add README.md
+          git commit -m "chore(deploy): inject HF Space Docker SDK frontmatter" || true
+          git push --force "https://oauth2:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" HEAD:main
+
+      - name: Post-deploy HTTPS health & readiness smoke test
+        if: ${{ vars.LIVE_APP_URL != '' || github.event.inputs.verify_url != '' }}
+        env:
+          TARGET_URL: ${{ github.event.inputs.verify_url || vars.LIVE_APP_URL }}
+        run: |
+          echo "Checking $TARGET_URL/api/v1/health ..."
+          for i in $(seq 1 30); do
+            if curl -fsS "${TARGET_URL%/}/api/v1/health"; then
+              echo ""
+              curl -fsS "${TARGET_URL%/}/api/v1/health/ready"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for live deployment health check."
+          exit 1

@@ -6,6 +6,7 @@ export interface User {
   full_name: string;
   role: UserRole;
   is_active: boolean;
+  is_demo?: boolean;
   created_at: string;
   last_login_at?: string | null;
 }

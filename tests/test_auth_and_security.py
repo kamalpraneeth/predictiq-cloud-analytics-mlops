@@ -126,6 +126,7 @@ def test_demo_accounts_disabled_in_production(monkeypatch):
         APP_ENV="production",
         SECRET_KEY="A" * 48,
         ENABLE_DEMO_ACCOUNTS=True,
+        ENABLE_PUBLIC_DEMO=False,
     )
     assert prod_settings.demo_accounts_enabled is False
     monkeypatch.setattr(auth_service, "get_settings", lambda: prod_settings)
@@ -136,6 +137,20 @@ def test_demo_accounts_disabled_in_production(monkeypatch):
     with Sess() as db:
         auth_service.ensure_demo_users(db)
         assert db.query(User).count() == 0
+
+    prod_public_demo = Settings(
+        APP_ENV="production",
+        SECRET_KEY="A" * 48,
+        ENABLE_DEMO_ACCOUNTS=True,
+        ENABLE_PUBLIC_DEMO=True,
+    )
+    assert prod_public_demo.demo_accounts_enabled is False
+    assert prod_public_demo.public_demo_enabled is True
+    monkeypatch.setattr(auth_service, "get_settings", lambda: prod_public_demo)
+    with Sess() as db:
+        auth_service.ensure_demo_users(db)
+        emails = {u.email: u.role for u in db.query(User).all()}
+        assert emails == {"demo@predictiq.ai": "viewer"}
 
 
 def test_cors_and_ssrf_and_filename_safety(client, analyst_headers):
@@ -174,3 +189,83 @@ def test_cors_and_ssrf_and_filename_safety(client, analyst_headers):
         files={"file": ("empty.csv", b"", "text/csv")},
     )
     assert empty_file.status_code == 422
+
+
+def test_public_demo_mode_production_self_registration_and_security_headers(client, monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.core.config import Settings
+    from app.core.database import Base
+    from app.core.security import redact_uri_credentials
+    from app.schemas.auth import UserRegister
+    from app.services import auth_service
+
+    # Security response headers & URI redaction
+    h_res = client.get("/api/v1/health")
+    assert h_res.status_code == 200
+    assert h_res.headers.get("x-content-type-options") == "nosniff"
+    assert h_res.headers.get("x-frame-options") == "SAMEORIGIN"
+    assert redact_uri_credentials("postgresql+psycopg2://user:SuperSecret123@neon.tech/db") == (
+        "postgresql+psycopg2://user:***REDACTED***@neon.tech/db"
+    )
+
+    # Public config + demo viewer login
+    cfg_res = client.get("/api/v1/auth/public-config")
+    assert cfg_res.status_code == 200
+    assert cfg_res.json()["public_demo_enabled"] is True
+
+    demo_res = client.post("/api/v1/auth/demo")
+    assert demo_res.status_code == 200
+    demo_body = demo_res.json()
+    assert demo_body["user"]["email"] == "demo@predictiq.ai"
+    assert demo_body["user"]["role"] == "viewer"
+    assert demo_body["user"]["is_demo"] is True
+    demo_headers = {"Authorization": f"Bearer {demo_body['access_token']}"}
+
+    # Demo user CANNOT trigger training, ETL, uploads, promotion, or settings updates
+    assert (
+        client.post(
+            "/api/v1/training/run",
+            headers=demo_headers,
+            json={"task_type": "churn_prediction", "run_async": False},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/datasets/synthetic",
+            headers=demo_headers,
+            json={"dataset_type": "retail_transactions"},
+        ).status_code
+        == 403
+    )
+    assert client.get("/api/v1/auth/users", headers=demo_headers).status_code == 403
+    assert (
+        client.patch(
+            "/api/v1/settings",
+            headers=demo_headers,
+            json={"drift_share_threshold": 0.4},
+        ).status_code
+        == 403
+    )
+
+    # Production self-registration strictly grants read-only viewer role
+    prod_settings = Settings(
+        APP_ENV="production",
+        SECRET_KEY="B" * 48,
+        ENABLE_PUBLIC_DEMO=True,
+    )
+    monkeypatch.setattr(auth_service, "get_settings", lambda: prod_settings)
+    eng = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=eng)
+    Sess = sessionmaker(bind=eng)
+    with Sess() as db:
+        reg_user = auth_service.register_user(
+            db,
+            UserRegister(
+                email="recruiter@example.com",
+                full_name="Recruiter Tester",
+                password="StrongPassword#2026",
+            ),
+        )
+        assert reg_user.role == "viewer"

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from analytics.eda_stats import compute_statistical_eda
 from analytics.sql_warehouse_queries import STAR_SCHEMA_QUERIES, run_named_warehouse_query
+from app.core.config import get_settings
 from app.models.activity_log import ActivityLog
 from app.models.analytics_record import CustomerChurnRecord
 from app.models.ml_run import MLModelRun
@@ -157,23 +158,54 @@ def get_filter_options(db: Session) -> Dict[str, List[str]]:
     return _cached_analytics(db, "filter_options", (), _compute)
 
 
-def _compute_monthly_growth_metrics(df: pd.DataFrame) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Aggregate monthly revenue and compute completed-calendar-month MoM and YoY growth."""
+def _compute_monthly_growth_metrics(
+    df: pd.DataFrame, *, reporting_cutoff_date: Optional[date] = None
+) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """Aggregate monthly revenue using an explicit reporting cutoff date (zero day-count heuristics)."""
     if df.empty:
-        return pd.DataFrame(columns=["month_label", "revenue", "profit", "orders", "active_days"]), {
+        return pd.DataFrame(columns=["month_label", "revenue", "profit", "orders", "active_days", "is_completed_month"]), {
             "completed_mom_growth_pct": None,
             "yoy_growth_pct": None,
             "latest_completed_month": None,
             "prior_completed_month": None,
             "partial_month": None,
+            "reporting_cutoff_date": reporting_cutoff_date.isoformat() if reporting_cutoff_date else None,
+            "completed_through_date": None,
             "growth_basis": "insufficient_completed_periods",
         }
 
     work = df.copy()
     work["order_dt"] = pd.to_datetime(work["order_date"])
-    work["month_label"] = work["order_dt"].dt.to_period("M").astype(str)
     work["order_day"] = work["order_dt"].dt.date
 
+    cutoff_dt = (
+        reporting_cutoff_date
+        or get_settings().reporting_cutoff_date_parsed
+        or work["order_day"].max()
+    )
+    work = work[work["order_day"] <= cutoff_dt].copy()
+    if work.empty:
+        return pd.DataFrame(columns=["month_label", "revenue", "profit", "orders", "active_days", "is_completed_month"]), {
+            "completed_mom_growth_pct": None,
+            "yoy_growth_pct": None,
+            "latest_completed_month": None,
+            "prior_completed_month": None,
+            "partial_month": None,
+            "reporting_cutoff_date": cutoff_dt.isoformat(),
+            "completed_through_date": None,
+            "growth_basis": "insufficient_completed_periods",
+        }
+
+    cutoff_month_end = (pd.Timestamp(cutoff_dt) + pd.offsets.MonthEnd(0)).date()
+    if cutoff_dt >= cutoff_month_end:
+        completed_cutoff_end = cutoff_month_end
+    else:
+        completed_cutoff_end = (pd.Timestamp(cutoff_dt).replace(day=1) - pd.Timedelta(days=1)).date()
+
+    min_data_dt = work["order_day"].min()
+    first_period = pd.Period(min_data_dt, freq="M")
+
+    work["month_label"] = work["order_dt"].dt.to_period("M").astype(str)
     monthly = (
         work.groupby("month_label", as_index=False)
         .agg(
@@ -186,7 +218,17 @@ def _compute_monthly_growth_metrics(df: pd.DataFrame) -> Tuple[pd.DataFrame, Dic
         .reset_index(drop=True)
     )
 
-    completed = monthly[monthly["active_days"] >= 15].copy()
+    def _is_completed_period(label: str) -> bool:
+        per = pd.Period(label, freq="M")
+        m_end = per.end_time.date()
+        if m_end > completed_cutoff_end:
+            return False
+        if per == first_period and min_data_dt.day > 1:
+            return False
+        return True
+
+    monthly["is_completed_month"] = monthly["month_label"].apply(_is_completed_period)
+    completed = monthly[monthly["is_completed_month"]].copy()
     completed_by_label = {
         str(row["month_label"]): float(row["revenue"]) for _, row in completed.iterrows()
     }
@@ -217,20 +259,24 @@ def _compute_monthly_growth_metrics(df: pd.DataFrame) -> Tuple[pd.DataFrame, Dic
                 yoy_pct = round(((latest_comp_rev - py_rev) / py_rev) * 100.0, 2)
 
     partial_month: Optional[Dict[str, Any]] = None
-    last_any = monthly.iloc[-1]
-    if int(last_any["active_days"]) < 15:
-        last_rev = float(last_any["revenue"])
-        vs_comp = (
-            round(((last_rev - latest_comp_rev) / latest_comp_rev) * 100.0, 2)
-            if (latest_comp_rev is not None and latest_comp_rev > 0)
-            else None
-        )
-        partial_month = {
-            "month": str(last_any["month_label"]),
-            "active_days": int(last_any["active_days"]),
-            "revenue": round(last_rev, 2),
-            "vs_latest_completed_pct": vs_comp,
-        }
+    cutoff_period_label = pd.Period(cutoff_dt, freq="M").strftime("%Y-%m")
+    if cutoff_dt < cutoff_month_end:
+        trailing = monthly[monthly["month_label"] == cutoff_period_label]
+        if not trailing.empty:
+            last_any = trailing.iloc[-1]
+            last_rev = float(last_any["revenue"])
+            vs_comp = (
+                round(((last_rev - latest_comp_rev) / latest_comp_rev) * 100.0, 2)
+                if (latest_comp_rev is not None and latest_comp_rev > 0)
+                else None
+            )
+            partial_month = {
+                "month": str(last_any["month_label"]),
+                "active_days": int(last_any["active_days"]),
+                "cutoff_day": int(cutoff_dt.day),
+                "revenue": round(last_rev, 2),
+                "vs_latest_completed_pct": vs_comp,
+            }
 
     return monthly, {
         "completed_mom_growth_pct": completed_mom_pct,
@@ -238,8 +284,10 @@ def _compute_monthly_growth_metrics(df: pd.DataFrame) -> Tuple[pd.DataFrame, Dic
         "latest_completed_month": latest_comp_label,
         "prior_completed_month": prior_comp_label,
         "partial_month": partial_month,
+        "reporting_cutoff_date": cutoff_dt.isoformat(),
+        "completed_through_date": completed_cutoff_end.isoformat(),
         "growth_basis": (
-            "completed_calendar_month"
+            "explicit_reporting_cutoff_date"
             if completed_mom_pct is not None
             else "insufficient_completed_periods"
         ),
@@ -251,13 +299,23 @@ def get_executive_dashboard(
     *,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    reporting_cutoff_date: Optional[date] = None,
     region: Optional[str] = None,
     category: Optional[str] = None,
     product: Optional[str] = None,
     customer_segment: Optional[str] = None,
     subscription_type: Optional[str] = None,
 ) -> Dict[str, Any]:
-    cache_params = (start_date, end_date, region, category, product, customer_segment, subscription_type)
+    cache_params = (
+        start_date,
+        end_date,
+        reporting_cutoff_date,
+        region,
+        category,
+        product,
+        customer_segment,
+        subscription_type,
+    )
     return _cached_analytics(
         db,
         "executive_dashboard",
@@ -266,6 +324,7 @@ def get_executive_dashboard(
             db,
             start_date=start_date,
             end_date=end_date,
+            reporting_cutoff_date=reporting_cutoff_date,
             region=region,
             category=category,
             product=product,
@@ -280,6 +339,7 @@ def _compute_executive_dashboard(
     *,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    reporting_cutoff_date: Optional[date] = None,
     region: Optional[str] = None,
     category: Optional[str] = None,
     product: Optional[str] = None,
@@ -403,6 +463,8 @@ def _compute_executive_dashboard(
                 "latest_completed_month": None,
                 "prior_completed_month": None,
                 "partial_month": None,
+                "reporting_cutoff_date": reporting_cutoff_date.isoformat() if reporting_cutoff_date else None,
+                "completed_through_date": None,
                 "growth_basis": "insufficient_completed_periods",
                 "customer_churn_rate_pct": churn_rate_pct,
                 "customer_retention_rate_pct": retention_rate_pct,
@@ -440,7 +502,9 @@ def _compute_executive_dashboard(
         else 0.0
     )
 
-    monthly, growth_meta = _compute_monthly_growth_metrics(df)
+    monthly, growth_meta = _compute_monthly_growth_metrics(
+        df, reporting_cutoff_date=reporting_cutoff_date or end_date
+    )
     growth_pct = (
         float(growth_meta["completed_mom_growth_pct"])
         if growth_meta["completed_mom_growth_pct"] is not None
@@ -482,6 +546,8 @@ def _compute_executive_dashboard(
             "latest_completed_month": growth_meta["latest_completed_month"],
             "prior_completed_month": growth_meta["prior_completed_month"],
             "partial_month": growth_meta["partial_month"],
+            "reporting_cutoff_date": growth_meta["reporting_cutoff_date"],
+            "completed_through_date": growth_meta["completed_through_date"],
             "growth_basis": growth_meta["growth_basis"],
             "customer_churn_rate_pct": churn_rate_pct,
             "customer_retention_rate_pct": retention_rate_pct,
@@ -537,11 +603,12 @@ def get_sales_analytics(
     *,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    reporting_cutoff_date: Optional[date] = None,
     region: Optional[str] = None,
     category: Optional[str] = None,
     product: Optional[str] = None,
 ) -> Dict[str, Any]:
-    cache_params = (start_date, end_date, region, category, product)
+    cache_params = (start_date, end_date, reporting_cutoff_date, region, category, product)
     return _cached_analytics(
         db,
         "sales_analytics",
@@ -550,6 +617,7 @@ def get_sales_analytics(
             db,
             start_date=start_date,
             end_date=end_date,
+            reporting_cutoff_date=reporting_cutoff_date,
             region=region,
             category=category,
             product=product,
@@ -562,6 +630,7 @@ def _compute_sales_analytics(
     *,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    reporting_cutoff_date: Optional[date] = None,
     region: Optional[str] = None,
     category: Optional[str] = None,
     product: Optional[str] = None,
@@ -655,7 +724,9 @@ def _compute_sales_analytics(
         for key in ("monthly_revenue_running_total_moving_avg", "regional_product_ranking")
     }
 
-    _, sales_growth_meta = _compute_monthly_growth_metrics(df)
+    _, sales_growth_meta = _compute_monthly_growth_metrics(
+        df, reporting_cutoff_date=reporting_cutoff_date or end_date
+    )
 
     return {
         "filter_options": options,
@@ -671,6 +742,9 @@ def _compute_sales_analytics(
             "latest_completed_month": sales_growth_meta["latest_completed_month"],
             "prior_completed_month": sales_growth_meta["prior_completed_month"],
             "partial_month": sales_growth_meta["partial_month"],
+            "reporting_cutoff_date": sales_growth_meta["reporting_cutoff_date"],
+            "completed_through_date": sales_growth_meta["completed_through_date"],
+            "growth_basis": sales_growth_meta["growth_basis"],
         },
         "daily_series": [
             {

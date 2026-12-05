@@ -9,11 +9,20 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
     "monthly_revenue_running_total_moving_avg": {
         "title": "Monthly Revenue, Running Total & 3-Month Moving Average (CTE + Window Functions)",
         "sql": """
-            WITH monthly_sales AS (
+            WITH cutoff_meta AS (
+                SELECT
+                    MAX(d2.full_date) AS reporting_cutoff_date,
+                    MAX(d2.year * 100 + d2.month) AS max_ym
+                FROM fact_sales f2
+                INNER JOIN dim_date d2 ON f2.date_key = d2.date_key
+            ),
+            monthly_sales AS (
                 SELECT
                     d.year,
                     d.month,
                     PRINTF_OR_LPAD,
+                    MIN(d.day_of_month) AS first_day,
+                    MAX(d.day_of_month) AS last_day,
                     ROUND(SUM(f.revenue), 2) AS monthly_revenue,
                     ROUND(SUM(COALESCE(f.profit, 0)), 2) AS monthly_profit,
                     COUNT(DISTINCT f.order_id) AS total_orders
@@ -22,22 +31,38 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
                 GROUP BY d.year, d.month
             )
             SELECT
-                year,
-                month,
-                monthly_revenue,
-                monthly_profit,
-                total_orders,
-                ROUND(SUM(monthly_revenue) OVER (
-                    ORDER BY year, month
+                m.year,
+                m.month,
+                m.monthly_revenue,
+                m.monthly_profit,
+                m.total_orders,
+                CASE
+                    WHEN (m.year * 100 + m.month) = cm.max_ym AND m.last_day < (
+                        CASE
+                            WHEN m.month IN (1, 3, 5, 7, 8, 10, 12) THEN 31
+                            WHEN m.month IN (4, 6, 9, 11) THEN 30
+                            WHEN (m.year % 4 = 0 AND (m.year % 100 <> 0 OR m.year % 400 = 0)) THEN 29
+                            ELSE 28
+                        END
+                    ) THEN 'Partial (MTD)'
+                    WHEN m.first_day > 1 AND (m.year * 100 + m.month) = (
+                        SELECT MIN(d3.year * 100 + d3.month)
+                        FROM fact_sales f3 INNER JOIN dim_date d3 ON f3.date_key = d3.date_key
+                    ) THEN 'Partial (Leading)'
+                    ELSE 'Completed'
+                END AS period_status,
+                ROUND(SUM(m.monthly_revenue) OVER (
+                    ORDER BY m.year, m.month
                     ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                 ), 2) AS running_total_revenue,
-                ROUND(AVG(monthly_revenue) OVER (
-                    ORDER BY year, month
+                ROUND(AVG(m.monthly_revenue) OVER (
+                    ORDER BY m.year, m.month
                     ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
                 ), 2) AS moving_avg_3m_revenue,
-                LAG(monthly_revenue) OVER (ORDER BY year, month) AS prev_month_revenue
-            FROM monthly_sales
-            ORDER BY year, month
+                LAG(m.monthly_revenue) OVER (ORDER BY m.year, m.month) AS prev_month_revenue
+            FROM monthly_sales m
+            CROSS JOIN cutoff_meta cm
+            ORDER BY m.year, m.month
         """,
     },
     "regional_product_ranking": {

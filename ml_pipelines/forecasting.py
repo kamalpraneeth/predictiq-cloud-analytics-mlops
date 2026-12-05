@@ -262,6 +262,9 @@ def train_and_evaluate_forecasting(
     best_val_rmse = float("inf")
     champ_test_rmse = float("inf")
     best_algo = ""
+    best_cov_pct = 0.0
+    best_one_step_calibrated = False
+    best_calib_days = 0
 
     for algo_name, factory, hyperparams in candidates:
         est = factory()
@@ -296,11 +299,20 @@ def train_and_evaluate_forecasting(
         val_metrics = _regression_metrics(y_val, val_preds)
         test_metrics = _regression_metrics(y_test, test_preds)
 
+        # Empirical 1-step holdout 95% coverage evaluated using validation-estimated RMSE (zero test leakage)
+        calib_rmse = float(val_metrics["rmse"]) if val_metrics["rmse"] > 0 else float(np.std(y_val - val_preds))
+        margin_1step = 1.96 * calib_rmse
+        in_band = (y_test >= np.maximum(0.0, test_preds - margin_1step)) & (y_test <= (test_preds + margin_1step))
+        empirical_cov_pct = round(float(np.mean(in_band)) * 100.0, 2) if len(y_test) > 0 else 0.0
+        one_step_calibrated = bool(len(y_test) >= 30 and 88.0 <= empirical_cov_pct <= 99.0)
+
         validation_series = [
             {
                 "date": pd.to_datetime(d).strftime("%Y-%m-%d"),
                 "actual": round(float(a), 2),
                 "predicted": round(float(p), 2),
+                "lower_95": round(max(0.0, float(p) - margin_1step), 2),
+                "upper_95": round(float(p) + margin_1step, 2),
             }
             for d, a, p in zip(test_df["order_date"], y_test, test_preds)
         ]
@@ -310,6 +322,9 @@ def train_and_evaluate_forecasting(
             champ_test_rmse = test_metrics["rmse"]
             best_model_obj = algo_name if algo_name in ("SeasonalNaive", "MovingAverage") else est
             best_algo = algo_name
+            best_cov_pct = empirical_cov_pct
+            best_one_step_calibrated = one_step_calibrated
+            best_calib_days = int(len(y_test))
 
         run_results.append(
             {
@@ -319,6 +334,9 @@ def train_and_evaluate_forecasting(
                     **test_metrics,
                     "val_rmse": val_metrics["rmse"],
                     "walk_forward_rmse": wf_rmse,
+                    "empirical_interval_coverage_pct": empirical_cov_pct,
+                    "calibration_sample_days": int(len(y_test)),
+                    "interval_calibrated_1step": one_step_calibrated,
                     "train_rows": int(len(train_df)),
                     "val_rows": int(len(val_df)),
                     "test_rows": int(len(test_df)),
@@ -351,6 +369,22 @@ def train_and_evaluate_forecasting(
         for _, r in daily_df.tail(60).iterrows()
     ]
 
+    interval_is_approximate = (not best_one_step_calibrated) or (horizon_days > 1)
+    calib_status = (
+        "empirical_1step_calibrated_multistep_approximate"
+        if best_one_step_calibrated
+        else "insufficient_calibration_approximate"
+    )
+    ci_method_label = (
+        f"Approximate 95% normal-approximation interval: pred +/- 1.96 * test_RMSE * sqrt(1 + 0.02 * h), floored at 0 "
+        f"(chronological 1-step holdout empirical coverage: {best_cov_pct:.1f}% across {best_calib_days} days; "
+        + (
+            "1-step holdout calibrated within tolerance, multi-step recursive band remains approximate)."
+            if best_one_step_calibrated
+            else "calibration insufficient/outside nominal band — treat intervals strictly as approximate)."
+        )
+    )
+
     return run_results, {
         "champion_algorithm": best_algo,
         "horizon_days": horizon_days,
@@ -358,9 +392,12 @@ def train_and_evaluate_forecasting(
         "avg_daily_predicted": round(
             sum(f["predicted_revenue"] for f in future_forecast) / max(len(future_forecast), 1), 2
         ),
-        "confidence_interval_method": (
-            "95% normal-approximation residual interval: pred +/- 1.96 * test_RMSE * sqrt(1 + 0.02 * h), floored at 0"
-        ),
+        "empirical_interval_coverage_pct": best_cov_pct,
+        "calibration_sample_days": best_calib_days,
+        "interval_calibrated": best_one_step_calibrated,
+        "interval_is_approximate": interval_is_approximate,
+        "calibration_status": calib_status,
+        "confidence_interval_method": ci_method_label,
         "recent_actuals": recent_actuals,
         "future_forecast": future_forecast,
     }
