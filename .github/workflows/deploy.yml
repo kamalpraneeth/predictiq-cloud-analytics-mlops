@@ -17,7 +17,6 @@ on:
       - "analytics/**"
       - "ml_pipelines/**"
       - "mlops/**"
-      - "ai_assistant/**"
       - "scripts/start_production.py"
 
 jobs:

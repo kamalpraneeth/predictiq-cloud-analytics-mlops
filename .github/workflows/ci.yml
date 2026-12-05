@@ -56,3 +56,26 @@ jobs:
       - run: docker compose config -q
       - run: docker build -f infrastructure/docker/backend.Dockerfile -t predictiq-backend:ci .
       - run: docker build -f infrastructure/docker/frontend.Dockerfile -t predictiq-frontend:ci .
+      - run: docker build --no-cache -f Dockerfile -t predictiq-production:ci .
+      - name: Smoke-test production container with 512MB limit and verify routes, AI, ML, SHAP & Power BI
+        run: |
+          docker run -d --name predictiq-ci-smoke --memory=512m -p 10000:10000 \
+            -e PORT=10000 \
+            -e APP_ENV=production \
+            -e SECRET_KEY="ci_verification_ephemeral_secret_key_min_32_characters" \
+            -e ENABLE_DEMO_ACCOUNTS=false \
+            -e ENABLE_PUBLIC_DEMO=true \
+            -e SERVE_FRONTEND_SPA=true \
+            predictiq-production:ci
+          trap 'docker logs --tail 80 predictiq-ci-smoke || true; docker rm -f predictiq-ci-smoke || true' EXIT
+          ready=0
+          for i in $(seq 1 80); do
+            if curl -fsS http://127.0.0.1:10000/api/v1/health >/dev/null && curl -fsS http://127.0.0.1:10000/api/v1/health/ready >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          test "$ready" -eq 1
+          python3 scripts/verify_container_smoke.py --base-url http://127.0.0.1:10000 --concurrency 8 --max-rss-mb 512
+          docker stats --no-stream --format "{{.Name}} MemUsage={{.MemUsage}} MemPerc={{.MemPerc}}" predictiq-ci-smoke

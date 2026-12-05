@@ -112,7 +112,12 @@ def _reconcile_artifact_paths(db, models_dir: Path) -> None:
         p = Path(run.artifact_path)
         if p.exists():
             continue
-        candidate = models_dir / run.task_type / p.name
+        # Handle Windows backslashes cleanly when PostgreSQL rows are read inside Linux containers
+        filename = run.artifact_path.replace("\\", "/").rsplit("/", 1)[-1]
+        task_dir = models_dir / run.task_type
+        candidate = task_dir / filename
+        if not candidate.exists() and task_dir.exists() and run.algorithm:
+            candidate = next(task_dir.glob(f"*{run.algorithm}*.joblib"), candidate)
         if candidate.exists():
             run.artifact_path = str(candidate)
             db.add(run)

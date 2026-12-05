@@ -23,6 +23,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     REPORTING_CUTOFF_DATE=2026-12-04 \
     DO_NOT_TRACK=1 \
     OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    NUMEXPR_NUM_THREADS=1 \
+    MALLOC_ARENA_MAX=2 \
     MPLCONFIGDIR=/tmp/mpl \
     LOCAL_DATA_DIR=/app/data \
     PRETRAINED_MODELS_DIR=/app/pretrained_models \
@@ -48,13 +52,11 @@ COPY data_engineering ./data_engineering
 COPY analytics ./analytics
 COPY ml_pipelines ./ml_pipelines
 COPY mlops ./mlops
-COPY ai_assistant ./ai_assistant
+# AI assistant routes and service live inside backend/app/api/routes/assistant.py and backend/app/services/assistant_service.py
 COPY scripts ./scripts
-COPY docs/evaluation_comparison.json ./docs/evaluation_comparison.json
-COPY powerbi/PredictIQ_Enterprise_Analytics.pbix ./powerbi/PredictIQ_Enterprise_Analytics.pbix
-COPY powerbi/screenshots ./powerbi/screenshots
+COPY docs/evaluation_comparison.json docs/ARCHITECTURE.md docs/DEMO_GUIDE.md docs/TROUBLESHOOTING.md ./docs/
+COPY README.md ./README.md
 COPY powerbi/sql/create_powerbi_views.sql ./powerbi/sql/create_powerbi_views.sql
-COPY --from=frontend-builder /build/dist ./frontend/dist
 
 # Pre-bake deterministic seed=42 ML .joblib artifacts without shipping any dev DB or credentials
 RUN SECRET_KEY="build_time_ephemeral_key_0123456789abcdef0123456789" \
@@ -74,8 +76,12 @@ RUN SECRET_KEY="build_time_ephemeral_key_0123456789abcdef0123456789" \
     mkdir -p /app/pretrained_models && \
     cp -r /tmp/bake_data/models/* /app/pretrained_models/ && \
     rm -rf /tmp/bake.db /tmp/bake_data /tmp/bake_mlflow.db /tmp/bake_mlartifacts /app/mlruns /app/mlartifacts /app/powerbi/sample_data && \
-    mkdir -p /app/data/raw /app/data/processed /app/data/exports /app/data/models /app/mlartifacts && \
-    chown -R appuser:appuser /app
+    mkdir -p /app/data/raw /app/data/processed /app/data/synthetic /app/data/exports /app/data/models /app/mlartifacts
+
+COPY powerbi ./powerbi
+COPY --from=frontend-builder /build/dist ./frontend/dist
+
+RUN chown -R appuser:appuser /app
 
 USER appuser
 

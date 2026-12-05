@@ -1,5 +1,6 @@
 """ML training jobs, MLflow logging, champion promotion/rollback, and real-time/batch inference."""
 
+import os
 import threading
 import time
 import uuid
@@ -442,9 +443,17 @@ def _load_active_churn_model(db: Session) -> MLModelRun:
         if cand.exists():
             resolved_path = cand
         else:
-            fallback = get_settings().data_dir_path / "models" / "churn_prediction" / cand.name
-            if fallback.exists():
-                resolved_path = fallback
+            fname = run.artifact_path.replace("\\", "/").rsplit("/", 1)[-1]
+            pretrained_root = Path(
+                os.environ.get("PRETRAINED_MODELS_DIR", str(Path(__file__).resolve().parents[3] / "pretrained_models"))
+            )
+            for fallback in (
+                get_settings().data_dir_path / "models" / "churn_prediction" / fname,
+                pretrained_root / "churn_prediction" / fname,
+            ):
+                if fallback.exists():
+                    resolved_path = fallback
+                    break
     if not run or resolved_path is None:
         raise ModelNotReadyError("No trained churn model artifact found. Train churn models first.")
     run.artifact_path = str(resolved_path)

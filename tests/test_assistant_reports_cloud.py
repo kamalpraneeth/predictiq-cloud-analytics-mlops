@@ -175,3 +175,96 @@ def test_assistant_unsupported_malicious_and_negative_paths(client, admin_header
     assert len(st_off["jobs"]) == 0
     scheduler_service.stop_scheduler()
     assert scheduler_service.get_scheduler_status()["running"] is False
+
+
+def test_ephemeral_dataset_and_cross_os_artifact_fallback(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import joblib
+    from sklearn.dummy import DummyClassifier
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from app.core.config import get_settings
+    from app.core.database import SessionLocal
+    from app.core.exceptions import NotFoundError
+    from app.models.ml_run import MLModelRun
+    from app.services import dataset_service, training_service
+
+    # 1) Ephemeral storage recovery for seeded synthetic datasets
+    monkeypatch.setattr(dataset_service, "get_storage_adapter", lambda: LocalStorageAdapter(tmp_path / "ephemeral"))
+    synthetic_ds = SimpleNamespace(
+        id=99,
+        name="[SYNTHETIC DEMO] Retail",
+        dataset_type="retail_transactions",
+        file_format="csv",
+        is_synthetic=True,
+        raw_storage_key="synthetic/missing_retail_seed42.csv",
+        cleaned_storage_key="processed/missing_retail_cleaned.csv",
+    )
+    recovered_df, mode = dataset_service.load_dataset_dataframe(synthetic_ds, prefer_cleaned=True)
+    assert mode == "cleaned" and len(recovered_df) > 100
+    assert (tmp_path / "ephemeral" / "processed" / "missing_retail_cleaned.csv").exists()
+
+    # Non-synthetic missing file raises NotFoundError rather than unhandled StorageError
+    user_ds = SimpleNamespace(
+        id=100,
+        name="User CSV",
+        dataset_type="retail_transactions",
+        file_format="csv",
+        is_synthetic=False,
+        raw_storage_key="raw/missing_upload.csv",
+        cleaned_storage_key=None,
+    )
+    try:
+        dataset_service.load_dataset_dataframe(user_ds, prefer_cleaned=True)
+        assert False, "Expected NotFoundError for missing non-synthetic upload"
+    except NotFoundError:
+        pass
+
+    # 2) Cross-OS Windows backslash artifact_path fallback to Linux/local PRETRAINED_MODELS_DIR
+    pre_dir = tmp_path / "pretrained" / "churn_prediction"
+    pre_dir.mkdir(parents=True, exist_ok=True)
+    dummy_file = pre_dir / "churn_LogisticRegression.joblib"
+    joblib.dump(Pipeline([("scaler", StandardScaler()), ("classifier", DummyClassifier())]), dummy_file)
+    monkeypatch.setenv("PRETRAINED_MODELS_DIR", str(tmp_path / "pretrained"))
+
+    db = SessionLocal()
+    created_temp = False
+    champ = (
+        db.query(MLModelRun)
+        .filter(MLModelRun.task_type == "churn_prediction", MLModelRun.status == "completed")
+        .first()
+    )
+    if champ is None:
+        champ = MLModelRun(
+            job_id="test_cross_os_fallback_job",
+            task_type="churn_prediction",
+            algorithm="LogisticRegression",
+            status="completed",
+            progress_pct=100,
+            primary_metric_name="roc_auc",
+            primary_metric_value=0.91,
+            is_champion=True,
+            artifact_path=r"C:\Users\build\predictiq\data\models\churn_prediction\churn_LogisticRegression.joblib",
+        )
+        db.add(champ)
+        db.commit()
+        db.refresh(champ)
+        created_temp = True
+
+    orig_path = champ.artifact_path
+    try:
+        champ.artifact_path = r"C:\Users\build\predictiq\data\models\churn_prediction\churn_LogisticRegression.joblib"
+        db.add(champ)
+        db.commit()
+        monkeypatch.setattr(get_settings(), "LOCAL_DATA_DIR", str(tmp_path / "empty_data"))
+        resolved = training_service._load_active_churn_model(db)
+        assert resolved.artifact_path == str(dummy_file)
+    finally:
+        if created_temp:
+            db.delete(champ)
+        else:
+            champ.artifact_path = orig_path
+            db.add(champ)
+        db.commit()
+        db.close()

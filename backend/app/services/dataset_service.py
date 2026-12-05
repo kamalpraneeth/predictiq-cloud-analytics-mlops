@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import re
 import socket
 import uuid
 from ipaddress import ip_address
@@ -341,6 +342,31 @@ def get_dataset_or_404(db: Session, dataset_id: int) -> Dataset:
     return ds
 
 
+def _materialize_synthetic_cache(dataset: Dataset, storage) -> Tuple[pd.DataFrame, Optional[pd.DataFrame]]:
+    """Re-generate deterministic seed=42 synthetic CSVs on ephemeral cloud disks when DB outlives local files."""
+    from data_engineering.etl import run_etl_pipeline
+
+    m = re.search(r"_seed(\d+)\.", dataset.raw_storage_key or "")
+    seed = int(m.group(1)) if m else 42
+    if dataset.dataset_type == "retail_transactions":
+        raw_df = generate_retail_transactions(seed=seed)
+    elif dataset.dataset_type == "customer_churn":
+        raw_df = generate_customer_churn(seed=seed)
+    elif dataset.dataset_type == "anomaly_transactions":
+        raw_df = generate_anomaly_transactions(seed=seed)
+    else:
+        raise NotFoundError(f"Dataset file for '{dataset.name}' is not present on ephemeral storage.")
+
+    if dataset.raw_storage_key:
+        storage.save_bytes(dataset.raw_storage_key, raw_df.to_csv(index=False).encode("utf-8"))
+
+    cleaned_df: Optional[pd.DataFrame] = None
+    if dataset.cleaned_storage_key:
+        cleaned_df, _ = run_etl_pipeline(raw_df, dataset.dataset_type)
+        storage.save_bytes(dataset.cleaned_storage_key, cleaned_df.to_csv(index=False).encode("utf-8"))
+    return raw_df, cleaned_df
+
+
 def load_dataset_dataframe(
     dataset: Dataset, *, prefer_cleaned: bool = True
 ) -> Tuple[pd.DataFrame, str]:
@@ -348,8 +374,17 @@ def load_dataset_dataframe(
     if prefer_cleaned and dataset.cleaned_storage_key and storage.exists(dataset.cleaned_storage_key):
         raw_bytes = storage.read_bytes(dataset.cleaned_storage_key)
         return read_dataframe_from_bytes(raw_bytes, "csv"), "cleaned"
-    raw_bytes = storage.read_bytes(dataset.raw_storage_key)
-    return read_dataframe_from_bytes(raw_bytes, dataset.file_format), "raw"
+    if dataset.raw_storage_key and storage.exists(dataset.raw_storage_key):
+        raw_bytes = storage.read_bytes(dataset.raw_storage_key)
+        return read_dataframe_from_bytes(raw_bytes, dataset.file_format), "raw"
+    if dataset.is_synthetic:
+        raw_df, cleaned_df = _materialize_synthetic_cache(dataset, storage)
+        if prefer_cleaned and cleaned_df is not None:
+            return cleaned_df, "cleaned"
+        return raw_df, "raw"
+    raise NotFoundError(
+        f"Source file for dataset '{dataset.name}' is unavailable on this ephemeral host."
+    )
 
 
 def preview_dataset(
