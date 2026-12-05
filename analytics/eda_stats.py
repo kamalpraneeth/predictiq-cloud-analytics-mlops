@@ -4,11 +4,12 @@ from typing import Any, Dict, List
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
 
 def compute_statistical_eda(df: pd.DataFrame, target_col: str | None = None) -> Dict[str, Any]:
     """Compute descriptive statistics, skewness, correlation matrix, and hypothesis tests."""
+    from scipy import stats
+
     if df.empty:
         return {"numeric_summary": [], "correlations": [], "group_tests": []}
 

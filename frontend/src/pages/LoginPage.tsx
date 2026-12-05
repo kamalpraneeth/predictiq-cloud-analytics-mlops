@@ -9,6 +9,7 @@ import { ErrorBanner } from '../components/ui/Primitives';
 interface PublicAuthConfig {
   public_demo_enabled: boolean;
   dev_accounts_enabled: boolean;
+  self_registration_enabled?: boolean;
   environment: string;
   self_registration_role: string;
 }
@@ -50,6 +51,7 @@ export const LoginPage: React.FC = () => {
   const [publicConfig, setPublicConfig] = useState<PublicAuthConfig>({
     public_demo_enabled: true,
     dev_accounts_enabled: import.meta.env.DEV,
+    self_registration_enabled: import.meta.env.DEV,
     environment: import.meta.env.DEV ? 'development' : 'production',
     self_registration_role: import.meta.env.DEV ? 'analyst' : 'viewer',
   });
@@ -58,7 +60,11 @@ export const LoginPage: React.FC = () => {
     let active = true;
     apiRequest<PublicAuthConfig>('/auth/public-config')
       .then((cfg) => {
-        if (active) setPublicConfig(cfg);
+        if (!active) return;
+        setPublicConfig(cfg);
+        if (cfg.self_registration_enabled === false) {
+          setMode('login');
+        }
       })
       .catch(() => {
         // Keep safe defaults when config endpoint is unreachable during offline test rendering
@@ -67,6 +73,8 @@ export const LoginPage: React.FC = () => {
       active = false;
     };
   }, []);
+
+  const canSelfRegister = publicConfig.self_registration_enabled ?? import.meta.env.DEV;
 
   const handleExploreDemo = async () => {
     setError(null);
@@ -139,36 +147,45 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-6">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
-              className={`py-2 text-sm font-medium rounded-lg transition-colors ${
-                mode === 'login'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError(null);
-              }}
-              className={`py-2 text-sm font-medium rounded-lg transition-colors ${
-                mode === 'register'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
+          {canSelfRegister ? (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                }}
+                className={`py-2 text-sm font-medium rounded-lg transition-colors ${
+                  mode === 'login'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError(null);
+                }}
+                className={`py-2 text-sm font-medium rounded-lg transition-colors ${
+                  mode === 'register'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+          ) : (
+            <div className="mb-5">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Workspace Sign In</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Sign in with your organization credentials or explore the interactive demo.
+              </p>
+            </div>
+          )}
 
           {error && (
             <div className="mb-4">
@@ -194,7 +211,7 @@ export const LoginPage: React.FC = () => {
                     minLength={2}
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Batchu Kamal Praneeth"
+                    placeholder="Enter your full name"
                     className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -216,7 +233,7 @@ export const LoginPage: React.FC = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="analyst@predictiq.ai"
+                  placeholder="Enter your work email"
                   className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -262,7 +279,7 @@ export const LoginPage: React.FC = () => {
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Eye className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                  Recruiter Live Sandbox
+                  Interactive Product Demo
                 </span>
                 <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-600/15 text-teal-700 dark:text-teal-300">
                   Read-Only · Synthetic Data

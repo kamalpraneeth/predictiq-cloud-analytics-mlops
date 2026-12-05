@@ -28,7 +28,6 @@ from data_engineering.synthetic_data import (
     generate_customer_churn,
     generate_retail_transactions,
 )
-from data_engineering.validation import evaluate_data_quality
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls", ".json"}
 
@@ -82,6 +81,8 @@ def _persist_raw_dataset(
     df: pd.DataFrame,
     user: Optional[User],
 ) -> Dataset:
+    from data_engineering.validation import evaluate_data_quality
+
     content_hash = hashlib.sha256(raw_bytes).hexdigest()
     quality_report = evaluate_data_quality(df, dataset_type=dataset_type)
     version, parent_id = _compute_version_and_parent(db, name, dataset_type)

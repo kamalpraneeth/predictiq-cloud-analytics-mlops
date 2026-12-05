@@ -5,7 +5,6 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -83,6 +82,8 @@ def run_drift_monitoring(
             .first()
         )
         if df["predicted_churn_prob"].notna().all() and model_run and model_run.metrics_json:
+            from sklearn.metrics import accuracy_score, f1_score
+
             cur_probs = df.iloc[mid:]["predicted_churn_prob"].to_numpy(dtype=float)
             cur_true = df.iloc[mid:]["churned"].to_numpy(dtype=int)
             cur_preds = (cur_probs >= 0.5).astype(int)

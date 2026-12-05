@@ -1,5 +1,6 @@
 """Grounded AI Business Assistant using read-only SQL/ML tools + optional Ollama."""
 
+import gc
 from datetime import timedelta
 from typing import Any, Dict, List
 
@@ -65,7 +66,7 @@ def _tool_sales_and_regions(db: Session) -> Dict[str, Any]:
         .head(5)
     )
 
-    return {
+    res = {
         "has_data": True,
         "is_synthetic": bool(df["is_synthetic"].any()),
         "total_revenue": round(float(df["revenue"].sum()), 2),
@@ -92,6 +93,9 @@ def _tool_sales_and_regions(db: Session) -> Dict[str, Any]:
             for _, r in top_profit_products.iterrows()
         ],
     }
+    del df, monthly, last30, by_region, top_profit_products
+    gc.collect()
+    return res
 
 
 def _tool_churn_and_segments(db: Session) -> Dict[str, Any]:

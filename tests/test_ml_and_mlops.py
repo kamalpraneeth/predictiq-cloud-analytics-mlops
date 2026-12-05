@@ -204,3 +204,57 @@ def test_async_training_job_and_validation_selection(client, analyst_headers):
         json={"task_type": "invalid_task", "run_async": False},
     )
     assert bad_task.status_code == 422
+
+
+def test_linear_shap_matches_shap_linear_explainer():
+    import numpy as np
+    import pandas as pd
+    import shap
+    from sklearn.compose import ColumnTransformer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+    from ml_pipelines.explainability import compute_global_shap_importance, compute_local_shap_drivers
+
+    rng = np.random.default_rng(7)
+    n = 60
+    X_df = pd.DataFrame(
+        {
+            "contract_type": rng.choice(["Month-to-Month", "One Year", "Two Year"], size=n),
+            "tenure_months": rng.integers(1, 60, size=n).astype(float),
+            "monthly_charges": rng.uniform(30.0, 220.0, size=n),
+            "auto_pay": rng.choice([0, 1], size=n).astype(float),
+        }
+    )
+    y = ((X_df["contract_type"] == "Month-to-Month").astype(int) + (X_df["monthly_charges"] > 140).astype(int) > 0).astype(int)
+
+    pre = ColumnTransformer(
+        transformers=[
+            ("cat", OneHotEncoder(handle_unknown="ignore"), ["contract_type"]),
+            ("num", StandardScaler(), ["tenure_months", "monthly_charges", "auto_pay"]),
+        ]
+    )
+    pipe = Pipeline([("pre", pre), ("clf", LogisticRegression(max_iter=500, random_state=7))])
+    pipe.fit(X_df, y)
+
+    X_tx = pipe.named_steps["pre"].transform(X_df)
+    if hasattr(X_tx, "toarray"):
+        X_tx = X_tx.toarray()
+    X_tx = np.asarray(X_tx, dtype=float)
+    names = list(pipe.named_steps["pre"].get_feature_names_out())
+
+    # Local zero-baseline exact match against shap.LinearExplainer
+    explainer_zero = shap.LinearExplainer(pipe.named_steps["clf"], np.zeros((1, X_tx.shape[1])), feature_perturbation="interventional")
+    ref_local = np.asarray(explainer_zero.shap_values(X_tx[:1]))[0]
+    local_drivers = compute_local_shap_drivers(pipe.named_steps["clf"], X_tx[:1], names, top_k=len(names))[0]
+    local_map = {d["feature"]: d["shap_value"] for d in local_drivers}
+    for feat, expected_val in zip(names, ref_local):
+        assert np.isclose(local_map[feat], round(float(expected_val), 4), atol=1e-4)
+
+    # Global mean-centered importance match against shap.LinearExplainer(clf, X_tx)
+    explainer_bg = shap.LinearExplainer(pipe.named_steps["clf"], X_tx, feature_perturbation="interventional")
+    ref_global = np.abs(np.asarray(explainer_bg.shap_values(X_tx))).mean(axis=0)
+    global_res = compute_global_shap_importance(pipe.named_steps["clf"], X_tx, names, max_samples=n)
+    global_map = {d["feature"]: d["shap_mean_abs"] for d in global_res["features"]}
+    for feat, expected_val in zip(names, ref_global):
+        assert np.isclose(global_map[feat], round(float(expected_val), 5), atol=1e-4)

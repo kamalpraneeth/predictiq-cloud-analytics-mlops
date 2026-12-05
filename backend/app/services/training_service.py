@@ -1,5 +1,6 @@
 """ML training jobs, MLflow logging, champion promotion/rollback, and real-time/batch inference."""
 
+import gc
 import os
 import threading
 import time
@@ -403,7 +404,7 @@ def promote_champion_model(
 
 _PIPELINE_LOCK = threading.RLock()
 _PIPELINE_CACHE: Dict[Tuple[str, int], Any] = {}
-_PIPELINE_CACHE_MAX = 16
+_PIPELINE_CACHE_MAX = 4
 
 
 def _load_cached_pipeline(artifact_path: str) -> Any:
@@ -499,4 +500,7 @@ def predict_churn_records(
 
     INFERENCE_LATENCY.labels("churn_prediction").observe(time.perf_counter() - t0)
     PREDICTION_COUNT.labels("churn_prediction", "single" if len(records) == 1 else "batch").inc(len(records))
+    del df, X_trans
+    if len(records) > 10:
+        gc.collect()
     return outputs

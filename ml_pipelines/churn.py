@@ -6,25 +6,6 @@ from typing import Any, Dict, List, Tuple
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (
-    accuracy_score,
-    average_precision_score,
-    confusion_matrix,
-    f1_score,
-    precision_recall_curve,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-    roc_curve,
-)
-from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from xgboost import XGBClassifier
 
 from ml_pipelines.explainability import (
     compute_global_shap_importance,
@@ -70,7 +51,12 @@ def _ensure_churn_features(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def _build_preprocessor(num_cols: List[str], cat_cols: List[str]) -> ColumnTransformer:
+def _build_preprocessor(num_cols: List[str], cat_cols: List[str]) -> Any:
+    from sklearn.compose import ColumnTransformer
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
     return ColumnTransformer(
         transformers=[
             (
@@ -99,6 +85,8 @@ def _build_preprocessor(num_cols: List[str], cat_cols: List[str]) -> ColumnTrans
 
 def _select_validation_threshold(y_val: np.ndarray, val_probs: np.ndarray) -> float:
     """Select probability threshold on validation split maximizing F1 without touching test set."""
+    from sklearn.metrics import f1_score
+
     best_t, best_f1 = 0.50, -1.0
     for thresh in np.linspace(0.30, 0.70, 17):
         preds = (val_probs >= thresh).astype(int)
@@ -124,6 +112,23 @@ def train_and_evaluate_churn(
     high_risk_threshold: float = 0.65,
     medium_risk_threshold: float = 0.35,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import (
+        accuracy_score,
+        average_precision_score,
+        confusion_matrix,
+        f1_score,
+        precision_recall_curve,
+        precision_score,
+        recall_score,
+        roc_auc_score,
+        roc_curve,
+    )
+    from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+    from sklearn.pipeline import Pipeline
+    from xgboost import XGBClassifier
+
     df = _ensure_churn_features(churn_df)
     num_cols = [c for c in CHURN_NUMERIC_FEATURES if c in df.columns]
     cat_cols = [c for c in CHURN_CATEGORICAL_FEATURES if c in df.columns]

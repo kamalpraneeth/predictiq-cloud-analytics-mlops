@@ -225,7 +225,7 @@ export const AppShell: React.FC = () => {
               <>
                 <span className="hidden sm:inline">
                   <StatusBadge
-                    label={user?.is_demo ? 'Recruiter Demo · Read-Only Sandbox' : 'Read-Only Viewer'}
+                    label={user?.is_demo ? 'Interactive Demo · Read-Only Sandbox' : 'Read-Only Viewer'}
                     variant="teal"
                   />
                 </span>

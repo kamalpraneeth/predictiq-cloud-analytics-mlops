@@ -72,7 +72,69 @@ def _read_process_rss_mb() -> Optional[float]:
                 return round(p.WorkingSetSize / 1048576.0, 1)
         except Exception:
             return None
+
+
+def _read_cgroup_int(paths: tuple[str, ...]) -> Optional[int]:
+    for path in paths:
+        try:
+            raw = open(path, "r", encoding="utf-8").read().strip()
+            if raw and raw != "max":
+                val = int(raw)
+                if 0 < val < (1 << 50):
+                    return val
+        except (OSError, ValueError):
+            continue
     return None
+
+
+def _read_container_memory_mb() -> Dict[str, Optional[float]]:
+    """Read Linux cgroup v2/v1 container total memory usage, peak, and limit."""
+    cur = _read_cgroup_int(
+        ("/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes")
+    )
+    peak = _read_cgroup_int(
+        ("/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes")
+    )
+    limit = _read_cgroup_int(
+        ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
+    )
+    return {
+        "current_mb": round(cur / 1048576.0, 1) if cur is not None else None,
+        "peak_mb": round(peak / 1048576.0, 1) if peak is not None else None,
+        "limit_mb": round(limit / 1048576.0, 1) if limit is not None else None,
+    }
+    return None
+
+
+def _read_cgroup_int(paths: tuple[str, ...]) -> Optional[int]:
+    for path in paths:
+        try:
+            raw = open(path, "r", encoding="utf-8").read().strip()
+            if raw and raw != "max":
+                val = int(raw)
+                if 0 < val < (1 << 50):
+                    return val
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def _read_container_memory_mb() -> Dict[str, Optional[float]]:
+    """Read Linux cgroup v2/v1 container total memory usage, peak, and limit."""
+    cur = _read_cgroup_int(
+        ("/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes")
+    )
+    peak = _read_cgroup_int(
+        ("/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes")
+    )
+    limit = _read_cgroup_int(
+        ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
+    )
+    return {
+        "current_mb": round(cur / 1048576.0, 1) if cur is not None else None,
+        "peak_mb": round(peak / 1048576.0, 1) if peak is not None else None,
+        "limit_mb": round(limit / 1048576.0, 1) if limit is not None else None,
+    }
 
 
 def _sum_counter_samples(counter: Any) -> int:
@@ -137,6 +199,8 @@ def system_health_summary(
     req_total = _sum_counter_samples(HTTP_REQUEST_COUNT)
     err_total = _sum_counter_samples(HTTP_ERROR_COUNT)
 
+    cgroup_mem = _read_container_memory_mb()
+
     return {
         "status": "healthy" if db_ok else "degraded",
         "environment": settings.APP_ENV,
@@ -148,6 +212,9 @@ def system_health_summary(
         "mlflow_tracking_uri": redact_uri_credentials(settings.MLFLOW_TRACKING_URI),
         "uptime_seconds": round(time.monotonic() - _PROCESS_STARTED_AT, 1),
         "process_rss_mb": _read_process_rss_mb(),
+        "container_memory_mb": cgroup_mem["current_mb"],
+        "container_memory_peak_mb": cgroup_mem["peak_mb"],
+        "container_memory_limit_mb": cgroup_mem["limit_mb"],
         "disk_free_mb": round(usage.free / 1048576.0, 1),
         "disk_used_pct": round((usage.used / max(usage.total, 1)) * 100.0, 1),
         "http_requests_total": req_total,

@@ -14,7 +14,7 @@
 ## Estimated Monthly Cost (us-east-1, On-Demand Reference)
 - `t3.medium` EC2 (~$30/mo) + 30GB gp3 (~$2.40/mo)
 - Optional `db.t3.micro` RDS (~$13/mo)
-- S3 & CloudWatch Logs: usage-based (~$1–$5/mo for portfolio workloads)
+- S3 & CloudWatch Logs: usage-based (~$1–$5/mo for low-traffic workloads)
 
 ## Commands
 ```bash

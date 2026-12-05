@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = Field(default=_DEFAULT_DEV_SECRET)
     ENABLE_DEMO_ACCOUNTS: bool = True
     ENABLE_PUBLIC_DEMO: bool = True
+    ALLOW_PUBLIC_REGISTRATION: bool = False
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
     AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 20
@@ -112,6 +113,13 @@ class Settings(BaseSettings):
     @property
     def public_demo_enabled(self) -> bool:
         return bool(self.ENABLE_PUBLIC_DEMO)
+
+    @property
+    def self_registration_enabled(self) -> bool:
+        return (
+            self.APP_ENV.lower() in ("development", "local", "test")
+            or bool(self.ALLOW_PUBLIC_REGISTRATION)
+        )
 
     @property
     def reporting_cutoff_date_parsed(self) -> Optional[date]:

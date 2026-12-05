@@ -6,7 +6,6 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd
-from scipy.stats import ks_2samp, wasserstein_distance
 
 
 def compute_psi(reference: np.ndarray, current: np.ndarray, bins: int = 10) -> float:
@@ -52,6 +51,7 @@ def run_evidently_drift_check(
     os.environ.setdefault("DO_NOT_TRACK", "1")
     from evidently.metric_preset import DataDriftPreset
     from evidently.report import Report
+    from scipy.stats import ks_2samp, wasserstein_distance
 
     evidently_report = Report(metrics=[DataDriftPreset()])
     evidently_report.run(reference_data=ref_clean, current_data=cur_clean)

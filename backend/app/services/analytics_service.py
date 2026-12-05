@@ -1,6 +1,7 @@
 """Star-schema BI dashboards, dynamic filtering, cohort retention, and EDA service."""
 
 from datetime import date
+import gc
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -9,7 +10,6 @@ import pandas as pd
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from analytics.eda_stats import compute_statistical_eda
 from analytics.sql_warehouse_queries import STAR_SCHEMA_QUERIES, run_named_warehouse_query
 from app.core.config import get_settings
 from app.models.activity_log import ActivityLog
@@ -29,7 +29,7 @@ _CACHE_LOCK = threading.RLock()
 _CACHE_GENERATION = 0
 _ANALYTICS_CACHE: Dict[Tuple[Any, ...], Tuple[float, Any]] = {}
 _ANALYTICS_CACHE_TTL_SEC = 15.0
-_ANALYTICS_CACHE_MAX_ENTRIES = 256
+_ANALYTICS_CACHE_MAX_ENTRIES = 24
 
 
 def invalidate_analytics_cache() -> None:
@@ -57,6 +57,9 @@ def _cached_analytics(
 
     with _CACHE_LOCK:
         if _CACHE_GENERATION == gen:
+            expired = [k for k, v in _ANALYTICS_CACHE.items() if (now - v[0]) >= _ANALYTICS_CACHE_TTL_SEC]
+            for ek in expired:
+                _ANALYTICS_CACHE.pop(ek, None)
             if len(_ANALYTICS_CACHE) >= _ANALYTICS_CACHE_MAX_ENTRIES:
                 oldest_key = min(_ANALYTICS_CACHE, key=lambda k: _ANALYTICS_CACHE[k][0])
                 _ANALYTICS_CACHE.pop(oldest_key, None)
@@ -528,7 +531,7 @@ def _compute_executive_dashboard(
         .head(10)
     )
 
-    return {
+    result = {
         "filter_options": options,
         "has_synthetic_data": bool(df["is_synthetic"].any()),
         "kpis": {
@@ -596,6 +599,9 @@ def _compute_executive_dashboard(
         ],
         "recent_activities": activity_list,
     }
+    del df, monthly, by_category, by_region, top_products
+    gc.collect()
+    return result
 
 
 def get_sales_analytics(
@@ -728,7 +734,7 @@ def _compute_sales_analytics(
         df, reporting_cutoff_date=reporting_cutoff_date or end_date
     )
 
-    return {
+    result = {
         "filter_options": options,
         "has_synthetic_data": bool(df["is_synthetic"].any()),
         "summary": {
@@ -790,6 +796,9 @@ def _compute_sales_analytics(
         ],
         "warehouse_sql_reports": sql_reports,
     }
+    del df, daily, quarterly, payment_mix, cat_margins
+    gc.collect()
+    return result
 
 
 def get_customer_analytics(
@@ -860,6 +869,8 @@ def get_customer_analytics(
             for _, r in tc.iterrows()
         ]
 
+    from analytics.eda_stats import compute_statistical_eda
+
     eda = compute_statistical_eda(churn_df, target_col="churned") if not churn_df.empty else {}
     tier_breakdown = []
     if not churn_df.empty:
@@ -881,7 +892,7 @@ def get_customer_analytics(
             for _, r in tb.iterrows()
         ]
 
-    return {
+    res = {
         "filter_options": options,
         "has_synthetic_data": bool(
             (not sales_df.empty and sales_df["is_synthetic"].any())
@@ -893,3 +904,6 @@ def get_customer_analytics(
         "subscription_tier_churn": tier_breakdown,
         "statistical_eda": eda,
     }
+    del sales_df, churn_df
+    gc.collect()
+    return res

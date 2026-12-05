@@ -8,10 +8,23 @@ import pandas as pd
 
 _EXPLAINER_LOCK = threading.RLock()
 _EXPLAINER_CACHE: Dict[Tuple[int, str, int], Any] = {}
-_EXPLAINER_CACHE_MAX = 32
+_EXPLAINER_CACHE_MAX = 8
+
+
+def _linear_coef_vector(estimator: Any) -> Optional[np.ndarray]:
+    coef = getattr(estimator, "coef_", None)
+    if coef is None:
+        return None
+    arr = np.asarray(coef, dtype=float)
+    return arr[0] if arr.ndim > 1 else arr.ravel()
 
 
 def _get_cached_explainer(estimator: Any, cls_name: str, background: Optional[np.ndarray]) -> Any:
+    if any(k in cls_name for k in ("logistic", "ridge", "linear")):
+        coef = _linear_coef_vector(estimator)
+        if coef is not None:
+            return ("linear_exact", coef)
+
     import shap
 
     n_cols = int(background.shape[1]) if background is not None else 0
@@ -22,9 +35,6 @@ def _get_cached_explainer(estimator: Any, cls_name: str, background: Optional[np
             return cached
         if any(k in cls_name for k in ("forest", "xgb", "tree", "gbm")):
             explainer = shap.TreeExplainer(estimator)
-        elif any(k in cls_name for k in ("logistic", "ridge", "linear")):
-            ref = np.zeros((1, n_cols), dtype=float)
-            explainer = shap.LinearExplainer(estimator, ref)
         else:
             return None
         if len(_EXPLAINER_CACHE) >= _EXPLAINER_CACHE_MAX:
@@ -109,10 +119,15 @@ def compute_global_shap_importance(
     shap_method = "native_model_weights"
 
     try:
-        import shap
-
         cls_name = estimator.__class__.__name__.lower()
-        if any(k in cls_name for k in ("forest", "xgb", "tree", "gbm")):
+        if any(k in cls_name for k in ("logistic", "ridge", "linear")) and _linear_coef_vector(estimator) is not None:
+            # Exact interventional Shapley values for linear models without loading shap/numba
+            coef_vec = _linear_coef_vector(estimator)
+            shap_values_arr = (X_arr - np.mean(X_arr, axis=0)) * coef_vec
+            shap_method = "shap.LinearExplainer"
+        elif any(k in cls_name for k in ("forest", "xgb", "tree", "gbm")):
+            import shap
+
             explainer = shap.TreeExplainer(estimator)
             vals = explainer.shap_values(X_arr)
             if isinstance(vals, list):
@@ -122,13 +137,6 @@ def compute_global_shap_importance(
                 vals = vals[:, :, 1]
             shap_values_arr = vals
             shap_method = "shap.TreeExplainer"
-        elif any(k in cls_name for k in ("logistic", "ridge", "linear")):
-            explainer = shap.LinearExplainer(estimator, X_arr)
-            vals = np.asarray(explainer.shap_values(X_arr))
-            if vals.ndim == 3:
-                vals = vals[:, :, 1]
-            shap_values_arr = vals
-            shap_method = "shap.LinearExplainer"
     except Exception:
         shap_values_arr = None
 
@@ -206,7 +214,9 @@ def compute_local_shap_drivers(
         explainer = _get_cached_explainer(estimator, cls_name, np.asarray(X_rows, dtype=float))
         if explainer is None:
             return [[] for _ in range(len(X_rows))]
-        if any(k in cls_name for k in ("forest", "xgb", "tree", "gbm")):
+        if isinstance(explainer, tuple) and explainer[0] == "linear_exact":
+            vals = np.asarray(X_rows, dtype=float) * explainer[1]
+        elif any(k in cls_name for k in ("forest", "xgb", "tree", "gbm")):
             vals = explainer.shap_values(X_rows)
             if isinstance(vals, list):
                 vals = vals[1] if len(vals) > 1 else vals[0]

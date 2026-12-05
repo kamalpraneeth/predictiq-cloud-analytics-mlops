@@ -25,10 +25,12 @@ router = APIRouter(prefix="/datasets", tags=["Datasets"])
 @router.get("", response_model=List[DatasetOut])
 def list_datasets(
     dataset_type: Optional[str] = Query(default=None),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[DatasetOut]:
     q = db.query(Dataset)
+    if user.email == "demo@predictiq.ai" or user.role == "viewer":
+        q = q.filter(Dataset.is_synthetic.is_(True))
     if dataset_type and dataset_type != "All":
         q = q.filter(Dataset.dataset_type == dataset_type)
     return [DatasetOut.model_validate(d) for d in q.order_by(Dataset.created_at.desc()).all()]
@@ -98,13 +100,22 @@ def import_public(
     return DatasetOut.model_validate(ds)
 
 
+def _assert_dataset_accessible(user: User, ds: Dataset) -> None:
+    if (user.email == "demo@predictiq.ai" or user.role == "viewer") and not ds.is_synthetic:
+        from app.core.exceptions import ForbiddenError
+
+        raise ForbiddenError("Read-only viewer and demo sessions are restricted to synthetic datasets.")
+
+
 @router.get("/{dataset_id}", response_model=DatasetOut)
 def get_dataset(
     dataset_id: int,
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DatasetOut:
-    return DatasetOut.model_validate(dataset_service.get_dataset_or_404(db, dataset_id))
+    ds = dataset_service.get_dataset_or_404(db, dataset_id)
+    _assert_dataset_accessible(user, ds)
+    return DatasetOut.model_validate(ds)
 
 
 @router.get("/{dataset_id}/preview", response_model=DatasetPreviewOut)
@@ -112,9 +123,11 @@ def preview_dataset(
     dataset_id: int,
     limit: int = Query(default=50, ge=1, le=200),
     version: str = Query(default="auto", pattern="^(auto|raw|cleaned)$"),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DatasetPreviewOut:
+    ds = dataset_service.get_dataset_or_404(db, dataset_id)
+    _assert_dataset_accessible(user, ds)
     return DatasetPreviewOut(**dataset_service.preview_dataset(db, dataset_id, limit=limit, version=version))
 
 
@@ -122,9 +135,11 @@ def preview_dataset(
 def download_dataset(
     dataset_id: int,
     export_format: str = Query(default="csv", pattern="^(csv|xlsx|json)$"),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
+    ds = dataset_service.get_dataset_or_404(db, dataset_id)
+    _assert_dataset_accessible(user, ds)
     content, media_type, filename = dataset_service.export_cleaned_dataset_bytes(
         db, dataset_id, export_format=export_format
     )

@@ -16,12 +16,16 @@ from app.services.activity_service import record_activity
 
 
 def register_user(db: Session, payload: UserRegister, client_ip: str = "local") -> User:
+    settings = get_settings()
+    if not settings.self_registration_enabled:
+        raise ForbiddenError(
+            "Public self-registration is disabled in this environment. Request access from your workspace administrator or use Interactive Demo."
+        )
     auth_rate_limiter.check_and_record(f"register:{client_ip}")
     existing = db.query(User).filter(User.email == payload.email.lower()).first()
     if existing:
         raise ValidationError("An account with this email already exists.")
 
-    settings = get_settings()
     assigned_role = "viewer" if settings.APP_ENV.lower() == "production" else "analyst"
     user = User(
         email=payload.email.lower(),
@@ -102,22 +106,29 @@ def update_user_role(
 
 
 def ensure_public_demo_user(db: Session) -> User | None:
-    """Ensure the isolated read-only recruiter demo viewer user exists with an unguessable password."""
+    """Ensure the isolated read-only interactive demo viewer user exists with an unguessable password."""
     settings = get_settings()
     if not settings.public_demo_enabled:
         return None
     demo_email = "demo@predictiq.ai"
+    desired_name = "Interactive Demo Session (Read-Only)"
     existing = db.query(User).filter(User.email == demo_email).first()
     if existing:
+        dirty = False
         if existing.role != "viewer":
             existing.role = "viewer"
+            dirty = True
+        if existing.full_name != desired_name:
+            existing.full_name = desired_name
+            dirty = True
+        if dirty:
             db.add(existing)
             db.commit()
             db.refresh(existing)
         return existing
     demo_user = User(
         email=demo_email,
-        full_name="Recruiter Demo Explorer (Read-Only)",
+        full_name=desired_name,
         hashed_password=hash_password(secrets.token_urlsafe(32)),
         role="viewer",
         is_active=True,
@@ -129,7 +140,7 @@ def ensure_public_demo_user(db: Session) -> User | None:
 
 
 def issue_public_demo_token(db: Session, client_ip: str = "local") -> Tuple[str, User]:
-    """Issue a scoped short-lived read-only viewer token for public recruiter exploration."""
+    """Issue a scoped short-lived read-only viewer token for interactive product exploration."""
     settings = get_settings()
     if not settings.public_demo_enabled:
         raise ForbiddenError("Public demonstration mode is disabled on this environment.")
@@ -159,7 +170,7 @@ def ensure_demo_users(db: Session) -> None:
     if not settings.demo_accounts_enabled:
         return
     demo_accounts = [
-        ("admin@predictiq.ai", "Batchu Kamal Praneeth (Admin)", "PredictIQ#Admin2026", "admin"),
+        ("admin@predictiq.ai", "Workspace Administrator", "PredictIQ#Admin2026", "admin"),
         ("analyst@predictiq.ai", "Maya Lin (Data Scientist)", "PredictIQ#Analyst2026", "analyst"),
         ("viewer@predictiq.ai", "Jordan Reed (Executive)", "PredictIQ#Viewer2026", "viewer"),
     ]

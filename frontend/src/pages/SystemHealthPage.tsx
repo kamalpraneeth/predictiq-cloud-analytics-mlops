@@ -14,6 +14,9 @@ interface SystemHealthData {
   mlflow_tracking_uri: string;
   uptime_seconds?: number;
   process_rss_mb?: number | null;
+  container_memory_mb?: number | null;
+  container_memory_peak_mb?: number | null;
+  container_memory_limit_mb?: number | null;
   disk_free_mb?: number;
   disk_used_pct?: number;
   http_requests_total?: number;
@@ -76,6 +79,15 @@ export const SystemHealthPage: React.FC = () => {
         </div>
         <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-3 text-xs">
           {health.process_rss_mb != null && <StatusBadge label={`RSS RAM: ${health.process_rss_mb} MB`} variant="teal" />}
+          {health.container_memory_mb != null && (
+            <StatusBadge
+              label={`Container RAM: ${health.container_memory_mb} MB${health.container_memory_limit_mb ? ` / ${health.container_memory_limit_mb} MB` : ''}`}
+              variant="info"
+            />
+          )}
+          {health.container_memory_peak_mb != null && (
+            <StatusBadge label={`Container Peak RAM: ${health.container_memory_peak_mb} MB`} />
+          )}
           {health.uptime_seconds != null && <StatusBadge label={`Uptime: ${health.uptime_seconds}s`} variant="info" />}
           {health.disk_free_mb != null && (
             <StatusBadge label={`Disk Free: ${health.disk_free_mb} MB (${health.disk_used_pct ?? 0}% used)`} />

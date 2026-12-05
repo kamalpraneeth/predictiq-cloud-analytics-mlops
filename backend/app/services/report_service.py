@@ -1,16 +1,13 @@
 """PDF, CSV, Excel, JSON reporting and Power BI Star Schema export bundle service."""
 
+import gc
 import io
 import json
 import zipfile
 from datetime import datetime, timezone
-from typing import Dict, Tuple
+from typing import Dict, Iterable, Iterator, Tuple
 
 import pandas as pd
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy.orm import Session
 
 from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
@@ -28,175 +25,222 @@ from app.models.warehouse import (
 from app.services.analytics_service import get_executive_dashboard
 
 
-def build_powerbi_star_tables(db: Session) -> Dict[str, pd.DataFrame]:
-    """Assemble Star Schema dimensions, facts, and ML predictions for Power BI Desktop."""
-    dim_date = pd.DataFrame(
-        [
-            {
-                "date_key": d.date_key,
-                "full_date": d.full_date.isoformat(),
-                "year": d.year,
-                "quarter": d.quarter,
-                "month": d.month,
-                "month_name": d.month_name,
-                "week_of_year": d.week_of_year,
-                "day_of_month": d.day_of_month,
-                "day_of_week": d.day_of_week,
-                "day_name": d.day_name,
-                "is_weekend": d.is_weekend,
-                "is_month_end": d.is_month_end,
-            }
-            for d in db.query(DimDate).order_by(DimDate.date_key).all()
-        ]
+def _iter_powerbi_star_tables(db: Session) -> Iterator[Tuple[str, pd.DataFrame]]:
+    """Stream Star Schema tables one-by-one via scalar column queries to keep RAM flat."""
+    date_rows = (
+        db.query(
+            DimDate.date_key,
+            DimDate.full_date,
+            DimDate.year,
+            DimDate.quarter,
+            DimDate.month,
+            DimDate.month_name,
+            DimDate.week_of_year,
+            DimDate.day_of_month,
+            DimDate.day_of_week,
+            DimDate.day_name,
+            DimDate.is_weekend,
+            DimDate.is_month_end,
+        )
+        .order_by(DimDate.date_key)
+        .all()
     )
-    dim_region = pd.DataFrame(
-        [
-            {"region_key": r.region_key, "region_name": r.region_name, "market_tier": r.market_tier}
-            for r in db.query(DimRegion).all()
-        ]
+    dim_date = pd.DataFrame.from_records(
+        [(r[0], r[1].isoformat(), r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]) for r in date_rows],
+        columns=[
+            "date_key", "full_date", "year", "quarter", "month", "month_name",
+            "week_of_year", "day_of_month", "day_of_week", "day_name", "is_weekend", "is_month_end",
+        ],
     )
-    dim_product = pd.DataFrame(
-        [
-            {
-                "product_key": p.product_key,
-                "product_id": p.product_id,
-                "product_name": p.product_name,
-                "category": p.category,
-                "standard_unit_price": p.standard_unit_price,
-                "standard_unit_cost": p.standard_unit_cost,
-            }
-            for p in db.query(DimProduct).all()
-        ]
+    del date_rows
+    yield "dim_date", dim_date
+
+    reg_rows = db.query(DimRegion.region_key, DimRegion.region_name, DimRegion.market_tier).all()
+    yield "dim_region", pd.DataFrame.from_records(reg_rows, columns=["region_key", "region_name", "market_tier"])
+    del reg_rows
+
+    prod_rows = db.query(
+        DimProduct.product_key,
+        DimProduct.product_id,
+        DimProduct.product_name,
+        DimProduct.category,
+        DimProduct.standard_unit_price,
+        DimProduct.standard_unit_cost,
+    ).all()
+    yield "dim_product", pd.DataFrame.from_records(
+        prod_rows,
+        columns=["product_key", "product_id", "product_name", "category", "standard_unit_price", "standard_unit_cost"],
     )
-    dim_customer = pd.DataFrame(
+    del prod_rows
+
+    cust_rows = db.query(
+        DimCustomer.customer_key,
+        DimCustomer.customer_id,
+        DimCustomer.region_key,
+        DimCustomer.plan_tier,
+        DimCustomer.contract_type,
+        DimCustomer.rfm_segment,
+        DimCustomer.churn_risk_tier,
+        DimCustomer.is_synthetic,
+    ).all()
+    yield "dim_customer", pd.DataFrame.from_records(
         [
-            {
-                "customer_key": c.customer_key,
-                "customer_id": c.customer_id,
-                "region_key": c.region_key,
-                "plan_tier": c.plan_tier or "Standard",
-                "contract_type": c.contract_type or "Standard",
-                "rfm_segment": c.rfm_segment or "Unassigned",
-                "churn_risk_tier": c.churn_risk_tier or "Unscored",
-                "is_synthetic": c.is_synthetic,
-            }
-            for c in db.query(DimCustomer).all()
-        ]
+            (r[0], r[1], r[2], r[3] or "Standard", r[4] or "Standard", r[5] or "Unassigned", r[6] or "Unscored", r[7])
+            for r in cust_rows
+        ],
+        columns=[
+            "customer_key", "customer_id", "region_key", "plan_tier",
+            "contract_type", "rfm_segment", "churn_risk_tier", "is_synthetic",
+        ],
     )
-    fact_sales = pd.DataFrame(
-        [
-            {
-                "sales_key": f.sales_key,
-                "dataset_id": f.dataset_id,
-                "order_id": f.order_id,
-                "date_key": f.date_key,
-                "customer_key": f.customer_key,
-                "product_key": f.product_key,
-                "region_key": f.region_key,
-                "quantity": f.quantity,
-                "unit_price": f.unit_price,
-                "discount_pct": f.discount_pct,
-                "revenue": f.revenue,
-                "cost": f.cost,
-                "profit": f.profit,
-                "payment_method": f.payment_method,
-                "is_outlier": f.is_outlier,
-                "is_synthetic": f.is_synthetic,
-            }
-            for f in db.query(FactSales).all()
-        ]
+    del cust_rows
+
+    sales_rows = db.query(
+        FactSales.sales_key,
+        FactSales.dataset_id,
+        FactSales.order_id,
+        FactSales.date_key,
+        FactSales.customer_key,
+        FactSales.product_key,
+        FactSales.region_key,
+        FactSales.quantity,
+        FactSales.unit_price,
+        FactSales.discount_pct,
+        FactSales.revenue,
+        FactSales.cost,
+        FactSales.profit,
+        FactSales.payment_method,
+        FactSales.is_outlier,
+        FactSales.is_synthetic,
+    ).all()
+    yield "fact_sales", pd.DataFrame.from_records(
+        sales_rows,
+        columns=[
+            "sales_key", "dataset_id", "order_id", "date_key", "customer_key", "product_key",
+            "region_key", "quantity", "unit_price", "discount_pct", "revenue", "cost",
+            "profit", "payment_method", "is_outlier", "is_synthetic",
+        ],
     )
-    fact_churn = pd.DataFrame(
-        [
-            {
-                "customer_id": c.customer_id,
-                "region": c.region,
-                "plan_tier": c.plan_tier,
-                "contract_type": c.contract_type,
-                "payment_method": c.payment_method,
-                "tenure_months": c.tenure_months,
-                "monthly_charges": c.monthly_charges,
-                "total_charges": c.total_charges,
-                "support_tickets": c.support_tickets,
-                "predicted_churn_prob": c.predicted_churn_prob,
-                "risk_tier": c.risk_tier or "Unscored",
-                "is_synthetic": c.is_synthetic,
-            }
-            for c in db.query(CustomerChurnRecord).all()
-        ]
+    del sales_rows
+
+    churn_rows = db.query(
+        CustomerChurnRecord.customer_id,
+        CustomerChurnRecord.region,
+        CustomerChurnRecord.plan_tier,
+        CustomerChurnRecord.contract_type,
+        CustomerChurnRecord.payment_method,
+        CustomerChurnRecord.tenure_months,
+        CustomerChurnRecord.monthly_charges,
+        CustomerChurnRecord.total_charges,
+        CustomerChurnRecord.support_tickets,
+        CustomerChurnRecord.predicted_churn_prob,
+        CustomerChurnRecord.risk_tier,
+        CustomerChurnRecord.is_synthetic,
+    ).all()
+    yield "fact_churn_predictions", pd.DataFrame.from_records(
+        [(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10] or "Unscored", r[11]) for r in churn_rows],
+        columns=[
+            "customer_id", "region", "plan_tier", "contract_type", "payment_method",
+            "tenure_months", "monthly_charges", "total_charges", "support_tickets",
+            "predicted_churn_prob", "risk_tier", "is_synthetic",
+        ],
     )
+    del churn_rows
+
     fc_pred = (
-        db.query(PredictionResult)
+        db.query(PredictionResult.predictions_json)
         .filter(PredictionResult.task_type == "sales_forecasting")
         .order_by(PredictionResult.created_at.desc())
         .first()
     )
-    fact_forecasts = pd.DataFrame(
-        fc_pred.predictions_json.get("future_forecast", []) if fc_pred and fc_pred.predictions_json else []
+    yield "fact_sales_forecasts", pd.DataFrame(
+        fc_pred[0].get("future_forecast", []) if fc_pred and fc_pred[0] else []
     )
+
     seg_pred = (
-        db.query(PredictionResult)
+        db.query(PredictionResult.predictions_json)
         .filter(PredictionResult.task_type == "customer_segmentation")
         .order_by(PredictionResult.created_at.desc())
         .first()
     )
-    fact_segments = pd.DataFrame(
-        seg_pred.predictions_json.get("customer_samples", []) if seg_pred and seg_pred.predictions_json else []
+    yield "fact_customer_segments", pd.DataFrame(
+        seg_pred[0].get("customer_samples", []) if seg_pred and seg_pred[0] else []
     )
-    fact_anomalies = pd.DataFrame(
-        [
-            {
-                "transaction_id": a.transaction_id,
-                "timestamp": a.timestamp.isoformat(),
-                "customer_id": a.customer_id,
-                "category": a.category,
-                "region": a.region,
-                "amount": a.amount,
-                "quantity": a.quantity,
-                "anomaly_score": a.anomaly_score,
-                "is_anomaly": a.is_anomaly,
-                "is_synthetic": a.is_synthetic,
-            }
-            for a in db.query(AnomalyTransaction).all()
-        ]
+
+    anom_rows = db.query(
+        AnomalyTransaction.transaction_id,
+        AnomalyTransaction.timestamp,
+        AnomalyTransaction.customer_id,
+        AnomalyTransaction.category,
+        AnomalyTransaction.region,
+        AnomalyTransaction.amount,
+        AnomalyTransaction.quantity,
+        AnomalyTransaction.anomaly_score,
+        AnomalyTransaction.is_anomaly,
+        AnomalyTransaction.is_synthetic,
+    ).all()
+    yield "fact_anomalies", pd.DataFrame.from_records(
+        [(r[0], r[1].isoformat(), r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]) for r in anom_rows],
+        columns=[
+            "transaction_id", "timestamp", "customer_id", "category", "region",
+            "amount", "quantity", "anomaly_score", "is_anomaly", "is_synthetic",
+        ],
     )
-    return {
-        "dim_date": dim_date,
-        "dim_region": dim_region,
-        "dim_product": dim_product,
-        "dim_customer": dim_customer,
-        "fact_sales": fact_sales,
-        "fact_churn_predictions": fact_churn,
-        "fact_sales_forecasts": fact_forecasts,
-        "fact_customer_segments": fact_segments,
-        "fact_anomalies": fact_anomalies,
-    }
+    del anom_rows
+
+
+def build_powerbi_star_tables(db: Session) -> Dict[str, pd.DataFrame]:
+    """Assemble Star Schema dimensions, facts, and ML predictions for Power BI Desktop."""
+    return dict(_iter_powerbi_star_tables(db))
+
+
+def _write_streaming_xlsx(sheets: Iterable[Tuple[str, pd.DataFrame]]) -> bytes:
+    """Write Excel sheets via openpyxl write_only streaming to avoid large XML DOM retention."""
+    import openpyxl
+
+    wb = openpyxl.Workbook(write_only=True)
+    for name, df in sheets:
+        ws = wb.create_sheet(title=name[:31])
+        out_df = df if not df.empty else pd.DataFrame({"status": ["no_records"]})
+        safe_df = out_df.astype(object).where(pd.notna(out_df), None)
+        ws.append([str(c) for c in safe_df.columns])
+        for row in safe_df.itertuples(index=False, name=None):
+            ws.append(list(row))
+        del safe_df, out_df, df
+    buf = io.BytesIO()
+    wb.save(buf)
+    wb.close()
+    raw = buf.getvalue()
+    buf.close()
+    gc.collect()
+    return raw
 
 
 def export_powerbi_bundle(db: Session, export_format: str = "zip") -> Tuple[bytes, str, str]:
-    tables = build_powerbi_star_tables(db)
     if export_format == "xlsx":
-        buf = io.BytesIO()
-        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-            for name, df in tables.items():
-                sheet = name[:31]
-                (df if not df.empty else pd.DataFrame({"status": ["no_records"]})).to_excel(
-                    writer, sheet_name=sheet, index=False
-                )
         return (
-            buf.getvalue(),
+            _write_streaming_xlsx(_iter_powerbi_star_tables(db)),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "predictiq_powerbi_star_schema.xlsx",
         )
 
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name, df in tables.items():
+        for name, df in _iter_powerbi_star_tables(db):
             zf.writestr(f"{name}.csv", df.to_csv(index=False))
-    return zip_buf.getvalue(), "application/zip", "predictiq_powerbi_star_schema_csv.zip"
+            del df
+    raw = zip_buf.getvalue()
+    zip_buf.close()
+    gc.collect()
+    return raw, "application/zip", "predictiq_powerbi_star_schema_csv.zip"
 
 
 def generate_executive_pdf_report(db: Session) -> bytes:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
     dash = get_executive_dashboard(db)
     kpis = dash["kpis"]
     champs = (
@@ -364,8 +408,13 @@ def generate_analytics_export(
 
     df = pd.DataFrame(rows)
     if export_format == "xlsx":
-        buf = io.BytesIO()
-        df.to_excel(buf, index=False, engine="openpyxl")
-        return buf.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", f"predictiq_{report_type}.xlsx"
+        return (
+            _write_streaming_xlsx([(report_type[:31], df)]),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            f"predictiq_{report_type}.xlsx",
+        )
 
-    return df.to_csv(index=False).encode("utf-8"), "text/csv", f"predictiq_{report_type}.csv"
+    csv_bytes = df.to_csv(index=False).encode("utf-8")
+    del df
+    gc.collect()
+    return csv_bytes, "text/csv", f"predictiq_{report_type}.csv"

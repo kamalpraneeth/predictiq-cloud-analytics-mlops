@@ -17,7 +17,7 @@ PredictIQ is an end-to-end enterprise analytics, machine learning, data engineer
 - **Public App URL:** https://predictiq-cloud-analytics.onrender.com
 - **API & Interactive Swagger Docs:** https://predictiq-cloud-analytics.onrender.com/docs
 - **Health & Readiness Endpoints:** `/api/v1/health` · `/api/v1/health/ready`
-- **Recruiter Demo Access:** Click **Explore Demo** on `/login` (`demo@predictiq.ai`, read-only `viewer` role; development quick-login buttons and credential-free admin access remain disabled in production with `ENABLE_DEMO_ACCOUNTS=false`, and viewer mutation attempts return `403 Forbidden`).
+- **Interactive Product Demo Access:** Click **Explore Demo** on `/login` (`demo@predictiq.ai`, read-only `viewer` role; development quick-login buttons and public self-registration remain disabled in production with `ENABLE_DEMO_ACCOUNTS=false` and `ALLOW_PUBLIC_REGISTRATION=false`, and viewer mutation attempts return `403 Forbidden`).
 - **Free Cloud Architecture Note:** Hugging Face's Space API returned `402 Payment Required` on Docker Spaces (`cpu-basic` gated behind paid PRO), so PredictIQ runs as a hardened single-container Docker deployment on **Render Free (`512 MB RAM`, no credit card required, sleeps after 15 min idle with ~1 min cold start)** backed by a non-expiring **Neon Free PostgreSQL 16** star-schema warehouse (`us-east-2`).
 
 ---
@@ -194,7 +194,7 @@ Or launch cleanly using `.\scripts\start_local.ps1`.
 | **Viewer** | `viewer@predictiq.ai` | `PredictIQ#Viewer2026` | Read-Only BI Dashboards, AI Assistant & Exports |
 
 > [!IMPORTANT]
-> When running Docker Compose (`APP_ENV=production`), set a strong non-default `SECRET_KEY` (32+ chars) in `.env` or your environment and register users via `/api/v1/auth/register`; demo seeding stays disabled unless `ENABLE_DEMO_ACCOUNTS=true`. Override `POSTGRES_PORT`, `BACKEND_PORT`, or `FRONTEND_PORT` if local ports are occupied.
+> When running Docker Compose (`APP_ENV=production`), set a strong non-default `SECRET_KEY` (32+ chars) in `.env` or your environment; demo seeding stays disabled unless `ENABLE_DEMO_ACCOUNTS=true` and public registration stays disabled unless `ALLOW_PUBLIC_REGISTRATION=true`. Override `POSTGRES_PORT`, `BACKEND_PORT`, or `FRONTEND_PORT` if local ports are occupied.
 
 ---
 
@@ -215,5 +215,5 @@ docker compose --profile mlops --profile monitoring up -d --build
 - License: [LICENSE](LICENSE)
 - Optional AWS Terraform & EC2 Deployment: [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md)
 - Power BI Free Data Model & Dashboard Setup: [powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)
-- 5-Minute Interview Demo Script: [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
+- 5-Minute Product Walkthrough Script: [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
 - Troubleshooting Guide: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)

@@ -7,12 +7,6 @@ from typing import Any, Dict, List, Tuple
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import Ridge
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
-from xgboost import XGBRegressor
 
 from ml_pipelines.explainability import compute_global_shap_importance
 
@@ -84,6 +78,8 @@ def build_forecast_features(series_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
+    from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
     mae = float(mean_absolute_error(y_true, y_pred))
     rmse = float(np.sqrt(mean_squared_error(y_true, y_pred)))
     r2 = float(r2_score(y_true, y_pred)) if len(y_true) > 1 else 0.0
@@ -113,6 +109,8 @@ def _walk_forward_rmse(
     feat_df: pd.DataFrame, algo_name: str, estimator_factory: Any
 ) -> float:
     """Expanding-window 3-fold walk-forward validation respecting time ordering."""
+    from sklearn.metrics import mean_squared_error
+
     n = len(feat_df)
     split_points = [int(n * 0.55), int(n * 0.68), int(n * 0.80)]
     step_len = max(7, int(n * 0.10))
@@ -204,6 +202,12 @@ def train_and_evaluate_forecasting(
     artifact_dir: Path,
     horizon_days: int = 30,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.linear_model import Ridge
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from xgboost import XGBRegressor
+
     daily_df = prepare_sales_series(retail_df, freq="D")
     feat_df = build_forecast_features(daily_df).dropna(subset=FORECAST_FEATURES).reset_index(drop=True)
 

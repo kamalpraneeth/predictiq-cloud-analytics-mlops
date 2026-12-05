@@ -249,23 +249,100 @@ def test_public_demo_mode_production_self_registration_and_security_headers(clie
         == 403
     )
 
-    # Production self-registration strictly grants read-only viewer role
-    prod_settings = Settings(
+    # Production self-registration disabled by default (403); when opted-in grants viewer only
+    prod_locked = Settings(
         APP_ENV="production",
         SECRET_KEY="B" * 48,
         ENABLE_PUBLIC_DEMO=True,
+        ALLOW_PUBLIC_REGISTRATION=False,
     )
-    monkeypatch.setattr(auth_service, "get_settings", lambda: prod_settings)
+    monkeypatch.setattr(auth_service, "get_settings", lambda: prod_locked)
     eng = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=eng)
     Sess = sessionmaker(bind=eng)
     with Sess() as db:
+        import pytest
+        from app.core.exceptions import ForbiddenError
+
+        with pytest.raises(ForbiddenError):
+            auth_service.register_user(
+                db,
+                UserRegister(
+                    email="blocked@example.com",
+                    full_name="Blocked Registrant",
+                    password="StrongPassword#2026",
+                ),
+            )
+
+    prod_opt_in = Settings(
+        APP_ENV="production",
+        SECRET_KEY="B" * 48,
+        ENABLE_PUBLIC_DEMO=True,
+        ALLOW_PUBLIC_REGISTRATION=True,
+    )
+    monkeypatch.setattr(auth_service, "get_settings", lambda: prod_opt_in)
+    with Sess() as db:
         reg_user = auth_service.register_user(
             db,
             UserRegister(
-                email="recruiter@example.com",
-                full_name="Recruiter Tester",
+                email="evaluator@example.com",
+                full_name="Workspace Evaluator",
                 password="StrongPassword#2026",
             ),
         )
         assert reg_user.role == "viewer"
+
+    # Public API guard: extra role field forbidden (422) & non-synthetic uploads hidden from demo viewer
+    monkeypatch.setattr(auth_service, "get_settings", lambda: prod_locked)
+    priv_attempt = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "escalate@example.com",
+            "full_name": "Privilege Escalation",
+            "password": "StrongPassword#2026",
+            "role": "admin",
+        },
+    )
+    assert priv_attempt.status_code == 422
+
+    closed_attempt = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "closed@example.com",
+            "full_name": "Closed Production",
+            "password": "StrongPassword#2026",
+        },
+    )
+    assert closed_attempt.status_code == 403
+
+
+def test_demo_viewer_cannot_access_non_synthetic_datasets(client, analyst_headers):
+    up = client.post(
+        "/api/v1/datasets/upload",
+        headers=analyst_headers,
+        data={"name": "Confidential Upload", "dataset_type": "retail_transactions"},
+        files={
+            "file": (
+                "confidential_sales.csv",
+                b"order_id,order_date,customer_id,product_id,product_name,category,region,quantity,unit_price,discount_pct,revenue,cost\n"
+                b"C-1,2026-01-05,CUST-X,P-X,Widget,Cloud SaaS,North America,2,100.0,0,200.0,80.0\n",
+                "text/csv",
+            )
+        },
+    )
+    assert up.status_code == 201
+    private_id = up.json()["id"]
+
+    demo_res = client.post("/api/v1/auth/demo")
+    assert demo_res.status_code == 200
+    demo_headers = {"Authorization": f"Bearer {demo_res.json()['access_token']}"}
+    assert demo_res.json()["user"]["full_name"] == "Interactive Demo Session (Read-Only)"
+
+    listed = client.get("/api/v1/datasets", headers=demo_headers)
+    assert listed.status_code == 200
+    assert all(d["is_synthetic"] is True for d in listed.json())
+    assert all(d["id"] != private_id for d in listed.json())
+
+    assert client.get(f"/api/v1/datasets/{private_id}", headers=demo_headers).status_code == 403
+    assert client.get(f"/api/v1/datasets/{private_id}/preview", headers=demo_headers).status_code == 403
+    assert client.get(f"/api/v1/datasets/{private_id}/download", headers=demo_headers).status_code == 403

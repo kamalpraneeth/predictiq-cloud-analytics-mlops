@@ -147,7 +147,7 @@ else:
     def root() -> dict:
         return {
             "name": settings.APP_NAME,
-            "developer": "Batchu Kamal Praneeth",
+            "edition": "Enterprise Cloud",
             "status": "online",
             "docs": "/docs",
             "metrics": f"{settings.API_V1_PREFIX}/metrics",

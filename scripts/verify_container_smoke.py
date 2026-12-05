@@ -62,8 +62,10 @@ def _http_call(
         return err.code, resp_headers, body, (time.perf_counter() - t0) * 1000.0
 
 
-def verify_production_smoke(base_url: str, concurrency: int, max_rss_mb: float) -> None:
-    """Verify health, security headers, 16 SPA routes, ML/SHAP, AI assistant, Power BI, and concurrency."""
+def verify_production_smoke(
+    base_url: str, concurrency: int, max_rss_mb: float, sustained_loops: int = 1
+) -> None:
+    """Verify health, security headers, 16 SPA routes, ML/SHAP, AI assistant, Power BI, concurrency, and sustained RAM."""
     status, headers, body, _ = _http_call(base_url, "/api/v1/health")
     assert status == 200, f"/api/v1/health returned {status}: {body[:200]!r}"
     assert headers.get("x-content-type-options") == "nosniff", f"Missing nosniff header: {headers}"
@@ -178,37 +180,47 @@ def verify_production_smoke(base_url: str, concurrency: int, max_rss_mb: float) 
     assert pdf_s == 200 and pdf_b.startswith(b"%PDF"), "Invalid executive PDF report"
     print(f"[smoke] Core API/ML/SHAP ({ch_ms:.1f}ms), AI ({ai_ms:.1f}ms), and Power BI downloads OK.")
 
-    # Concurrent request burst across analytics, SHAP inference, AI assistant, and reports
+    # Concurrent request burst + sustained mixed-workload endurance verification
     workload = [
         ("GET", "/api/v1/analytics/executive", None),
+        ("GET", "/api/v1/analytics/sales", None),
         ("POST", "/api/v1/predictions/churn/single", churn_payload),
         ("POST", "/api/v1/assistant/query", {"question": "Which trained model performs best?", "use_ollama": False}),
+        ("GET", "/api/v1/reports/powerbi-bundle?export_format=zip", None),
+        ("GET", "/api/v1/reports/powerbi-bundle?export_format=xlsx", None),
+        ("GET", "/api/v1/reports/export?report_type=executive_summary&export_format=pdf", None),
         ("GET", "/api/v1/reports/powerbi-pbix", None),
-    ] * max(1, (concurrency * 3) // 4)
+    ] * max(1, (concurrency * 2) // 8)
 
     latencies: List[float] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futs = [
-            pool.submit(_http_call, base_url, path, method=m, token=token, payload=p)
-            for m, path, p in workload
-        ]
-        for fut in concurrent.futures.as_completed(futs):
-            cs, _, cbody, cms = fut.result()
-            assert cs == 200, f"Concurrent request failed with status {cs}: {cbody[:150]!r}"
-            latencies.append(cms)
+        for loop_idx in range(max(1, sustained_loops)):
+            futs = [
+                pool.submit(_http_call, base_url, path, method=m, token=token, payload=p)
+                for m, path, p in workload
+            ]
+            for fut in concurrent.futures.as_completed(futs):
+                cs, _, cbody, cms = fut.result()
+                assert cs == 200, f"Loop {loop_idx + 1} request failed with status {cs}: {cbody[:150]!r}"
+                latencies.append(cms)
 
     sys_s, _, sys_body, _ = _http_call(base_url, "/api/v1/system/health", token=token)
     assert sys_s == 200, f"/system/health failed ({sys_s})"
     sys_json = json.loads(sys_body)
     rss_mb = sys_json.get("process_rss_mb")
+    container_mb = sys_json.get("container_memory_mb")
+    container_peak_mb = sys_json.get("container_memory_peak_mb")
     if rss_mb is not None and rss_mb > max_rss_mb:
         raise AssertionError(f"Process RSS {rss_mb} MB exceeds max limit {max_rss_mb} MB")
+    if container_mb is not None and container_mb > max_rss_mb:
+        raise AssertionError(f"Container memory {container_mb} MB exceeds max limit {max_rss_mb} MB")
 
     latencies.sort()
     p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))]
     print(
-        f"[smoke] Concurrency OK ({len(latencies)}/{len(latencies)} passed, concurrency={concurrency}, "
-        f"p95={p95:.1f}ms, process_rss_mb={rss_mb} MB <= {max_rss_mb} MB)."
+        f"[smoke] Sustained load OK ({len(latencies)}/{len(latencies)} passed, loops={sustained_loops}, "
+        f"concurrency={concurrency}, p95={p95:.1f}ms, process_rss_mb={rss_mb} MB, "
+        f"container_memory_mb={container_mb} MB, container_peak_mb={container_peak_mb} MB, limit={max_rss_mb} MB)."
     )
 
 
@@ -216,9 +228,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Verify running PredictIQ container or cloud deployment.")
     parser.add_argument("--base-url", default="http://127.0.0.1:10000")
     parser.add_argument("--concurrency", type=int, default=8)
-    parser.add_argument("--max-rss-mb", type=float, default=512.0)
+    parser.add_argument("--max-rss-mb", type=float, default=400.0)
+    parser.add_argument("--sustained-loops", type=int, default=1)
     args = parser.parse_args()
-    verify_production_smoke(args.base_url, args.concurrency, args.max_rss_mb)
+    verify_production_smoke(args.base_url, args.concurrency, args.max_rss_mb, args.sustained_loops)
     return 0
 
 

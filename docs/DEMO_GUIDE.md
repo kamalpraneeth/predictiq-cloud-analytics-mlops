@@ -1,6 +1,6 @@
 # PredictIQ 5-Minute Interactive Demo Script
 
-Use this walkthrough script for live technical interviews, portfolio demonstrations, and QA sign-off.
+Use this walkthrough script for live product demonstrations, stakeholder walkthroughs, and QA sign-off.
 
 ## Demo Environment Startup (Windows Local)
 

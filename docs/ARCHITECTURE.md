@@ -120,7 +120,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Visitor["Public Browser / Recruiter"] -->|HTTPS TLS 1.3| Render["Render Free Web Service (Single-Container Docker, 512 MB RAM, :10000)"]
+    Visitor["Enterprise User / Product Evaluator"] -->|HTTPS TLS 1.3| Render["Render Free Web Service (Single-Container Docker, 512 MB RAM, :10000)"]
     Render -->|Static SPA + API Proxy| FastAPI["FastAPI + Uvicorn (1 worker, MALLOC_ARENA_MAX=2)"]
     FastAPI -->|Pre-baked seed=42 .joblib| Disk["Ephemeral /app/pretrained_models & Deterministic CSV Cache"]
     FastAPI -->|psycopg2 + SSL Pooled| Neon[("Neon Free PostgreSQL 16 (us-east-2)")]

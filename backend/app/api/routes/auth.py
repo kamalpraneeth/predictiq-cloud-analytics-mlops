@@ -34,6 +34,7 @@ def get_public_auth_config() -> Dict[str, Any]:
     return {
         "public_demo_enabled": settings.public_demo_enabled,
         "dev_accounts_enabled": settings.demo_accounts_enabled,
+        "self_registration_enabled": settings.self_registration_enabled,
         "environment": settings.APP_ENV,
         "self_registration_role": "viewer" if settings.APP_ENV.lower() == "production" else "analyst",
     }

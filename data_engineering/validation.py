@@ -4,7 +4,6 @@ from typing import Any, Dict, List
 
 import numpy as np
 import pandas as pd
-import pandera as pa
 
 QUALITY_FORMULA_DOC = (
     "Data Quality Score (0-100) = 0.35 * Completeness + 0.20 * Uniqueness + "
@@ -22,7 +21,9 @@ def _normalize_aliases(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def _build_schema(dataset_type: str) -> pa.DataFrameSchema | None:
+def _build_schema(dataset_type: str) -> Any:
+    import pandera as pa
+
     if dataset_type == "retail_transactions":
         return pa.DataFrameSchema(
             {
@@ -112,8 +113,10 @@ def evaluate_data_quality(raw_df: pd.DataFrame, dataset_type: str = "custom") ->
         else:
             try:
                 schema.validate(df, lazy=True)
-            except pa.errors.SchemaErrors as exc:
-                fc = exc.failure_cases
+            except Exception as exc:
+                fc = getattr(exc, "failure_cases", None)
+                if fc is None:
+                    raise
                 invalid_row_count = min(
                     total_rows,
                     int(fc["index"].nunique()) if "index" in fc.columns else len(fc),
