@@ -1,5 +1,6 @@
 """Practical SQL reporting queries on the PredictIQ Star Schema (SQLite & PostgreSQL compatible)."""
 
+from decimal import Decimal
 from typing import Any, Dict, List
 
 from sqlalchemy import text
@@ -23,8 +24,8 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
                     PRINTF_OR_LPAD,
                     MIN(d.day_of_month) AS first_day,
                     MAX(d.day_of_month) AS last_day,
-                    ROUND(SUM(f.revenue), 2) AS monthly_revenue,
-                    ROUND(SUM(COALESCE(f.profit, 0)), 2) AS monthly_profit,
+                    ROUND(CAST(SUM(f.revenue) AS NUMERIC), 2) AS monthly_revenue,
+                    ROUND(CAST(SUM(COALESCE(f.profit, 0)) AS NUMERIC), 2) AS monthly_profit,
                     COUNT(DISTINCT f.order_id) AS total_orders
                 FROM fact_sales f
                 INNER JOIN dim_date d ON f.date_key = d.date_key
@@ -51,14 +52,14 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
                     ) THEN 'Partial (Leading)'
                     ELSE 'Completed'
                 END AS period_status,
-                ROUND(SUM(m.monthly_revenue) OVER (
+                ROUND(CAST(SUM(m.monthly_revenue) OVER (
                     ORDER BY m.year, m.month
                     ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-                ), 2) AS running_total_revenue,
-                ROUND(AVG(m.monthly_revenue) OVER (
+                ) AS NUMERIC), 2) AS running_total_revenue,
+                ROUND(CAST(AVG(m.monthly_revenue) OVER (
                     ORDER BY m.year, m.month
                     ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
-                ), 2) AS moving_avg_3m_revenue,
+                ) AS NUMERIC), 2) AS moving_avg_3m_revenue,
                 LAG(m.monthly_revenue) OVER (ORDER BY m.year, m.month) AS prev_month_revenue
             FROM monthly_sales m
             CROSS JOIN cutoff_meta cm
@@ -73,10 +74,10 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
                 p.category,
                 COUNT(DISTINCT f.order_id) AS order_count,
                 SUM(f.quantity) AS units_sold,
-                ROUND(SUM(f.revenue), 2) AS total_revenue,
-                ROUND(SUM(COALESCE(f.profit, 0)), 2) AS total_profit,
+                ROUND(CAST(SUM(f.revenue) AS NUMERIC), 2) AS total_revenue,
+                ROUND(CAST(SUM(COALESCE(f.profit, 0)) AS NUMERIC), 2) AS total_profit,
                 CASE
-                    WHEN SUM(f.revenue) > 0 THEN ROUND((SUM(COALESCE(f.profit, 0)) / SUM(f.revenue)) * 100.0, 2)
+                    WHEN SUM(f.revenue) > 0 THEN ROUND(CAST((SUM(COALESCE(f.profit, 0)) / SUM(f.revenue)) * 100.0 AS NUMERIC), 2)
                     ELSE 0.0
                 END AS profit_margin_pct,
                 RANK() OVER (PARTITION BY r.region_name ORDER BY SUM(f.revenue) DESC) AS region_category_rank
@@ -97,7 +98,7 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
                 COALESCE(c.rfm_segment, 'Unassigned') AS rfm_segment,
                 COALESCE(c.churn_risk_tier, 'Unscored') AS churn_risk_tier,
                 COUNT(f.sales_key) AS order_lines,
-                ROUND(COALESCE(SUM(f.revenue), 0), 2) AS lifetime_revenue,
+                ROUND(CAST(COALESCE(SUM(f.revenue), 0) AS NUMERIC), 2) AS lifetime_revenue,
                 CASE
                     WHEN COALESCE(SUM(f.revenue), 0) >= (
                         SELECT COALESCE(AVG(cust_tot), 0)
@@ -146,8 +147,11 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
                     PARTITION BY cohort_ym ORDER BY activity_ym
                 ) AS cohort_size,
                 ROUND(
-                    (active_customers * 100.0) /
-                    NULLIF(FIRST_VALUE(active_customers) OVER (PARTITION BY cohort_ym ORDER BY activity_ym), 0),
+                    CAST(
+                        (active_customers * 100.0) /
+                        NULLIF(FIRST_VALUE(active_customers) OVER (PARTITION BY cohort_ym ORDER BY activity_ym), 0)
+                        AS NUMERIC
+                    ),
                     2
                 ) AS retention_pct
             FROM activity
@@ -166,4 +170,7 @@ def run_named_warehouse_query(db: Session, query_name: str) -> List[Dict[str, An
     if query_name == "monthly_revenue_running_total_moving_avg":
         sql_str = sql_str.replace("PRINTF_OR_LPAD,", "(d.year * 100 + d.month) AS year_month,")
     rows = db.execute(text(sql_str)).mappings().all()
-    return [dict(r) for r in rows]
+    return [
+        {k: (float(v) if isinstance(v, Decimal) else v) for k, v in dict(r).items()}
+        for r in rows
+    ]

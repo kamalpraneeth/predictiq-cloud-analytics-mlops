@@ -301,3 +301,33 @@ def test_repeat_rate_denominators_active_vs_registered(client, analyst_headers):
     expected_reg = round((kpis["repeat_buyers_count"] / kpis["registered_customers_count"]) * 100.0, 2)
     assert kpis["repeat_customer_rate_pct"] == expected_active
     assert kpis["repeat_rate_all_registered_pct"] == expected_reg
+
+
+def test_warehouse_sql_queries_postgres_round_cast_and_sales_customer_routes(client, analyst_headers):
+    from decimal import Decimal
+    import re
+    from analytics.sql_warehouse_queries import STAR_SCHEMA_QUERIES, run_named_warehouse_query
+    from app.core.database import SessionLocal
+
+    for name, spec in STAR_SCHEMA_QUERIES.items():
+        # Every SQL ROUND(..., 2) call must explicitly CAST(... AS NUMERIC) for PostgreSQL compatibility
+        for match in re.finditer(r"ROUND\s*\(", spec["sql"], flags=re.IGNORECASE):
+            snippet = spec["sql"][match.end() :].lstrip()
+            assert snippet.upper().startswith("CAST("), f"Un-cast ROUND() in {name}: {snippet[:30]!r}"
+
+    db = SessionLocal()
+    try:
+        for qname in STAR_SCHEMA_QUERIES:
+            rows = run_named_warehouse_query(db, qname)
+            for row in rows:
+                assert not any(isinstance(v, Decimal) for v in row.values())
+    finally:
+        db.close()
+
+    sales = client.get("/api/v1/analytics/sales", headers=analyst_headers)
+    assert sales.status_code == 200
+    assert sales.json()["warehouse_sql_reports"]
+
+    cust = client.get("/api/v1/analytics/customers", headers=analyst_headers)
+    assert cust.status_code == 200
+    assert "cohort_retention" in cust.json()

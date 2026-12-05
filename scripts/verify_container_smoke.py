@@ -99,11 +99,19 @@ def verify_production_smoke(base_url: str, concurrency: int, max_rss_mb: float) 
     )
     assert rbac_s == 403, f"Expected 403 for demo viewer training mutation, got {rbac_s}"
 
-    # Executive analytics KPI reconciliation
+    # Executive, Sales & Customer BI analytics reconciliation (guards SQL dialect compatibility)
     exec_s, _, exec_body, _ = _http_call(base_url, "/api/v1/analytics/executive", token=token)
     assert exec_s == 200, f"/analytics/executive failed ({exec_s})"
     exec_json = json.loads(exec_body)
     assert exec_json["kpis"]["total_revenue"] > 0, "Executive total_revenue must be > 0"
+
+    sales_s, _, sales_body, _ = _http_call(base_url, "/api/v1/analytics/sales", token=token)
+    assert sales_s == 200, f"/analytics/sales failed ({sales_s}): {sales_body[:200]!r}"
+    assert json.loads(sales_body)["warehouse_sql_reports"], "Sales SQL warehouse reports missing"
+
+    cust_s, _, cust_body, _ = _http_call(base_url, "/api/v1/analytics/customers", token=token)
+    assert cust_s == 200, f"/analytics/customers failed ({cust_s}): {cust_body[:200]!r}"
+    assert json.loads(cust_body)["cohort_retention"], "Customer cohort retention missing"
 
     # Dataset listing + preview (verifies ephemeral storage resilience)
     ds_s, _, ds_body, _ = _http_call(base_url, "/api/v1/datasets", token=token)

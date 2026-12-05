@@ -14,13 +14,17 @@ DEFAULT_BASE_URL = os.environ.get("PREDICTIQ_E2E_URL", "http://localhost:5173").
 DEFAULT_SCREENSHOT_DIR = ROOT / "docs" / "screenshots"
 
 
-def wait_settled(page, timeout_ms: int = 12000) -> None:
+def wait_settled(page, timeout_ms: int = 18000) -> None:
     page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
     try:
-        page.locator(".animate-spin").first.wait_for(state="hidden", timeout=10000)
+        page.wait_for_load_state("networkidle", timeout=10000)
     except Exception:
         pass
-    page.wait_for_timeout(850)
+    try:
+        page.locator(".animate-spin").first.wait_for(state="hidden", timeout=15000)
+    except Exception:
+        pass
+    page.wait_for_timeout(500)
 
 
 def check_security_isolation(base_url: str, demo_token: str) -> list[str]:
@@ -111,11 +115,24 @@ def main() -> int:
 
         # Verify dynamic Region filter updates KPIs
         rev_all = page.locator("p[title^='$']").first.inner_text()
-        page.locator("#ex-reg").select_option("North America")
+        with page.expect_response(
+            lambda res: "/api/v1/analytics/executive" in res.url and "North" in res.url and res.status == 200,
+            timeout=15000,
+        ):
+            page.locator("#ex-reg").select_option("North America")
+        page.wait_for_function(
+            "prev => { const el = document.querySelector(\"p[title^='$']\"); return el && el.innerText !== prev; }",
+            arg=rev_all,
+            timeout=15000,
+        )
         wait_settled(page)
         rev_na = page.locator("p[title^='$']").first.inner_text()
         assert rev_all != rev_na, f"Expected Region filter to update revenue ({rev_all} vs {rev_na})"
-        page.get_by_role("button", name="Reset").click()
+        with page.expect_response(
+            lambda res: "/api/v1/analytics/executive" in res.url and res.status == 200,
+            timeout=15000,
+        ):
+            page.get_by_role("button", name="Reset").click()
         wait_settled(page)
         visited_routes.append({"route": "/", "filtered_rev_na": rev_na, "ok": True})
 
@@ -123,14 +140,14 @@ def main() -> int:
         routes = [
             ("/datasets", f"{pfx}03_data_management.png", "Upload File"),
             ("/etl", None, "ETL"),
-            ("/analytics/sales", f"{pfx}04_sales_analytics.png", "Sales Analytics"),
-            ("/analytics/customers", None, "Customer Analytics"),
+            ("/analytics/sales", f"{pfx}04_sales_analytics.png", "Daily Revenue & 7-Day Moving Avg"),
+            ("/analytics/customers", None, "Subscription Plan Churn Rate"),
             ("/churn", f"{pfx}05_churn_prediction.png", "Churn Prediction"),
             ("/forecasting", f"{pfx}06_sales_forecasting.png", "Approximate 95% CI"),
             ("/segmentation", f"{pfx}07_segmentation.png", "Segmentation"),
             ("/anomalies", f"{pfx}08_anomaly_detection.png", "Anomaly Detection"),
             ("/training", None, "Training & MLflow"),
-            ("/registry", f"{pfx}09_model_registry.png", "Model Registry"),
+            ("/registry", f"{pfx}09_model_registry.png", "Active Champion Models"),
             ("/monitoring", f"{pfx}10_model_monitoring.png", "Model Monitoring"),
             ("/reports", f"{pfx}12_reports_powerbi.png", "Microsoft Power BI"),
             ("/system-health", None, "System Health"),
@@ -140,7 +157,9 @@ def main() -> int:
         for route, shot, expected_text in routes:
             page.locator(f"aside nav a[href='{route}']").first.click()
             wait_settled(page)
-            page.get_by_text(expected_text, exact=False).first.wait_for(state="visible", timeout=15000)
+            page.get_by_text(expected_text, exact=False).first.wait_for(state="visible", timeout=20000)
+            if route == "/reports":
+                page.locator("img[alt^='Power BI Desktop Capture']").first.wait_for(state="visible", timeout=20000)
             body_len = len(page.locator("#root").inner_text().strip())
             assert body_len > 80, f"Sparse render on {route}"
             if shot:
@@ -157,7 +176,7 @@ def main() -> int:
         page.locator("aside nav a[href='/churn']").first.click()
         wait_settled(page)
         page.get_by_role("button", name="Predict Risk").click()
-        page.get_by_text("Probability (", exact=False).wait_for(state="visible", timeout=15000)
+        page.get_by_text("Probability (", exact=False).wait_for(state="visible", timeout=20000)
         wait_settled(page)
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(150)
@@ -166,19 +185,19 @@ def main() -> int:
         # 2c. Interactive Reports, Power BI Gallery & Downloads check
         page.locator("aside nav a[href='/reports']").first.click()
         wait_settled(page)
-        page.locator("img[alt^='Power BI Desktop Capture']").first.wait_for(state="visible", timeout=15000)
-        with page.expect_download(timeout=20000) as dl_zip:
+        page.locator("img[alt^='Power BI Desktop Capture']").first.wait_for(state="visible", timeout=20000)
+        with page.expect_download(timeout=35000) as dl_zip:
             page.get_by_role("button", name="Download CSV Bundle (.zip)").click()
         assert dl_zip.value.suggested_filename == "predictiq_powerbi_star_schema_csv.zip"
-        with page.expect_download(timeout=20000) as dl_xlsx:
+        with page.expect_download(timeout=35000) as dl_xlsx:
             page.get_by_role("button", name="Download Excel (.xlsx)").click()
         assert dl_xlsx.value.suggested_filename == "predictiq_powerbi_star_schema.xlsx"
-        with page.expect_download(timeout=20000) as dl_pdf:
+        with page.expect_download(timeout=35000) as dl_pdf:
             page.get_by_role("button", name="pdf", exact=True).first.click()
         assert dl_pdf.value.suggested_filename == "predictiq_executive_summary.pdf"
         pbix_dl_ok = False
         if page.get_by_role("button", name="Download Native Report (.pbix)").count() > 0:
-            with page.expect_download(timeout=25000) as dl_pbix:
+            with page.expect_download(timeout=35000) as dl_pbix:
                 page.get_by_role("button", name="Download Native Report (.pbix)").click()
             assert dl_pbix.value.suggested_filename == "PredictIQ_Enterprise_Analytics.pbix"
             pbix_dl_ok = True

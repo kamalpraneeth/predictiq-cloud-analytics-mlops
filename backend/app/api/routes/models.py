@@ -27,9 +27,33 @@ def get_model_registry(
         .order_by(MLModelRun.created_at.desc())
         .all()
     )
+    mlflow_summary = list_mlflow_registry_summary()
+    if not mlflow_summary and runs:
+        # Synthesize registry view from persisted Postgres runs when ephemeral mlflow.db resets
+        by_name: Dict[str, Dict[str, Any]] = {}
+        seen_vers: Dict[str, set[str]] = {}
+        for r in runs:
+            reg_name = training_service.REGISTRY_NAMES.get(r.task_type, f"PredictIQ-{r.task_type}")
+            entry = by_name.setdefault(reg_name, {"name": reg_name, "aliases": {}, "versions": []})
+            seen = seen_vers.setdefault(reg_name, set())
+            ver = str(r.model_version or r.id)
+            if ver in seen:
+                ver = f"{ver}-{r.id}"
+            seen.add(ver)
+            if r.is_champion and "champion" not in entry["aliases"]:
+                entry["aliases"]["champion"] = ver
+            entry["versions"].append(
+                {
+                    "version": ver,
+                    "run_id": r.mlflow_run_id or f"db-run-{r.id}",
+                    "status": "READY",
+                    "source": r.artifact_path or "persisted-postgres-run",
+                }
+            )
+        mlflow_summary = list(by_name.values())
     return {
         "runs": [MLModelRunOut.model_validate(r).model_dump() for r in runs],
-        "mlflow_registered_models": list_mlflow_registry_summary(),
+        "mlflow_registered_models": mlflow_summary,
     }
 
 
