@@ -2,6 +2,18 @@
 
 All notable changes to **PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform** are documented in this file.
 
+## [1.4.0] - 2026-12-05
+
+### Added & Deployed (Phase 9 – Zero-Cost Live Cloud Production Deployment & Verification)
+- Deployed PredictIQ publicly at **`https://predictiq-cloud-analytics.onrender.com`** using a single-container **Render Free Web Service** ([render.yaml](render.yaml), [Dockerfile](Dockerfile), `plan: free`, `region: ohio`, `512 MB RAM`, zero credit card required) connected to persistent **Neon Free PostgreSQL 16** (`predictiq`, `aws-us-east-2`).
+- Added idempotent production bootstrapper [scripts/start_production.py](scripts/start_production.py), `scripts/verify_container_smoke.py` (`17` SPA routes, `401`/`403` isolation, SQL dialect reports, SHAP, AI assistant, Power BI downloads, concurrency burst + RSS check), and `.github/workflows/ci.yml` `--no-cache` `--memory=512m` production container CI gate.
+- Implemented **Recruiter Live Sandbox (`Explore Demo`)** (`POST /api/v1/auth/demo` -> `demo@predictiq.ai` read-only `viewer`) with `ENABLE_DEMO_ACCOUNTS=false`, explicit `REPORTING_CUTOFF_DATE=2026-12-04`, empirical holdout interval coverage audit + `Approximate 95% CI` labeling, and automatic `RENDER_EXTERNAL_URL` CORS origin inclusion.
+
+### Fixed (Cloud Build, PostgreSQL Dialect & Ephemeral Container Resilience)
+- **Render Build Failure (`COPY ai_assistant ./ai_assistant`):** Removed non-existent top-level `ai_assistant` copy instruction from `Dockerfile` and `.github/workflows/deploy.yml` (AI assistant implementation lives inside `backend/app/api/routes/assistant.py` and `backend/app/services/assistant_service.py`), expanded Power BI + documentation inclusions, and added Linux heap tuning (`MALLOC_ARENA_MAX=2`, `OPENBLAS_NUM_THREADS=1`).
+- **PostgreSQL Star-Schema SQL `ROUND` Compatibility:** Replaced un-cast `ROUND(double precision, integer)` calls across all 4 CTE/window queries in `analytics/sql_warehouse_queries.py` with `ROUND(CAST(... AS NUMERIC), 2)` + `Decimal` normalization, resolving live HTTP 500 errors on `/api/v1/analytics/sales` and `/api/v1/analytics/customers`.
+- **Cross-OS & Ephemeral Storage Resilience:** Fixed Windows backslash basename extraction in `scripts/start_production.py` (`_reconcile_artifact_paths`) and `backend/app/services/training_service.py` (`_load_active_churn_model`), added deterministic `seed=42` CSV re-materialization on ephemeral filesystems in `backend/app/services/dataset_service.py`, and added Postgres-backed registered-model fallback in `backend/app/api/routes/models.py` (`get_model_registry`).
+
 ## [1.3.0] - 2026-12-05
 
 ### Added & Verified (Phase 8 Completion – Microsoft Power BI Desktop & Analytics Alignment)

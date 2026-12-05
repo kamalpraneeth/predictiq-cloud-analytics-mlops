@@ -65,3 +65,17 @@ Kubernetes deployment definitions live under `infrastructure/kubernetes/`:
 - `configmap.yaml` & `secret.example.yaml` (never commit populated secrets)
 - `backend-deployment.yaml` (FastAPI liveness/readiness probes on `/api/v1/health` & `/api/v1/health/ready`, Prometheus scrape annotations on `/api/v1/metrics`)
 - `frontend-deployment.yaml` & `services.yaml`
+
+---
+
+## 6. Verified Zero-Cost Public Production Architecture (`Render Free + Neon PostgreSQL 16`)
+
+PredictIQ is deployed publicly at **https://predictiq-cloud-analytics.onrender.com** at **`$0/month` recurring cost** with zero credit cards entered, preserving the full AWS Terraform / Docker Compose architecture for enterprise deployments:
+
+| Provider Evaluated | Outcome for Full-Stack FastAPI + React + ML/SHAP | Decision |
+| :--- | :--- | :--- |
+| **Hugging Face Docker Space (`cpu-basic`)** | API returned `402 Payment Required` (`Static Spaces are free, Docker/Gradio cpu-basic requires PRO`) | Declined (Static Spaces lack FastAPI/ML backend) |
+| **Render Free Web Service + Neon Free Postgres 16** | **No credit card required**, builds directly from `Dockerfile` (`512 MB RAM`, `750 hrs/mo`, sleeps after `15 min` idle), co-located `ohio` + Neon `aws-us-east-2` (`1 GB` persistent PostgreSQL 16) | **Selected & Verified Live** |
+| **AWS Free Tier / Azure / GCP / Oracle Cloud** | Require card verification and/or promotional credit expiration (aside from OCI Always Free card gates) | IaC maintained in `infrastructure/terraform/`, `terraform apply` intentionally omitted |
+
+Deploy via [render.yaml](../render.yaml) by setting secret `DATABASE_URL` (pooled), `DIRECT_URL` (direct Alembic DDL), and `CORS_ORIGINS`; `SECRET_KEY` auto-generates cleanly and `RENDER_EXTERNAL_URL` is auto-registered in `backend/app/core/config.py`.

@@ -113,3 +113,19 @@ flowchart LR
   - `analyst`: Dataset upload/generation, ETL execution, ML training, prediction inference, and drift checks.
   - `viewer`: Read-only access to dashboards, SQL analytics, AI assistant queries, and report/Power BI downloads.
 - **Data Protection**: Centralized `SensitiveDataFilter` redacts passwords, tokens, and AWS keys from structured logs (`backend/app/core/logging.py`), and `LocalStorageAdapter` enforces path-traversal containment.
+
+---
+
+## 5. Production Zero-Cost Cloud Deployment Topology (`Phase 9`)
+
+```mermaid
+flowchart LR
+    Visitor["Public Browser / Recruiter"] -->|HTTPS TLS 1.3| Render["Render Free Web Service (Single-Container Docker, 512 MB RAM, :10000)"]
+    Render -->|Static SPA + API Proxy| FastAPI["FastAPI + Uvicorn (1 worker, MALLOC_ARENA_MAX=2)"]
+    FastAPI -->|Pre-baked seed=42 .joblib| Disk["Ephemeral /app/pretrained_models & Deterministic CSV Cache"]
+    FastAPI -->|psycopg2 + SSL Pooled| Neon[("Neon Free PostgreSQL 16 (us-east-2)")]
+    PBI["Power BI Desktop (.pbix / vw_pbi_*)"] -->|Optional Direct SQL / Download| Neon
+```
+
+- **Hosting Selection & Honest Platform Trade-offs:** Hugging Face Spaces returned `402 Payment Required` when provisioning free `cpu-basic` Docker Spaces (`PRO` subscription required). Render Free (`render.yaml`, `plan: free`, `region: ohio`) provides zero-card Docker hosting (`512 MB RAM`, auto-sleeps after `15 min` idle with `~1 min` cold wake), paired with **Neon Free PostgreSQL 16** (`green-flower-48987676`, `aws-us-east-2`) so database schema, `fact_sales` warehouse rows, ML runs, and audit logs persist across container rebuilds and sleep/wake cycles.
+- **Ephemeral Container Recovery:** `scripts/start_production.py` restores baked `.joblib` models on startup, reconciles Windows/Linux `artifact_path` strings cross-platform, regenerates deterministic `seed=42` CSV previews on demand (`dataset_service.py`), and synthesizes MLflow Registry summaries from persisted PostgreSQL `ml_model_runs` when ephemeral `mlflow.db` resets.

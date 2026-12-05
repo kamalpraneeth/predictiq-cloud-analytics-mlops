@@ -11,7 +11,32 @@
 **Developer:** Batchu Kamal Praneeth  
 **Repository:** [`kamalpraneeth/predictiq-cloud-analytics-mlops`](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops)
 
-PredictIQ is an end-to-end enterprise analytics, machine learning, data engineering, MLOps, and Business Intelligence platform engineered to run locally on **Windows CPU-only environments with zero paid cloud subscriptions or API keys**, while providing verified multi-container Docker, PostgreSQL 16, AWS/Terraform IaC, Kubernetes manifests, Prometheus/Grafana observability, and Microsoft Power BI assets.
+PredictIQ is an end-to-end enterprise analytics, machine learning, data engineering, MLOps, and Business Intelligence platform live at **[https://predictiq-cloud-analytics.onrender.com](https://predictiq-cloud-analytics.onrender.com)** (`$0/month` Render Free Docker Web Service + Neon Free PostgreSQL 16) with one-click **Explore Demo (Read-Only Sandbox)** for instant evaluation, while also running cleanly on local **Windows CPU-only environments** and supporting full 6-service Docker Compose, AWS/Terraform IaC, Kubernetes manifests, Prometheus/Grafana observability, and Microsoft Power BI Desktop assets.
+
+### Live Production Deployment (`$0/month`, Zero Credit Card)
+- **Public App URL:** https://predictiq-cloud-analytics.onrender.com
+- **API & Interactive Swagger Docs:** https://predictiq-cloud-analytics.onrender.com/docs
+- **Health & Readiness Endpoints:** `/api/v1/health` · `/api/v1/health/ready`
+- **Recruiter Demo Access:** Click **Explore Demo** on `/login` (`demo@predictiq.ai`, read-only `viewer` role; development quick-login buttons and credential-free admin access remain disabled in production with `ENABLE_DEMO_ACCOUNTS=false`, and viewer mutation attempts return `403 Forbidden`).
+- **Free Cloud Architecture Note:** Hugging Face's Space API returned `402 Payment Required` on Docker Spaces (`cpu-basic` gated behind paid PRO), so PredictIQ runs as a hardened single-container Docker deployment on **Render Free (`512 MB RAM`, no credit card required, sleeps after 15 min idle with ~1 min cold start)** backed by a non-expiring **Neon Free PostgreSQL 16** star-schema warehouse (`us-east-2`).
+
+---
+
+## Live Cloud Production Captures (Render Free + Neon PostgreSQL 16)
+
+![Deployed Executive Overview](docs/screenshots/deployed_02_executive_overview.png)
+
+| Production Login & Read-Only Sandbox | Sales Analytics (PostgreSQL Star Schema SQL) |
+| :---: | :---: |
+| ![Deployed Login Portal](docs/screenshots/deployed_01_login_public_demo.png) | ![Deployed Sales Analytics](docs/screenshots/deployed_04_sales_analytics.png) |
+
+| Churn Prediction & Real-Time SHAP | Sales Forecasting (Approximate 95% CI) |
+| :---: | :---: |
+| ![Deployed Churn & SHAP](docs/screenshots/deployed_05_churn_prediction.png) | ![Deployed Sales Forecasting](docs/screenshots/deployed_06_sales_forecasting.png) |
+
+| Model Registry & Governance Ledger | Grounded AI Assistant & Reports / Power BI |
+| :---: | :---: |
+| ![Deployed Model Registry](docs/screenshots/deployed_09_model_registry.png) | ![Deployed Power BI Reports](docs/screenshots/deployed_12_reports_powerbi.png) |
 
 ---
 
@@ -123,10 +148,11 @@ Measured live against single-worker `uvicorn app.main:app` across concurrency le
 
 ## Automated QA, Security & Infrastructure Verification
 
-- **Backend + ML + Power BI Pytest Suite:** `28 / 28` tests passed (**`87%` coverage** across `3,784` statements) covering auth/RBAC, ETL/SQL, completed-period/MTD growth & repeat-rate regressions, ML/MLOps, assistant/reports, and `.pbip` TMDL/PBIR/theme/`pods` validation (`tests/test_powerbi_project.py`); live Power BI Desktop (`2.160.1151.0`) saved genuine `powerbi/PredictIQ_Enterprise_Analytics.pbix` (`543,703` bytes), refreshed all `11` tables cleanly, verified live DAX via `AdomdClient.dll`, and passed `21 / 21` FastAPI/SQL reconciliation checks + clean-clone `ExportFolderPath` verification
+- **Backend + ML + Power BI Pytest Suite:** `31 / 31` tests passed covering auth/RBAC, ETL/SQL, PostgreSQL `ROUND(CAST(... AS NUMERIC), 2)` star-schema compatibility, completed-period/MTD growth & repeat-rate regressions, ML/MLOps, ephemeral dataset & cross-OS artifact recovery, assistant/reports, and `.pbip` TMDL/PBIR/theme/`pods` validation (`tests/test_powerbi_project.py`); live Power BI Desktop (`2.160.1151.0`) saved genuine `powerbi/PredictIQ_Enterprise_Analytics.pbix` (`543,703` bytes), refreshed all `11` tables cleanly, verified live DAX via `AdomdClient.dll`, and passed `21 / 21` FastAPI/SQL reconciliation checks + clean-clone `ExportFolderPath` verification
 - **Frontend Tests & Build:** `tsc --noEmit` (`0` errors), Vitest `5 / 5` passed, Vite production bundle compiled cleanly
-- **Playwright Chromium E2E (`tests/e2e/verify_ui_e2e.py`):** `16 / 16` routes verified, interactive region filter, single-customer churn SHAP form, ZIP/XLSX/PDF report downloads, factual/unsupported/injection AI assistant checks, dark/light theme toggle, `13` screenshots captured, `0` page errors, `0` 4xx/500 responses
-- **Static & Security Scans:** Ruff `All checks passed!`; Bandit `0` High / `0` Medium severity issues across `8,302` LOC (`7` Low notes); **`pip-audit` `0` CVEs** across `backend/requirements.txt` (down from `57`); **`npm audit --omit=dev` `0` production vulnerabilities** (`3` dev-only advisories in `vitest`/`tinypool`, excluded from production bundle); `0` hardcoded secrets in repository scan
+- **Playwright Chromium E2E (`tests/e2e/verify_ui_e2e.py`):** Verified both locally and live against **`https://predictiq-cloud-analytics.onrender.com`** (`--mode demo`, `16 / 16` routes verified, interactive region filter, single-customer churn SHAP form, forecast calibration notice, `.pbix`/ZIP/XLSX/PDF downloads, factual/unsupported/injection AI assistant checks, dark/light theme toggle, `390x844` mobile viewport, unauthenticated `401` & demo `403` isolation, `14` deployed screenshots captured, `0` page errors, `0` 4xx/5xx responses)
+- **Live Render Production & CI Linux Docker Checks:** GitHub Actions CI (`ubuntu-latest`) verified `docker build --no-cache -f Dockerfile` + `--memory=512m` OOM-capped container smoke testing across all `17` SPA routes & concurrent bursts; live Render Free (`process_rss_mb=474.0`–`485.9 MB <= 512 MB`, `24/24` concurrent burst at `c=8`, HTTP `301 -> HTTPS`, HSTS/nosniff/`SAMEORIGIN` headers, Neon PostgreSQL persistence across container restarts, warm HTTPS `p50`: `/health` `437.1 ms`, `/analytics/executive` `411.8 ms`, `/predictions/churn/single` SHAP `590.1 ms`, `/assistant/query` `931.5 ms`, `/reports/powerbi-pbix` `1103.5 ms`)
+- **Static & Security Scans:** Ruff `All checks passed!`; Bandit `0` High / `0` Medium severity issues across `backend/app`, `data_engineering`, `analytics`, `ml_pipelines`, and `mlops`; **`pip-audit --vulnerability-service osv` `No known vulnerabilities found`** (`0` CVEs); **`npm audit --omit=dev` `0` production vulnerabilities**; `0` hardcoded secrets in repository scan
 - **Docker Compose & Power BI Live Stack:** All `6` services (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`) booted & probed (`HTTP 200`, Prometheus backend target `up`), demo login rejected in production (`401`), PostgreSQL user registration & star schema persisted across container restarts, and all `9` Power BI views (`vw_pbi_*`) executed cleanly on live PostgreSQL 16
 - **IaC & Manifests:** Terraform `1.11.2` (`fmt -check`, `init -backend=false`, `validate`) passed with zero billable resources applied; `7` Kubernetes resource manifests validated cleanly via PyYAML
 

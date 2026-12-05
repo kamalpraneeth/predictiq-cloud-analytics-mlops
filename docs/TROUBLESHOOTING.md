@@ -35,3 +35,13 @@
 
 ## 7. Power BI Desktop Free Workflow
 - Power BI Desktop `.pbix` binaries are not scripted without GUI automation; if Power BI Desktop is installed via Microsoft Store without COM automation, use the generated files in `powerbi/sample_data/` (`*.csv` and `predictiq_star_schema.xlsx`) alongside `powerbi/power_query/transform_star_schema.pq` and `powerbi/dax/measures_and_columns.dax` per `powerbi/DASHBOARD_GUIDE.md`.
+
+## 8. Cloud Docker Context & AI Assistant Location
+- AI assistant endpoints and service logic live inside `backend/app/api/routes/assistant.py` and `backend/app/services/assistant_service.py` (never a top-level `ai_assistant/` directory). `.github/workflows/ci.yml` executes `docker build --no-cache -f Dockerfile` + `--memory=512m` smoke verification on every push to catch context path regressions before cloud deployment.
+
+## 9. PostgreSQL 16 vs SQLite Dialect Differences
+- PostgreSQL rejects `ROUND(double precision, integer)` unless explicitly cast to `NUMERIC`. All SQL CTE/window expressions in `analytics/sql_warehouse_queries.py` and `powerbi/sql/create_powerbi_views.sql` use `ROUND(CAST(... AS NUMERIC), 2)` with `Decimal` normalization in `run_named_warehouse_query`.
+- Cross-OS containers connected to a database initially seeded from Windows normalize backslash `artifact_path` strings (`replace("\\", "/").rsplit("/", 1)[-1]`) in `scripts/start_production.py` and `backend/app/services/training_service.py`, while `dataset_service.py` re-materializes `seed=42` synthetic CSV previews on ephemeral disks automatically.
+
+## 10. Local Windows ISP DNS vs Neon Hostnames
+- Some local consumer routers reject `.aws.neon.tech` SRV/A lookups (`RCODE_REFUSED`). Cloud PaaS environments (Render / AWS / GitHub Actions) resolve `.aws.neon.tech` natively; for local CLI diagnostics on Windows when router DNS blocks lookup, resolve via `8.8.8.8` with `sslmode=require`.

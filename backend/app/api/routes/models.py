@@ -36,7 +36,7 @@ def get_model_registry(
             reg_name = training_service.REGISTRY_NAMES.get(r.task_type, f"PredictIQ-{r.task_type}")
             entry = by_name.setdefault(reg_name, {"name": reg_name, "aliases": {}, "versions": []})
             seen = seen_vers.setdefault(reg_name, set())
-            ver = str(r.model_version or r.id)
+            ver = str(r.model_version or r.id).lstrip("vV")
             if ver in seen:
                 ver = f"{ver}-{r.id}"
             seen.add(ver)
