@@ -84,7 +84,7 @@ def verify_production_smoke(
     unauth_s, _, _, _ = _http_call(base_url, "/api/v1/analytics/executive")
     assert unauth_s == 401, f"Expected 401 unauthenticated, got {unauth_s}"
 
-    # Authenticate via public Read-Only Demo Sandbox
+    # Authenticate via Interactive Product Demo (Read-Only)
     demo_s, _, demo_body, _ = _http_call(base_url, "/api/v1/auth/demo", method="POST")
     assert demo_s == 200, f"POST /api/v1/auth/demo failed ({demo_s}): {demo_body[:200]!r}"
     demo_json = json.loads(demo_body)

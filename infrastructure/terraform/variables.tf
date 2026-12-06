@@ -19,7 +19,7 @@ variable "environment" {
 variable "owner" {
   type        = string
   description = "Resource owner tag for lifecycle governance"
-  default     = "Batchu Kamal Praneeth"
+  default     = "PredictIQ Platform"
 }
 
 variable "purpose" {

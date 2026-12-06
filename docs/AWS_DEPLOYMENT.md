@@ -62,7 +62,7 @@ terraform apply -state="C:\Users\<user>\.predictiq-secrets\terraform-phase18.tfs
 ### Mandatory Lifecycle Governance Tags
 Every Terraform-managed AWS resource receives automatic `default_tags`:
 - `Project = "predictiq"`
-- `Owner = "Batchu Kamal Praneeth"`
+- `Owner = "PredictIQ Platform"`
 - `Purpose = "Phase18-AWS-Verification"`
 - `Environment = "verify"`
 - `ExpirationDate = "2027-01-15"` *(9 days ahead of the `2027-01-24` AWS Free plan expiration)*

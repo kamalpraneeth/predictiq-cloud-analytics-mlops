@@ -114,8 +114,8 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform",
     description=(
-        "Multi-Tenant Enterprise BI, Data Engineering, Star-Schema SQL Warehouse, ML, SHAP, "
-        "MLflow Registry, Evidently Drift Monitoring, GenAI RAG + pgvector Assistant, and Power BI."
+        "Transform business data into actionable intelligence through predictive analytics, "
+        "machine learning, business intelligence and AI-powered insights."
     ),
     version=settings.APP_VERSION,
     docs_url="/docs",

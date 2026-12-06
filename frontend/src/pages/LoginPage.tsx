@@ -133,7 +133,7 @@ export const LoginPage: React.FC = () => {
                 PredictIQ
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Enterprise Predictive Analytics & Cloud Intelligence
+                Enterprise Predictive Analytics & Cloud Intelligence Platform
               </p>
             </div>
           </div>
@@ -145,6 +145,10 @@ export const LoginPage: React.FC = () => {
             {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
           </button>
         </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
+          Transform business data into actionable intelligence through predictive analytics, machine learning, business intelligence and AI-powered insights.
+        </p>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
           {canSelfRegister ? (

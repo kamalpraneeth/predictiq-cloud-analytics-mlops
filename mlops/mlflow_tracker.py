@@ -67,23 +67,26 @@ def log_model_run_to_mlflow(
     feature_set_version: Optional[str] = None,
     artifact_sha256: Optional[str] = None,
     model_card: Optional[Dict[str, Any]] = None,
+    extra_tags: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Optional[str]]:
     try:
         mlflow, exp_id = _configure_mlflow()
         from mlflow.tracking import MlflowClient
 
         with mlflow.start_run(run_name=f"{task_type}__{algorithm}") as run:
-            mlflow.set_tags(
-                {
-                    "task_type": task_type,
-                    "algorithm": algorithm,
-                    "dataset_id": str(dataset_id or "auto"),
-                    "dataset_version": str(dataset_version or "v1"),
-                    "feature_set_version": str(feature_set_version or "fsv1"),
-                    "artifact_sha256": str(artifact_sha256 or "uncomputed"),
-                    "platform": "PredictIQ",
-                }
-            )
+            tags = {
+                "task_type": task_type,
+                "algorithm": algorithm,
+                "dataset_id": str(dataset_id or "auto"),
+                "dataset_version": str(dataset_version or "v1"),
+                "feature_set_version": str(feature_set_version or "fsv1"),
+                "artifact_sha256": str(artifact_sha256 or "uncomputed"),
+                "source_type": "validated_trained_model",
+                "platform": "PredictIQ",
+            }
+            if extra_tags:
+                tags.update({str(k): str(v) for k, v in extra_tags.items()})
+            mlflow.set_tags(tags)
             if model_card:
                 try:
                     mlflow.log_dict(model_card, "governance/model_card.json")
@@ -114,6 +117,18 @@ def log_model_run_to_mlflow(
                         mv = mlflow.register_model(
                             model_uri=getattr(model_info, "model_uri", f"runs:/{run.info.run_id}/sklearn_model"),
                             name=registered_model_name,
+                        )
+                        model_version = str(mv.version)
+                    else:
+                        client = MlflowClient()
+                        try:
+                            client.create_registered_model(registered_model_name)
+                        except Exception:
+                            pass
+                        mv = client.create_model_version(
+                            name=registered_model_name,
+                            source=f"runs:/{run.info.run_id}/model_artifacts",
+                            run_id=run.info.run_id,
                         )
                         model_version = str(mv.version)
                 except Exception as reg_exc:

@@ -37,12 +37,19 @@ from app.core.database import (  # noqa: E402
     verify_database_connection_with_retry,
 )
 from app.core.security import redact_uri_credentials  # noqa: E402
+from app.core.storage import build_tenant_storage_key, get_storage_adapter  # noqa: E402
 from app.models import Dataset, FactSales, MLModelRun, MonitoringReport  # noqa: E402
 from app.services.auth_service import ensure_demo_users, ensure_public_demo_user  # noqa: E402
 from app.services.dataset_service import create_synthetic_dataset  # noqa: E402
 from app.services.etl_service import execute_etl_for_dataset  # noqa: E402
 from app.services.monitoring_service import run_drift_monitoring  # noqa: E402
-from app.services.training_service import execute_training_sync  # noqa: E402
+from app.services.training_service import REGISTRY_NAMES, execute_training_sync  # noqa: E402
+from mlops.governance import build_model_card, compute_file_sha256  # noqa: E402
+from mlops.mlflow_tracker import (  # noqa: E402
+    _configure_mlflow,
+    log_model_run_to_mlflow,
+    set_mlflow_champion_alias,
+)
 
 logging.basicConfig(level=logging.INFO, format="[bootstrap] %(levelname)s %(message)s")
 log = logging.getLogger("predictiq.bootstrap")
@@ -189,6 +196,117 @@ def _reconcile_artifact_paths(db, models_dir: Path) -> None:
         log.info("Re-linked %d ML artifact path(s) to local %s.", updated, models_dir)
 
 
+def _sync_validated_champions_to_mlflow(db, settings) -> None:
+    """Ensure every MLflow @champion points to a validated trained PredictIQ model, not a probe."""
+    try:
+        _mlflow, _exp_id = _configure_mlflow()
+        from mlflow.tracking import MlflowClient
+
+        client = MlflowClient()
+    except Exception as exc:
+        log.warning("Skipping MLflow champion synchronization: %s", exc)
+        return
+
+    storage = get_storage_adapter()
+    synced = 0
+    for task_type, reg_name in REGISTRY_NAMES.items():
+        champ = (
+            db.query(MLModelRun)
+            .filter(
+                MLModelRun.task_type == task_type,
+                MLModelRun.is_champion.is_(True),
+                MLModelRun.status == "completed",
+            )
+            .order_by(MLModelRun.id.desc())
+            .first()
+        )
+        if not champ or not champ.artifact_path or not Path(champ.artifact_path).exists():
+            continue
+
+        artifact_file = Path(champ.artifact_path)
+        sha256_hex = champ.artifact_sha256 or compute_file_sha256(artifact_file)
+        if not champ.artifact_sha256:
+            champ.artifact_sha256 = sha256_hex
+
+        if settings.STORAGE_BACKEND.lower() == "s3" and not champ.artifact_storage_key:
+            try:
+                key = build_tenant_storage_key(
+                    None, f"models/{task_type}", artifact_file.name, is_synthetic=True
+                )
+                storage.save_bytes(key, artifact_file.read_bytes())
+                champ.artifact_storage_key = key
+            except Exception as exc:
+                log.warning("S3 champion sync skipped for %s: %s", task_type, exc)
+
+        already_synced = False
+        try:
+            mv = client.get_model_version_by_alias(reg_name, "champion")
+            run_tags = client.get_run(mv.run_id).data.tags
+            if (
+                run_tags.get("validated_champion") == "true"
+                and run_tags.get("algorithm") == champ.algorithm
+                and run_tags.get("db_run_id") == str(champ.id)
+            ):
+                already_synced = True
+        except Exception:
+            already_synced = False
+
+        if already_synced:
+            if champ.lifecycle_stage != "champion":
+                champ.lifecycle_stage = "champion"
+            db.add(champ)
+            continue
+
+        model_card = build_model_card(champ)
+        mlf = log_model_run_to_mlflow(
+            task_type=champ.task_type,
+            algorithm=champ.algorithm,
+            hyperparameters=champ.hyperparameters_json or {},
+            metrics=champ.metrics_json or {},
+            artifact_path=str(artifact_file),
+            dataset_id=champ.dataset_id,
+            dataset_version=champ.dataset_version,
+            training_duration_sec=float(champ.training_duration_sec or 0.0),
+            registered_model_name=reg_name,
+            feature_set_version=champ.feature_set_version or "fsv1",
+            artifact_sha256=sha256_hex,
+            model_card=model_card,
+            extra_tags={
+                "validated_champion": "true",
+                "source_type": "validated_trained_model",
+                "db_run_id": str(champ.id),
+                "primary_metric_name": str(champ.primary_metric_name or ""),
+                "primary_metric_value": str(champ.primary_metric_value or ""),
+            },
+        )
+        if mlf.get("model_version"):
+            set_mlflow_champion_alias(reg_name, mlf["model_version"])
+            champ.mlflow_run_id = mlf.get("mlflow_run_id") or champ.mlflow_run_id
+            champ.mlflow_experiment_id = mlf.get("mlflow_experiment_id") or champ.mlflow_experiment_id
+            champ.model_version = str(mlf["model_version"])
+            champ.lifecycle_stage = "champion"
+            db.add(champ)
+            synced += 1
+
+            # Remove temporary non-validated probe versions from this registered model
+            try:
+                for old_v in client.search_model_versions(f"name='{reg_name}'"):
+                    if str(old_v.version) == str(mlf["model_version"]):
+                        continue
+                    try:
+                        old_tags = client.get_run(old_v.run_id).data.tags if old_v.run_id else {}
+                    except Exception:
+                        old_tags = {}
+                    if old_tags.get("validated_champion") != "true":
+                        client.delete_model_version(name=reg_name, version=str(old_v.version))
+            except Exception as exc:
+                log.warning("Cleanup of non-validated MLflow version skipped for %s: %s", reg_name, exc)
+
+    db.commit()
+    if synced:
+        log.info("Synchronized %d validated trained champion model(s) to MLflow Registry.", synced)
+
+
 def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
     ddl_engine = engine
     dispose_ddl_engine = False
@@ -250,6 +368,8 @@ def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
         if db.query(MonitoringReport).count() == 0:
             rep = run_drift_monitoring(db, task_type="customer_churn", user=None)
             log.info("Created baseline Evidently drift report (avg_psi=%s).", rep.avg_psi)
+
+        _sync_validated_champions_to_mlflow(db, settings)
     finally:
         db.close()
 

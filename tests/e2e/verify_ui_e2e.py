@@ -149,7 +149,7 @@ def main() -> int:
             ("/datasets", f"{pfx}03_data_management.png", "Upload File"),
             ("/etl", None, "ETL"),
             ("/analytics/sales", f"{pfx}04_sales_analytics.png", "Daily Revenue & 7-Day Moving Avg"),
-            ("/analytics/customers", None, "Subscription Plan Churn Rate"),
+            ("/analytics/customers", f"{pfx}04b_customer_analytics.png", "Subscription Plan Churn Rate"),
             ("/churn", f"{pfx}05_churn_prediction.png", "Churn Prediction"),
             ("/forecasting", f"{pfx}06_sales_forecasting.png", "Approximate 95% CI"),
             ("/segmentation", f"{pfx}07_segmentation.png", "Segmentation"),
