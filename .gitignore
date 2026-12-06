@@ -34,6 +34,19 @@ npm-debug.log*
 *.key
 *.tfvars
 !infrastructure/terraform/terraform.tfvars.example
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.json
+.terraform/
+.terraform.lock.hcl
+infrastructure/terraform/lambda/*.zip
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
 
 # Local Databases, Data & Artifacts
 data/raw/*

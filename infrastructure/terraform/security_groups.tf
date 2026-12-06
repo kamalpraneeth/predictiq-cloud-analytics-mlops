@@ -4,7 +4,7 @@ resource "aws_security_group" "app_sg" {
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description = "HTTPS"
+    description = "HTTPS from authorized verification CIDR only"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
@@ -12,7 +12,7 @@ resource "aws_security_group" "app_sg" {
   }
 
   ingress {
-    description = "HTTP (Reverse Proxy / Redirect)"
+    description = "HTTP (Reverse Proxy / Application verification from authorized CIDR only)"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
@@ -31,11 +31,38 @@ resource "aws_security_group" "app_sg" {
   }
 
   egress {
-    description = "Restricted outbound HTTPS and VPC internal communication"
+    description = "Outbound HTTPS for AWS APIs (SSM, S3, ECR, CloudWatch) and container registry pulls"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = var.allowed_egress_cidrs
+  }
+
+  dynamic "egress" {
+    for_each = var.enable_http_package_egress ? [1] : []
+    content {
+      description = "Optional outbound HTTP for Ubuntu EC2 apt package mirrors during bootstrap"
+      from_port   = 80
+      to_port     = 80
+      protocol    = "tcp"
+      cidr_blocks = var.allowed_egress_cidrs
+    }
+  }
+
+  egress {
+    description = "VPC internal DNS resolution (UDP 53)"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "udp"
+    cidr_blocks = [aws_vpc.main.cidr_block]
+  }
+
+  egress {
+    description = "VPC internal DNS resolution (TCP 53)"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.main.cidr_block]
   }
 
   egress {

@@ -7,6 +7,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ENV NODE_OPTIONS="--max-old-space-size=1536"
 RUN npm run build
 
 # Stage 2: FastAPI + ML Runtime + Pre-baked Deterministic ML Artifacts

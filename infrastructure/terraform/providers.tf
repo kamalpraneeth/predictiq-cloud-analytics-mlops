@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.70"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
   }
 }
 
@@ -14,10 +18,12 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = var.project_name
-      Environment = var.environment
-      ManagedBy   = "Terraform"
-      Owner       = "Batchu Kamal Praneeth"
+      Project        = var.project_name
+      Environment    = var.environment
+      ManagedBy      = "Terraform"
+      Owner          = var.owner
+      Purpose        = var.purpose
+      ExpirationDate = var.expiration_date
     }
   }
 }

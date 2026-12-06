@@ -1,0 +1,30 @@
+{
+  "verified_at_utc": "2026-12-06T19:26:13.130529+00:00",
+  "region": "us-east-1",
+  "account_masked": "****1340",
+  "zero_orphaned_predictiq_resources": true,
+  "remaining_predictiq_resources": {
+    "active_ec2_instances": [],
+    "predictiq_vpcs": [],
+    "ebs_volumes": [],
+    "ebs_snapshots": [],
+    "elastic_ips": [],
+    "rds_instances": [],
+    "s3_buckets": [],
+    "ecr_repositories": [],
+    "lambda_functions": [],
+    "cloudwatch_log_groups": [],
+    "cloudwatch_alarms": [],
+    "ssm_parameters": [],
+    "predictiq_iam_users": [],
+    "predictiq_iam_roles": [],
+    "predictiq_budgets": []
+  },
+  "preserved_unrelated_default_vpc_count": 1,
+  "post_cleanup_account_plan": {
+    "account_plan_type": "FREE",
+    "account_plan_status": "ACTIVE",
+    "remaining_credits_usd": 179.999975,
+    "expiration_date": "2027-01-24T18:30:10.591000+00:00"
+  }
+}

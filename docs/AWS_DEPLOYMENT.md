@@ -1,81 +1,129 @@
-# PredictIQ Optional AWS Cloud Deployment Guide
+# PredictIQ — AWS Cloud Deployment & Cleanup Operations Guide (Phase 18)
 
-> [!WARNING]
-> Provisioning AWS EC2, Amazon RDS, and NAT/Elastic IPs may incur real AWS charges beyond AWS Free Tier limits. PredictIQ has **NOT** created any live AWS resources during local verification. Never run `terraform apply` unless you intend to provision cloud resources, and run `terraform destroy` immediately after cloud demos.
-
-## 1. Architecture Overview
-
-PredictIQ decouples local execution from cloud deployment via environment-driven adapters:
-- **Compute (`infrastructure/terraform/ec2.tf`)**: Ubuntu 22.04 LTS EC2 (`t3.medium`), IMDSv2 enforced (`http_tokens = "required"`), encrypted gp3 EBS root volume, Docker Compose stack running Nginx + React SPA (`:80`), FastAPI API (`:8000`), and MLflow server (`:5000`).
-- **Object Storage (`infrastructure/terraform/s3.tf`)**: Private S3 bucket (`AES256` encryption, versioning enabled, public access blocked). Enabled by setting `STORAGE_BACKEND=s3` and `AWS_S3_BUCKET=<bucket_name>`.
-- **Database (`infrastructure/terraform/rds.tf`)**: Optional Amazon RDS PostgreSQL 16.4 (`create_rds = true`) placed in private subnets (`vpc.tf`) with ingress on port `5432` restricted strictly to the EC2 Security Group (`security_groups.tf`).
-- **IAM & Telemetry (`iam.tf`, `cloudwatch.tf`)**: Least-privilege EC2 Instance Profile scoped strictly to the PredictIQ S3 bucket and CloudWatch log group `/predictiq/<env>/application`.
+**Platform:** PredictIQ Enterprise Predictive Analytics & Cloud Intelligence Platform (`v2.0.0`)  
+**Target Environment:** AWS Free Account Plan (`us-east-1`, isolated `verify` environment, synthetic data only)  
+**Production Preservation Policy:** Render (`https://predictiq-cloud-analytics.onrender.com`), Neon PostgreSQL 16 + `pgvector` + Object Storage (`predictiq-storage`), and Groq Free Tier remain completely untouched as the permanent `$0/month` public demonstration environment.
 
 ---
 
-## 2. Step-by-Step Terraform Provisioning (Operator Reference)
+## 1. Prerequisites & Cryptographic Tool Verification
 
-```bash
+1. **Official AWS CLI v2 (`>= 2.32.0` for browser-based `aws login`):**
+   - Installer: `https://awscli.amazonaws.com/AWSCLIV2.msi`
+   - Verify Authenticode signature (`Amazon Web Services, Inc.` / `DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1`) before installing.
+   - Verify CLI: `aws --version` (`aws-cli/2.43.3`).
+2. **HashiCorp Terraform (`1.11.2`, matching CI):**
+   - Verify official `SHA256SUMS` checksum before extracting.
+   - Verify CLI: `terraform version`.
+
+---
+
+## 2. Zero-Root-Key Authentication & Least-Privilege Deployer Role
+
+1. Authenticate interactively via browser without creating permanent root access keys:
+   ```powershell
+   aws login --profile predictiq-login --region us-east-1
+   ```
+2. Never run `terraform apply` directly as root. Provision a scoped least-privilege IAM Deployer Role (`predictiq-phase18-deployer-role`) with explicit IAM `Deny` guardrails blocking:
+   - `freetier:UpgradeAccountPlan` (prevents accidental Free Plan -> Paid Plan conversion)
+   - `organizations:*`, `controltower:*`, `aws-marketplace:*`, `savingsplans:*`, `account:*`, `support:*`
+   - `ec2:CreateNatGateway`, `elasticloadbalancing:*`, `eks:*`, `ec2:Purchase*`, `rds:Purchase*`
+   - Non-micro/small EC2 instance types (`ec2:InstanceType` condition) and non-micro RDS DB classes (`rds:DatabaseClass` condition)
+3. Verify the active least-privilege assumed role before provisioning:
+   ```powershell
+   aws sts get-caller-identity --profile predictiq-tf
+   aws freetier get-account-plan-state --profile predictiq-tf
+   ```
+
+---
+
+## 3. Isolated Terraform Provisioning (`infrastructure/terraform/`)
+
+Keep Terraform state (`*.tfstate`) and variable files (`*.tfvars`) strictly **outside** the Git repository in a user-only ACL-protected directory (for example, `C:\Users\<user>\.predictiq-secrets\`).
+
+```powershell
+$env:AWS_PROFILE = "predictiq-tf"
+$env:AWS_REGION  = "us-east-1"
+$env:TF_VAR_db_password = "<locally-generated-ephemeral-password>"
+
 cd infrastructure/terraform
-cp terraform.tfvars.example terraform.tfvars
-# Edit terraform.tfvars: set allowed_admin_cidr = "<YOUR_PUBLIC_IP>/32"
-
-export TF_VAR_db_password="<STRONG_PASSWORD_IF_RDS_ENABLED>"
+terraform fmt -check -recursive
 terraform init
-terraform fmt -check
 terraform validate
-terraform plan -out=tfplan
-# Deploy only when authorized:
-# terraform apply tfplan
+terraform plan -state="C:\Users\<user>\.predictiq-secrets\terraform-phase18.tfstate" `
+  -var-file="C:\Users\<user>\.predictiq-secrets\phase18.tfvars" `
+  -out="C:\Users\<user>\.predictiq-secrets\terraform-phase18.tfplan"
+
+# Review every planned resource against Free Plan eligibility and credit target (<= $10.00)
+terraform apply -state="C:\Users\<user>\.predictiq-secrets\terraform-phase18.tfstate" `
+  "C:\Users\<user>\.predictiq-secrets\terraform-phase18.tfplan"
 ```
 
----
-
-## 3. Automated EC2 Deployment Script
-
-After provisioning EC2, SSH into the host (or run `scripts/deploy_ec2.sh`):
-
-```bash
-export GIT_REPO_URL="https://github.com/<your-org>/predictiq-cloud-analytics-mlops.git"
-bash scripts/deploy_ec2.sh
-```
-
-The deployment script (`scripts/deploy_ec2.sh`):
-1. Clones or pulls the repository into `/opt/predictiq`.
-2. Creates `.env` with `chmod 600` using a freshly generated 64-hex `SECRET_KEY` if missing.
-3. Builds and starts production containers (`docker compose up -d --build`).
-4. Applies Alembic migrations (`alembic upgrade head`).
-5. Verifies `/api/v1/health` responds `200 OK`.
+### Mandatory Lifecycle Governance Tags
+Every Terraform-managed AWS resource receives automatic `default_tags`:
+- `Project = "predictiq"`
+- `Owner = "Batchu Kamal Praneeth"`
+- `Purpose = "Phase18-AWS-Verification"`
+- `Environment = "verify"`
+- `ExpirationDate = "2027-01-15"` *(9 days ahead of the `2027-01-24` AWS Free plan expiration)*
 
 ---
 
-## 4. Cleanup / Zero Ongoing Billing
+## 4. Zero-SSH Deployment & Verification Workflow
 
-```bash
-cd infrastructure/terraform
-terraform destroy
-```
-
----
-
-## 5. Kubernetes Manifests (Optional EKS / k3s / Minikube)
-
-Kubernetes deployment definitions live under `infrastructure/kubernetes/`:
-- `namespace.yaml` (`predictiq`)
-- `configmap.yaml` & `secret.example.yaml` (never commit populated secrets)
-- `backend-deployment.yaml` (FastAPI liveness/readiness probes on `/api/v1/health` & `/api/v1/health/ready`, Prometheus scrape annotations on `/api/v1/metrics`)
-- `frontend-deployment.yaml` & `services.yaml`
+- **No SSH port 22 (`enable_ssh = false`):** All EC2 administrative operations execute over TLS via **AWS Systems Manager (SSM) Session Manager / Run Command** using `AmazonSSMManagedInstanceCore`.
+- **Zero Static AWS Keys in Container:** The PredictIQ Docker container authenticates to Amazon S3 and MLflow S3 artifact storage strictly via **EC2 IMDSv2 IAM Instance Profile** (`http_tokens = "required"`, `http_put_response_hop_limit = 2`).
+- **Automated Live Verification:**
+  ```powershell
+  python scripts/verify_aws_live.py --profile predictiq-tf --region us-east-1 `
+    --tf-outputs "C:\Users\<user>\.predictiq-secrets\terraform-phase18-outputs.json" `
+    --output docs/aws_live_verification.json
+  ```
 
 ---
 
-## 6. Verified Zero-Cost Public Production Architecture (`Render Free + Neon PostgreSQL 16`)
+## 5. Reproducible Cleanup Procedure (`terraform destroy`) & Orphan Verification
 
-PredictIQ is deployed publicly at **https://predictiq-cloud-analytics.onrender.com** at **`$0/month` recurring cost** with zero credit cards entered, preserving the full AWS Terraform / Docker Compose architecture for enterprise deployments:
+**Mandatory Cleanup Deadline:** On or before **`2027-01-15`** (and immediately following ephemeral verification runs to minimize Free Plan credit burn).
 
-| Provider Evaluated | Outcome for Full-Stack FastAPI + React + ML/SHAP | Decision |
+1. **Destroy all Terraform-managed resources:**
+   ```powershell
+   $env:AWS_PROFILE = "predictiq-tf"
+   $env:AWS_REGION  = "us-east-1"
+   $env:TF_VAR_db_password = "<ephemeral-password>"
+
+   cd infrastructure/terraform
+   terraform destroy -auto-approve `
+     -state="C:\Users\<user>\.predictiq-secrets\terraform-phase18.tfstate" `
+     -var-file="C:\Users\<user>\.predictiq-secrets\phase18.tfvars"
+   ```
+2. **Verify Zero Orphaned Provisioned Resources (never deleting unrelated existing resources such as default VPC or AWS Glue catalog usage):**
+   ```powershell
+   aws ec2 describe-instances --filters "Name=tag:Project,Values=predictiq" "Name=instance-state-name,Values=pending,running,stopping,stopped"
+   aws ec2 describe-volumes --filters "Name=tag:Project,Values=predictiq"
+   aws ec2 describe-snapshots --owner-ids self
+   aws ec2 describe-addresses
+   aws rds describe-db-instances
+   aws s3api list-buckets --query "Buckets[?starts_with(Name, 'predictiq-')].Name"
+   aws ecr describe-repositories --query "repositories[?starts_with(repositoryName, 'predictiq-')].repositoryName"
+   aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'predictiq-')].FunctionName"
+   ```
+3. **Revoke Ephemeral IAM Bootstrap Identity & Close CLI Session:**
+   - Delete ephemeral non-root bootstrap IAM access key & user (`predictiq-phase18-bootstrap`) and temporary deployer role (`predictiq-phase18-deployer-role`), leaving **zero** active IAM access keys in the AWS account.
+   - Run `aws logout --profile predictiq-login` when local AWS CLI work is finished.
+4. **Confirm Post-Cleanup Account Plan & Remaining Credits:**
+   ```powershell
+   aws freetier get-account-plan-state --profile predictiq-login
+   ```
+
+---
+
+## 6. Executed Phase 18 Verification & Cleanup Summary (`2026-12-06`)
+
+| Milestone | Observed Result | Redacted Evidence Artifact |
 | :--- | :--- | :--- |
-| **Hugging Face Docker Space (`cpu-basic`)** | API returned `402 Payment Required` (`Static Spaces are free, Docker/Gradio cpu-basic requires PRO`) | Declined (Static Spaces lack FastAPI/ML backend) |
-| **Render Free Web Service + Neon Free Postgres 16** | **No credit card required**, builds directly from `Dockerfile` (`512 MB RAM`, `750 hrs/mo`, sleeps after `15 min` idle), co-located `ohio` + Neon `aws-us-east-2` (`1 GB` persistent PostgreSQL 16) | **Selected & Verified Live** |
-| **AWS Free Tier / Azure / GCP / Oracle Cloud** | Require card verification and/or promotional credit expiration (aside from OCI Always Free card gates) | IaC maintained in `infrastructure/terraform/`, `terraform apply` intentionally omitted |
-
-Deploy via [render.yaml](../render.yaml) by setting secret `DATABASE_URL` (pooled), `DIRECT_URL` (direct Alembic DDL), and `CORS_ORIGINS`; `SECRET_KEY` auto-generates cleanly and `RENDER_EXTERNAL_URL` is auto-registered in `backend/app/core/config.py`.
+| **Terraform Provisioning (`apply`)** | `39` resources added, `0` changed, `0` destroyed (`8m 59s` incl. RDS PG `16.11`) | `infrastructure/terraform/*.tf` |
+| **Live AWS 11-Service API Verification** | **`11 / 11` passed** (`IAM/STS`, `Free Plan`, `VPC/SGs`, `S3` TLS-only `403`, `Lambda` SHA-256 `100%`, `SSM`, `EC2` IMDSv2, `ECR` `v2.0.0-p18`, `RDS PG 16.11` + `pgvector 0.8.0`, `CloudWatch`, `Budgets`) | [`docs/aws_live_verification.json`](aws_live_verification.json) |
+| **Live AWS Application + Playwright E2E** | `17/17` SPA routes `200`, `32/32` sustained load (`313.4 MB` RSS), **`16/16` Playwright E2E routes (`0` errors)**, `63` S3 objects (`45` MLflow artifacts via IMDSv2) | [`docs/aws_app_live_eval.json`](aws_app_live_eval.json) |
+| **Terraform Teardown (`destroy`) & Orphan Audit** | **`39` destroyed** (`2m 24s`); **`zero_orphaned_predictiq_resources: true`**; `0` active PredictIQ IAM users/keys/roles; default VPC & Glue preserved | [`docs/aws_cleanup_verification.json`](aws_cleanup_verification.json) |
+| **AWS Free Plan & Financial Impact** | Account remains **`FREE` / `ACTIVE`** (`expires 2027-01-24`); credits `$99.999975 -> $179.999975` (`+$80` AWS onboarding credits; est. `~$0.05–$0.08` delayed settlement); **`₹0.00` spent** | [`CLOUD_COST_REPORT.md`](../CLOUD_COST_REPORT.md) |

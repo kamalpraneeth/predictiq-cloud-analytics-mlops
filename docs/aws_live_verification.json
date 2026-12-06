@@ -1,0 +1,149 @@
+{
+  "environment": "real_aws_free_plan",
+  "classification": "Implemented and verified live on real AWS",
+  "region": "us-east-1",
+  "verified_at_utc": "2026-12-06T19:19:28.857650+00:00",
+  "all_passed": true,
+  "passed_count": 11,
+  "total_checks": 11,
+  "checks": {
+    "iam_and_sts_least_privilege": {
+      "passed": true,
+      "caller_arn": "arn:aws:sts::****1340:assumed-role/predictiq-phase18-deployer-role/predictiq-phase18-tf",
+      "uses_root": false,
+      "organizations_explicit_deny": {
+        "denied": true,
+        "error_code": "AccessDeniedException"
+      },
+      "eks_expensive_service_explicit_deny": {
+        "denied": true,
+        "error_code": "AccessDeniedException"
+      },
+      "ec2_role_arn": "arn:aws:iam::****1340:role/predictiq-verify-ec2-role",
+      "lambda_role_arn": "arn:aws:iam::****1340:role/predictiq-verify-lambda-audit-role"
+    },
+    "aws_free_plan_status": {
+      "passed": true,
+      "account_plan_type": "FREE",
+      "account_plan_status": "ACTIVE",
+      "remaining_credits_usd": 159.999975,
+      "expiration_date": "2027-01-24T18:30:10.591000+00:00"
+    },
+    "vpc_and_security_groups": {
+      "passed": true,
+      "vpc_id": "vpc-006b6ea887b1f66d5",
+      "cidr_block": "10.42.0.0/16",
+      "subnet_count": 3,
+      "nat_gateway_count": 0,
+      "ssh_port_22_closed": true,
+      "world_ingress_blocked": true,
+      "rds_ingress_restricted_to_app_sg": true,
+      "governance_tags_present": true,
+      "expiration_date_tag": "2027-01-15"
+    },
+    "s3_object_storage": {
+      "passed": true,
+      "bucket": "predictiq-verify-artifacts-20261206182101894900000001",
+      "versioning": "Enabled",
+      "encryption": "AES256",
+      "public_access_block": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      },
+      "uploaded_uri": "s3://predictiq-verify-artifacts-20261206182101894900000001/datasets/tenant_a/phase18_sales_verify.csv",
+      "sha256_verified": true,
+      "sha256": "6949291e1399135574752a94c9b94dd26915a930e5885cf901648727186689fd",
+      "object_sse_header": "AES256",
+      "version_id_present": true,
+      "insecure_http_denied_403": true,
+      "insecure_http_status": 403
+    },
+    "lambda_serverless_processor": {
+      "passed": true,
+      "function_name": "predictiq-verify-dataset-audit",
+      "invoke_status_code": 200,
+      "sha256_matches_s3_object": true,
+      "quality_score": 100.0,
+      "row_count": 3,
+      "revenue_total": 7461.0,
+      "receipt_s3_uri": "s3://predictiq-verify-artifacts-20261206182101894900000001/audit-reports/tenant_a/6949291e1399.json",
+      "receipt_persisted_in_s3": true
+    },
+    "ssm_parameter_store_and_fleet": {
+      "passed": true,
+      "parameter_count": 5,
+      "parameter_names": [
+        "/predictiq/verify/APP_ENV",
+        "/predictiq/verify/AWS_S3_BUCKET",
+        "/predictiq/verify/ECR_REPOSITORY_URL",
+        "/predictiq/verify/LAMBDA_AUDIT_FUNCTION",
+        "/predictiq/verify/STORAGE_BACKEND"
+      ],
+      "ec2_instance_id": "i-0b3032142bd98ea63",
+      "ssm_agent_online": true,
+      "ssm_agent_version": "3.3.4793.0",
+      "ssm_platform": "Ubuntu"
+    },
+    "ec2_instance": {
+      "passed": true,
+      "instance_id": "i-0b3032142bd98ea63",
+      "instance_type": "t3.micro",
+      "state": "running",
+      "imdsv2_required": true,
+      "ebs_encrypted": true,
+      "ebs_volume_gb": 20
+    },
+    "ecr_container_registry": {
+      "passed": true,
+      "repository_name": "predictiq-verify-app",
+      "image_tag_mutability": "IMMUTABLE",
+      "scan_on_push": true,
+      "encryption_type": "AES256",
+      "pushed_image_count": 1,
+      "pushed_images": [
+        {
+          "tags": [
+            "v2.0.0-p18"
+          ],
+          "size_mb": 1029.14,
+          "digest_prefix": "sha256:96e3765c3c01...",
+          "scan_status": null
+        }
+      ]
+    },
+    "rds_postgresql": {
+      "passed": true,
+      "db_identifier": "predictiq-verify-pg",
+      "engine": "postgres",
+      "engine_version": "16.11",
+      "instance_class": "db.t3.micro",
+      "status": "available",
+      "storage_encrypted": true,
+      "publicly_accessible": false,
+      "multi_az": false,
+      "allocated_storage_gb": 20
+    },
+    "cloudwatch_observability": {
+      "passed": true,
+      "app_log_group": "/aws/predictiq/verify/application",
+      "app_log_stream_count": 1,
+      "lambda_log_group": "/aws/lambda/predictiq-verify-dataset-audit",
+      "lambda_log_stream_count": 2,
+      "alarm_names": [
+        "predictiq-verify-ec2-high-cpu",
+        "predictiq-verify-ec2-status-failed",
+        "predictiq-verify-lambda-audit-errors"
+      ],
+      "alarm_count": 3,
+      "serverless_custom_metrics_count": 2
+    },
+    "aws_budgets_guardrail": {
+      "passed": true,
+      "budget_name": "predictiq-verify-monthly-cost-guard",
+      "limit_usd": "10.0",
+      "time_unit": "MONTHLY"
+    }
+  }
+}

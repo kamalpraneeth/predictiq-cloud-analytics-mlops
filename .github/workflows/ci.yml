@@ -35,7 +35,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
       - name: Ruff lint
-        run: ruff check backend data_engineering analytics ml_pipelines mlops tests scripts/backup_restore_db.py scripts/dvc_pipeline.py scripts/verify_real_llm_rag.py scripts/verify_aws_localstack.py
+        run: ruff check backend data_engineering analytics ml_pipelines mlops tests scripts/backup_restore_db.py scripts/dvc_pipeline.py scripts/verify_real_llm_rag.py scripts/verify_aws_localstack.py scripts/verify_aws_live.py scripts/verify_aws_cleanup.py infrastructure/terraform/lambda/dataset_audit_processor.py
       - name: Bandit SAST security scan
         run: bandit -r backend/app data_engineering analytics ml_pipelines mlops -ll
       - name: Pip dependency vulnerability audit

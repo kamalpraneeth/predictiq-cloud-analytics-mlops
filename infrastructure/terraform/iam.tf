@@ -23,6 +23,7 @@ resource "aws_iam_role_policy" "s3_and_logs" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid    = "ScopedS3Artifacts"
         Effect = "Allow"
         Action = [
           "s3:GetObject",
@@ -36,6 +37,7 @@ resource "aws_iam_role_policy" "s3_and_logs" {
         ]
       },
       {
+        Sid    = "ScopedCloudWatchLogs"
         Effect = "Allow"
         Action = [
           "logs:CreateLogStream",
@@ -43,6 +45,39 @@ resource "aws_iam_role_policy" "s3_and_logs" {
           "logs:DescribeLogStreams"
         ]
         Resource = "${aws_cloudwatch_log_group.app_logs.arn}:*"
+      },
+      {
+        Sid      = "ScopedCloudWatchMetrics"
+        Effect   = "Allow"
+        Action   = "cloudwatch:PutMetricData"
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "cloudwatch:namespace" = "PredictIQ/Application"
+          }
+        }
+      },
+      {
+        Sid      = "ECRAuthToken"
+        Effect   = "Allow"
+        Action   = "ecr:GetAuthorizationToken"
+        Resource = "*"
+      },
+      {
+        Sid    = "ScopedECRPushPull"
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:BatchGetImage",
+          "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart",
+          "ecr:CompleteLayerUpload",
+          "ecr:PutImage",
+          "ecr:DescribeImages",
+          "ecr:DescribeImageScanFindings"
+        ]
+        Resource = aws_ecr_repository.app.arn
       }
     ]
   })

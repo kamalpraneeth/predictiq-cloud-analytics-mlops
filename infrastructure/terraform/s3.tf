@@ -29,6 +29,32 @@ resource "aws_s3_bucket_public_access_block" "artifacts_block" {
   restrict_public_buckets = true
 }
 
+resource "aws_s3_bucket_policy" "deny_insecure_transport" {
+  bucket     = aws_s3_bucket.artifacts.id
+  depends_on = [aws_s3_bucket_public_access_block.artifacts_block]
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "EnforceTLSOnly"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource = [
+          aws_s3_bucket.artifacts.arn,
+          "${aws_s3_bucket.artifacts.arn}/*"
+        ]
+        Condition = {
+          Bool = {
+            "aws:SecureTransport" = "false"
+          }
+        }
+      }
+    ]
+  })
+}
+
 resource "aws_s3_bucket_lifecycle_configuration" "artifacts_lifecycle" {
   bucket = aws_s3_bucket.artifacts.id
 

@@ -34,3 +34,20 @@ resource "aws_cloudwatch_metric_alarm" "ec2_status_check" {
     InstanceId = aws_instance.predictiq_app.id
   }
 }
+
+resource "aws_cloudwatch_metric_alarm" "lambda_audit_errors" {
+  alarm_name          = "${var.project_name}-${var.environment}-lambda-audit-errors"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "Errors"
+  namespace           = "AWS/Lambda"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "PredictIQ serverless dataset audit Lambda recorded an execution error"
+
+  dimensions = {
+    FunctionName = aws_lambda_function.dataset_audit.function_name
+  }
+}

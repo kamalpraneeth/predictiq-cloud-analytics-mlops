@@ -116,16 +116,49 @@ flowchart LR
 
 ---
 
-## 5. Production Zero-Cost Cloud Deployment Topology (`Phase 9`)
+## 5. Permanent Zero-Cost Production Cloud Topology (`Render + Neon + Groq`)
 
 ```mermaid
 flowchart LR
-    Visitor["Enterprise User / Product Evaluator"] -->|HTTPS TLS 1.3| Render["Render Free Web Service (Single-Container Docker, 512 MB RAM, :10000)"]
-    Render -->|Static SPA + API Proxy| FastAPI["FastAPI + Uvicorn (1 worker, MALLOC_ARENA_MAX=2)"]
-    FastAPI -->|Pre-baked seed=42 .joblib| Disk["Ephemeral /app/pretrained_models & Deterministic CSV Cache"]
-    FastAPI -->|psycopg2 + SSL Pooled| Neon[("Neon Free PostgreSQL 16 (us-east-2)")]
-    PBI["Power BI Desktop (.pbix / vw_pbi_*)"] -->|Optional Direct SQL / Download| Neon
+    Visitor["Enterprise User / Evaluator"] -->|HTTPS TLS 1.3| Render["Render Free Web Service (Python 3.12.16 Docker, Trivy 0 CRIT/0 HIGH, 512 MB RAM)"]
+    Render -->|SPA + FastAPI| FastAPI["FastAPI + Uvicorn (1 worker, MALLOC_ARENA_MAX=2)"]
+    FastAPI -->|predictiq_app SSL Pooled| NeonDB[("Neon Free PostgreSQL 16 + pgvector 0.8.7 (predictiq)")]
+    FastAPI -->|predictiq_mlflow SSL| NeonML[("Neon Free PostgreSQL 16 (mlflow)")]
+    FastAPI -->|S3v4 TLS| NeonS3[("Private Neon Object Storage (predictiq-storage)")]
+    FastAPI -->|Sanitized RAG Context| Groq["Groq Free Tier LLM (openai/gpt-oss-120b)"]
+    PBI["Microsoft Power BI Desktop (.pbix / vw_pbi_*)"] -->|Direct SQL / Export| NeonDB
 ```
 
-- **Hosting Selection & Honest Platform Trade-offs:** Hugging Face Spaces returned `402 Payment Required` when provisioning free `cpu-basic` Docker Spaces (`PRO` subscription required). Render Free (`render.yaml`, `plan: free`, `region: ohio`) provides zero-card Docker hosting (`512 MB RAM`, auto-sleeps after `15 min` idle with `~1 min` cold wake), paired with **Neon Free PostgreSQL 16** (`green-flower-48987676`, `aws-us-east-2`) so database schema, `fact_sales` warehouse rows, ML runs, and audit logs persist across container rebuilds and sleep/wake cycles.
-- **Ephemeral Container Recovery & Memory Budget (`< 300 MB` Sustained):** `scripts/start_production.py` restores baked `.joblib` models on startup, reconciles Windows/Linux `artifact_path` strings cross-platform, regenerates deterministic `seed=42` CSV previews on demand (`dataset_service.py`), and synthesizes MLflow Registry summaries from persisted PostgreSQL `ml_model_runs` when ephemeral `mlflow.db` resets. Heavy libraries (`scipy`, `sklearn`, `xgboost`, `pandera`, `reportlab`) load lazily on demand, linear SHAP drivers use exact NumPy Shapley calculation without `numba`/`llvmlite`, Power BI Excel exports stream via column-projected queries + `openpyxl(write_only=True)`, and `/api/v1/system/health` exposes Linux cgroup memory telemetry (`174.5 MB` idle -> `271.9 MB` sustained / `297.6 MB` peak against `512.0 MB` container cap).
+- **Permanent `$0.00/month` Live Production:** Hosted at `https://predictiq-cloud-analytics.onrender.com` (`render.yaml`, `plan: free`, `ohio`, `512 MB RAM`, Trivy `CLEAN: 0 CRITICAL, 0 HIGH`) backed by least-privilege **Neon Free PostgreSQL 16** roles (`predictiq_app` on `predictiq`, `predictiq_mlflow` on `mlflow`, bidirectional `SQLSTATE 42501` cross-database isolation, `DIRECT_URL` owner removed from runtime), private **Neon Object Storage** (`predictiq-storage`), and **Groq Free Tier** (`openai/gpt-oss-120b`, `is_real_llm=true`, domain-scoped context, outbound PII redaction, and `8/min` per-IP + `40/hr` global demo rate limiting).
+
+---
+
+## 6. Real AWS Cloud Deployment Architecture (Phase 18 — Terraform + AWS Free Plan)
+
+```mermaid
+flowchart TB
+    Admin["Operator / Verification Host (/32 CIDR)"] -->|aws login + Least-Privilege AssumeRole| TF["Terraform 1.11.2 (39 AWS Resources, Explicit Paid-Plan Deny Guardrails)"]
+    Admin -->|HTTP / HTTPS Restricted /32| IGW["Internet Gateway (Zero NAT Gateway)"]
+    Admin -->|TLS Zero-SSH| SSM["AWS Systems Manager (Parameter Store + Run Command / Session Manager)"]
+
+    subgraph VPC["Amazon VPC 10.42.0.0/16 (us-east-1)"]
+        subgraph PubSub["Public Subnet 10.42.1.0/24 (map_public_ip_on_launch=false)"]
+            EC2["Amazon EC2 t3.micro (Ubuntu 24.04 LTS, IMDSv2 Required, 20 GB Encrypted gp3, PredictIQ Container)"]
+        end
+        subgraph PrivSub["Private Subnets 10.42.10.0/24 & 10.42.11.0/24 (2 AZs)"]
+            RDS[("Amazon RDS PostgreSQL 16.11 + pgvector (db.t3.micro Single-AZ, Encrypted gp3, publicly_accessible=false)")]
+        end
+    end
+
+    IGW --> EC2
+    SSM -.->|AmazonSSMManagedInstanceCore| EC2
+    EC2 -->|TCP 5432 app_sg -> rds_sg ONLY| RDS
+    EC2 -->|IMDSv2 IAM Role: Push & Pull| ECR["Amazon ECR (Immutable Tags, Scan-on-Push, AES256, Max-2 Lifecycle)"]
+    EC2 -->|IMDSv2 IAM Role: Datasets & MLflow| S3[("Amazon S3 Private Bucket (AES256, Versioning, PublicAccessBlock, TLS-Only Policy)")]
+    Lambda["AWS Lambda Python 3.12 (Dataset SHA-256 & Quality Audit, X-Ray Active)"] -->|Scoped datasets/* Read & audit-reports/* Write| S3
+    EC2 -->|Structured App Logs & Custom Metrics| CW["Amazon CloudWatch (14d Log Groups, Custom Metrics, 3 Alarms)"]
+    Lambda -->|Audit Logs & PredictIQ/Serverless Metrics| CW
+    Budgets["AWS Budgets ($10.00/mo Guardrail — 80% Actual / 100% Forecasted)"] -.-> VPC
+```
+
+- **Zero-Cost Cloud Governance:** Provisioned via least-privilege IAM role `predictiq-phase18-deployer-role` (explicitly denying `freetier:UpgradeAccountPlan`, `organizations:*`, `controltower:*`, `aws-marketplace:*`, `ec2:CreateNatGateway`, `elasticloadbalancing:*`, `eks:*`, and oversized EC2/RDS classes), tagged uniformly with `Project`, `Owner`, `Purpose`, and `ExpirationDate = 2027-01-15`, verified live end-to-end, and destroyed cleanly via reproducible `terraform destroy` (`docs/AWS_DEPLOYMENT.md`).

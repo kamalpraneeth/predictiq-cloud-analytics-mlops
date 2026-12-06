@@ -1,0 +1,55 @@
+{
+  "environment": "real_aws_ec2_rds_s3_ecr",
+  "classification": "Implemented and verified live on real AWS",
+  "verified_at_utc": "2026-12-06T19:22:26.974979+00:00",
+  "health_ready": true,
+  "security_headers": {
+    "csp": true,
+    "x_frame_options": "SAMEORIGIN",
+    "nosniff": "nosniff",
+    "traceparent": true
+  },
+  "prod_registration_blocked_403": true,
+  "cross_tenant_probe_blocked": true,
+  "rds_postgresql_version": "16.11",
+  "rds_pgvector_version": "0.8.0",
+  "rds_executive_revenue": 8408516.0,
+  "rds_total_orders": 4364,
+  "rds_total_customers": 260,
+  "s3_total_objects": 63,
+  "mlflow_s3_artifacts_count": 45,
+  "mlflow_s3_sample_keys": [
+    "mlartifacts/0b13a30f6ffa473a8f869347fa46f84c/artifacts/governance/model_card.json",
+    "mlartifacts/0b13a30f6ffa473a8f869347fa46f84c/artifacts/model_artifacts/churn_LogisticRegression.joblib",
+    "mlartifacts/222ef9b9eaeb4af3a61de99556c41767/artifacts/governance/model_card.json",
+    "mlartifacts/222ef9b9eaeb4af3a61de99556c41767/artifacts/model_artifacts/segmentation_KMeans.joblib",
+    "mlartifacts/41c9b4bb087542889c58f674da28afda/artifacts/governance/model_card.json"
+  ],
+  "lambda_s3_audit_receipts_count": 1,
+  "s3_dataset_objects_count": 1,
+  "s3_model_joblib_objects_count": 45,
+  "model_registry_entries_count": 0,
+  "pbix_bytes": 543970,
+  "prometheus_metrics_200": true,
+  "container_smoke_test": {
+    "passed": true,
+    "spa_routes_200": 17,
+    "sustained_load_passed": "32/32",
+    "concurrency": 8,
+    "churn_shap_ms": 797.9,
+    "ai_assistant_ms": 1245.5,
+    "process_rss_mb": 313.4,
+    "container_memory_mb": 425.6
+  },
+  "playwright_e2e": {
+    "passed": true,
+    "mode": "demo",
+    "routes_verified": 16,
+    "interactive_checks_passed": 10,
+    "screenshots_captured": 14,
+    "page_errors": 0,
+    "http_4xxs": 0,
+    "server_500s": 0
+  },
+  "all_passed": true
+}

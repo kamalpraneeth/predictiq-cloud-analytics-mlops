@@ -86,6 +86,7 @@ Generates both the gzip-compressed JSON snapshot and a `.manifest.json` containi
 | **Database Schema (Alembic)** | `cd backend && alembic downgrade -1` (verified reversible in CI on PostgreSQL 16) | `alembic current` |
 | **Kubernetes (Helm)** | `helm rollback predictiq <revision> -n predictiq --wait` | `kubectl rollout status deployment/predictiq-app -n predictiq` |
 | **ML Champion Model** | `POST /api/v1/models/{previous_champion_id}/rollback` (Admin RBAC required) | `GET /api/v1/models/registry` + `POST /api/v1/predictions/churn/single` |
+| **AWS Ephemeral Verification Stack** | `cd infrastructure/terraform && terraform destroy` + `python scripts/verify_aws_cleanup.py` (see `docs/AWS_DEPLOYMENT.md`) | `zero_orphaned_predictiq_resources: true` & `accountPlanType: "FREE"` |
 
 ---
 
