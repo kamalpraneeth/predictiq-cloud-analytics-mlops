@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -13,11 +13,9 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt /app/backend/requirements.txt
-RUN pip install --upgrade pip "setuptools>=80.9.0" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
+RUN pip install --upgrade pip \
     && pip install -r /app/backend/requirements.txt \
-    && pip install --upgrade --force-reinstall --no-deps "setuptools>=80.9.0" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
-    && rm -rf /usr/local/lib/python3.11/ensurepip/_bundled/*.whl \
-    && find /usr/local/lib/python3.11/site-packages -maxdepth 1 -name "setuptools-70.*" -exec rm -rf {} +
+    && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled/*.whl
 
 COPY backend /app/backend
 COPY data_engineering /app/data_engineering

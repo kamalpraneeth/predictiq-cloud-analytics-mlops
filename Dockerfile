@@ -10,7 +10,7 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 # Stage 2: FastAPI + ML Runtime + Pre-baked Deterministic ML Artifacts
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -45,12 +45,9 @@ RUN useradd -m -u 1000 appuser
 WORKDIR /app
 
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --upgrade pip "setuptools>=80.9.0" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
+RUN pip install --upgrade pip \
     && pip install -r backend/requirements.txt \
-    && pip install --upgrade --force-reinstall --no-deps "setuptools>=80.9.0" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
-    && rm -rf /usr/local/lib/python3.11/ensurepip/_bundled/*.whl \
-    && find /usr/local/lib/python3.11/site-packages -maxdepth 1 -name "setuptools-70.*" -exec rm -rf {} + \
-    && python -c "import importlib.metadata as m; v=m.version('setuptools'); print('Verified setuptools:', v); assert int(v.split('.')[0]) >= 78"
+    && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled/*.whl
 
 COPY backend ./backend
 COPY data_engineering ./data_engineering
@@ -88,11 +85,11 @@ COPY --from=frontend-builder /build/dist ./frontend/dist
 
 # Production hardening: strip build/test/dev packages & bundled ensurepip wheels from the runtime image
 RUN pip uninstall -y setuptools wheel pip-audit pytest pytest-cov moto ruff bandit || true \
-    && rm -rf /usr/local/lib/python3.11/ensurepip \
-              /usr/local/lib/python3.11/site-packages/setuptools* \
-              /usr/local/lib/python3.11/site-packages/pkg_resources* \
-              /usr/local/lib/python3.11/site-packages/wheel* \
-              /usr/local/lib/python3.11/site-packages/_distutils_hack* \
+    && rm -rf /usr/local/lib/python3.12/ensurepip \
+              /usr/local/lib/python3.12/site-packages/setuptools* \
+              /usr/local/lib/python3.12/site-packages/pkg_resources* \
+              /usr/local/lib/python3.12/site-packages/wheel* \
+              /usr/local/lib/python3.12/site-packages/_distutils_hack* \
     && find / -iname "*setuptools-70*" -exec rm -rf {} + 2>/dev/null || true \
     && chown -R appuser:appuser /app
 
