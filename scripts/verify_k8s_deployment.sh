@@ -7,6 +7,18 @@ RELEASE="predictiq"
 IMAGE_V1="predictiq-production:k8s-v1"
 IMAGE_V2="predictiq-production:k8s-v2"
 
+PF_PID=""
+cleanup() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "=== K8s Diagnostic Dump on Failure (exit=$rc) ==="
+    kubectl get all,pvc,events -n "$NS" || true
+    kubectl logs -l app=${RELEASE}-app -n "$NS" --tail=80 || true
+  fi
+  if [ -n "$PF_PID" ]; then kill "$PF_PID" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+
 echo "=== 1. Helm Lint & Template Validation ==="
 helm lint infrastructure/helm/predictiq
 helm template "$RELEASE" infrastructure/helm/predictiq --namespace "$NS" -f infrastructure/helm/predictiq/values-kind.yaml >/dev/null
@@ -32,7 +44,6 @@ kubectl get pods,svc,ingress,pvc,hpa,pdb,networkpolicy,sa,role,rolebinding -n "$
 echo "=== 5. Verify API, DB Connectivity, Frontend HTML, ML Churn SHAP & RAG via Port-Forward ==="
 kubectl port-forward -n "$NS" svc/${RELEASE}-app 18080:80 >/tmp/k8s_pf.log 2>&1 &
 PF_PID=$!
-trap 'kill $PF_PID 2>/dev/null || true' EXIT
 sleep 4
 
 curl -fsS http://127.0.0.1:18080/api/v1/health

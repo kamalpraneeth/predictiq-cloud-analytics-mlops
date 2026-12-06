@@ -106,7 +106,14 @@ jobs:
           wait: 120s
       - uses: azure/setup-helm@v4
       - name: Deploy & Verify PredictIQ on Real kind Kubernetes Cluster
-        run: bash scripts/verify_k8s_deployment.sh
+        run: |
+          set -o pipefail
+          bash scripts/verify_k8s_deployment.sh | tee docs/k8s_verification.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k8s-kind-helm-verification
+          path: docs/k8s_verification.log
 
   prometheus-grafana-observability-verify:
     name: Prometheus, Alertmanager & Grafana Live Metrics Verification

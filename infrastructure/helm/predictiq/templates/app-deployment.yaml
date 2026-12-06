@@ -74,6 +74,13 @@ spec:
             initialDelaySeconds: 20
             periodSeconds: 15
             timeoutSeconds: 5
+          volumeMounts:
+            - name: app-data
+              mountPath: /app/data
+      volumes:
+        - name: app-data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-data-pvc
 ---
 apiVersion: v1
 kind: Service

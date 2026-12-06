@@ -103,7 +103,7 @@ jobs:
           helm lint infrastructure/helm/predictiq
           helm template predictiq infrastructure/helm/predictiq --namespace predictiq -f infrastructure/helm/predictiq/values-kind.yaml >/dev/null
       - name: Trivy IaC & Config misconfiguration scan (Dockerfile, Terraform, Kubernetes)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: "config"
           scan-ref: "."
@@ -111,7 +111,7 @@ jobs:
           exit-code: "0"
           format: "table"
       - name: Generate CycloneDX / SPDX Software Bill of Materials (SBOM)
-        uses: anchore/sbom-action@v0.19.0
+        uses: anchore/sbom-action@v0.24.4
         with:
           path: .
           artifact-name: predictiq-source-sbom.spdx.json
@@ -126,7 +126,7 @@ jobs:
       - run: docker build -f infrastructure/docker/frontend.Dockerfile -t predictiq-frontend:ci .
       - run: docker build --no-cache -f Dockerfile -t predictiq-production:ci .
       - name: Trivy Container Image Vulnerability Scan & SBOM
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "predictiq-production:ci"
           format: "table"

@@ -590,13 +590,18 @@ def _load_active_churn_model(db: Session) -> MLModelRun:
             pretrained_root = Path(
                 os.environ.get("PRETRAINED_MODELS_DIR", str(Path(__file__).resolve().parents[3] / "pretrained_models"))
             )
-            for fallback in (
-                get_settings().data_dir_path / "models" / "churn_prediction" / fname,
-                pretrained_root / "churn_prediction" / fname,
+            for search_root in (
+                get_settings().data_dir_path / "models" / "churn_prediction",
+                pretrained_root / "churn_prediction",
             ):
-                if fallback.exists():
-                    resolved_path = fallback
+                if (search_root / fname).exists():
+                    resolved_path = search_root / fname
                     break
+                if search_root.exists():
+                    nested = sorted(search_root.rglob(fname))
+                    if nested:
+                        resolved_path = nested[-1]
+                        break
             if resolved_path is None and run.artifact_storage_key:
                 storage = get_storage_adapter()
                 if storage.exists(run.artifact_storage_key):
