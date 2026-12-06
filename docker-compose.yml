@@ -51,7 +51,7 @@ services:
       dockerfile: infrastructure/docker/frontend.Dockerfile
     container_name: predictiq-frontend
     ports:
-      - "${FRONTEND_PORT:-3000}:80"
+      - "${FRONTEND_PORT:-3000}:8080"
     depends_on:
       backend:
         condition: service_healthy

@@ -34,7 +34,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MLFLOW_ARTIFACT_ROOT=/app/mlartifacts \
     PORT=7860
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     libgomp1 \
     curl \
     && rm -rf /var/lib/apt/lists/*
@@ -45,7 +45,7 @@ RUN useradd -m -u 1000 appuser
 WORKDIR /app
 
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --upgrade pip && pip install -r backend/requirements.txt
+RUN pip install --upgrade pip "setuptools>=78.1.1" "wheel>=0.46.2" "jaraco.context>=6.1.0" && pip install -r backend/requirements.txt
 
 COPY backend ./backend
 COPY data_engineering ./data_engineering
