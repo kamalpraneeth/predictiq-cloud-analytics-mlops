@@ -33,25 +33,29 @@ PredictIQ (`v2.0.0`) is an end-to-end enterprise predictive analytics, data engi
 | :---: | :---: |
 | ![Deployed Login Portal](docs/screenshots/deployed_01_login_public_demo.png) | ![Deployed Sales Analytics](docs/screenshots/deployed_04_sales_analytics.png) |
 
-| Churn Prediction & Real-Time SHAP | Sales Forecasting (Approximate 95% CI) |
+| Customer Analytics & Statistical EDA (Mann-Whitney U & Cohorts) | Churn Prediction & Real-Time SHAP |
 | :---: | :---: |
-| ![Deployed Churn & SHAP](docs/screenshots/deployed_05_churn_prediction.png) | ![Deployed Sales Forecasting](docs/screenshots/deployed_06_sales_forecasting.png) |
+| ![Deployed Customer Analytics](docs/screenshots/deployed_04b_customer_analytics.png) | ![Deployed Churn & SHAP](docs/screenshots/deployed_05_churn_prediction.png) |
 
-| Model Registry & Governance Ledger | GenAI RAG & Read-Only NL2SQL Assistant (`pgvector`) |
+| Sales Forecasting (Approximate 95% CI) | Model Registry (4 Live MLflow `@champion` Models) |
 | :---: | :---: |
-| ![Deployed Model Registry](docs/screenshots/deployed_09_model_registry.png) | ![Deployed AI Business Assistant](docs/screenshots/deployed_11_ai_assistant.png) |
+| ![Deployed Sales Forecasting](docs/screenshots/deployed_06_sales_forecasting.png) | ![Deployed Model Registry](docs/screenshots/deployed_09_model_registry.png) |
 
-| Microsoft Power BI & Enterprise Reports | Model Monitoring & Evidently Drift Audit |
+| GenAI RAG & Read-Only NL2SQL Assistant (`Groq` + `pgvector`) | Microsoft Power BI & Enterprise Reports |
 | :---: | :---: |
-| ![Deployed Power BI Reports](docs/screenshots/deployed_12_reports_powerbi.png) | ![Deployed Model Monitoring](docs/screenshots/deployed_10_model_monitoring.png) |
+| ![Deployed AI Business Assistant](docs/screenshots/deployed_11_ai_assistant.png) | ![Deployed Power BI Reports](docs/screenshots/deployed_12_reports_powerbi.png) |
 
-| Data Management & Synthetic Isolation | Customer Segmentation (RFM K-Means) |
+| Model Monitoring & Evidently Drift Audit | Data Management & Synthetic Isolation |
 | :---: | :---: |
-| ![Deployed Data Management](docs/screenshots/deployed_03_data_management.png) | ![Deployed RFM Segmentation](docs/screenshots/deployed_07_segmentation.png) |
+| ![Deployed Model Monitoring](docs/screenshots/deployed_10_model_monitoring.png) | ![Deployed Data Management](docs/screenshots/deployed_03_data_management.png) |
 
-| Anomaly Detection (Isolation Forest) | Light Theme Executive Overview |
+| Customer Segmentation (RFM K-Means) | Anomaly Detection (Isolation Forest) |
 | :---: | :---: |
-| ![Deployed Anomaly Detection](docs/screenshots/deployed_08_anomaly_detection.png) | ![Deployed Light Theme Overview](docs/screenshots/deployed_13_executive_toggled_theme.png) |
+| ![Deployed RFM Segmentation](docs/screenshots/deployed_07_segmentation.png) | ![Deployed Anomaly Detection](docs/screenshots/deployed_08_anomaly_detection.png) |
+
+| Light Theme Executive Overview | Mobile Responsive Executive View |
+| :---: | :---: |
+| ![Deployed Light Theme Overview](docs/screenshots/deployed_13_executive_toggled_theme.png) | ![Deployed Mobile Executive](docs/screenshots/deployed_14_mobile_executive.png) |
 
 ---
 
