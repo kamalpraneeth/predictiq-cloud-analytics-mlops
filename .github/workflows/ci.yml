@@ -140,22 +140,36 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "predictiq-production:ci"
-          format: "table"
+          format: "json"
           severity: "CRITICAL,HIGH"
           ignore-unfixed: true
           exit-code: "0"
-          output: "trivy-image-report.txt"
+          output: "trivy-image-report.json"
       - name: Print & Archive Trivy Container Image Report
         if: always()
         run: |
-          cat trivy-image-report.txt || true
-          docker run --rm --entrypoint sh predictiq-production:ci -c 'find / -iname "*setuptools*" 2>/dev/null | head -n 30' || true
-          python3 -c "from pathlib import Path; p=Path('trivy-image-report.txt'); txt=p.read_text(errors='replace') if p.exists() else ''; lines=[l.strip() for l in txt.splitlines() if any(k in l for k in ('Total:','HIGH:','CRITICAL:','CVE-','(python-pkg)','(debian'))]; print('::notice title=Trivy Image Findings::' + ' | '.join(lines[:30])[:3000])"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("trivy-image-report.json")
+          data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+          vulns = []
+          for res in data.get("Results", []):
+              target = res.get("Target", "")
+              for v in res.get("Vulnerabilities") or []:
+                  vulns.append(f"{v.get('Severity')} {v.get('VulnerabilityID')} {v.get('PkgName')}=={v.get('InstalledVersion')} (fixed={v.get('FixedVersion')}) path={v.get('PkgPath') or target}")
+          txt = f"Total CRITICAL/HIGH vulnerabilities: {len(vulns)}\n" + ("\n".join(vulns) if vulns else "CLEAN: 0 CRITICAL, 0 HIGH")
+          Path("trivy-image-report.txt").write_text(txt + "\n", encoding="utf-8")
+          print(txt)
+          print("::notice title=Trivy Image Findings::" + (" | ".join(vulns[:25]) if vulns else "CLEAN: 0 CRITICAL, 0 HIGH (fixed-available)"))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: trivy-image-report
-          path: trivy-image-report.txt
+          path: |
+            trivy-image-report.txt
+            trivy-image-report.json
       - name: Smoke-test production container with 512MB limit and verify routes, AI, ML, SHAP & Power BI
         run: |
           docker run -d --name predictiq-ci-smoke --memory=512m -p 10000:10000 \

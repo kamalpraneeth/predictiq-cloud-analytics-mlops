@@ -86,7 +86,15 @@ RUN SECRET_KEY="build_time_ephemeral_key_0123456789abcdef0123456789" \
 COPY powerbi ./powerbi
 COPY --from=frontend-builder /build/dist ./frontend/dist
 
-RUN chown -R appuser:appuser /app
+# Production hardening: strip build/test/dev packages & bundled ensurepip wheels from the runtime image
+RUN pip uninstall -y setuptools wheel pip-audit pytest pytest-cov moto ruff bandit || true \
+    && rm -rf /usr/local/lib/python3.11/ensurepip \
+              /usr/local/lib/python3.11/site-packages/setuptools* \
+              /usr/local/lib/python3.11/site-packages/pkg_resources* \
+              /usr/local/lib/python3.11/site-packages/wheel* \
+              /usr/local/lib/python3.11/site-packages/_distutils_hack* \
+    && find / -iname "*setuptools-70*" -exec rm -rf {} + 2>/dev/null || true \
+    && chown -R appuser:appuser /app
 
 USER appuser
 

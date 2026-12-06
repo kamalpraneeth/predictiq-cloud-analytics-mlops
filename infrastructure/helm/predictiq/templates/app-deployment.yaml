@@ -49,6 +49,7 @@ spec:
                 name: {{ .Release.Name }}-secrets
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
@@ -77,10 +78,18 @@ spec:
           volumeMounts:
             - name: app-data
               mountPath: /app/data
+            - name: app-mlartifacts
+              mountPath: /app/mlartifacts
+            - name: app-tmp
+              mountPath: /tmp
       volumes:
         - name: app-data
           persistentVolumeClaim:
             claimName: {{ .Release.Name }}-data-pvc
+        - name: app-mlartifacts
+          emptyDir: {}
+        - name: app-tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
