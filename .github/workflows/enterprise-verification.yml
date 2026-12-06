@@ -125,6 +125,10 @@ jobs:
         run: |
           set -o pipefail
           bash scripts/verify_k8s_deployment.sh | tee docs/k8s_verification.log
+      - name: Emit K8s Verification Summary Annotation
+        if: always()
+        run: |
+          python3 -c "from pathlib import Path; p=Path('docs/k8s_verification.log'); txt=p.read_text(errors='replace') if p.exists() else 'no log'; key=[l for l in txt.splitlines() if any(k in l for k in ('===','NETPOL_','HPA','Peak desired','Replicas after','Ready service','K8s ML','K8s Postgres','KUBERNETES','Error','error','failed','Timeout','timed out'))]; print('::notice title=K8s Verification Summary::' + ' | '.join(key[-25:])[:3500])"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -8,10 +8,10 @@ backend:
   resources:
     requests:
       cpu: 50m
-      memory: 384Mi
+      memory: 512Mi
     limits:
       cpu: 600m
-      memory: 640Mi
+      memory: 768Mi
 
 postgres:
   enabled: true
@@ -23,7 +23,7 @@ hpa:
   minReplicas: 2
   maxReplicas: 4
   cpuUtilization: 30
-  memoryUtilization: 85
+  memoryUtilization: 90
   scaleUpStabilizationSeconds: 0
   scaleDownStabilizationSeconds: 15
 

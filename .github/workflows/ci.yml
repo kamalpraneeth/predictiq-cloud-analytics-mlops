@@ -113,7 +113,9 @@ jobs:
           output: "trivy-iac-report.txt"
       - name: Print & Archive Trivy IaC Report
         if: always()
-        run: cat trivy-iac-report.txt || true
+        run: |
+          cat trivy-iac-report.txt || true
+          python3 -c "from pathlib import Path; p=Path('trivy-iac-report.txt'); txt=p.read_text(errors='replace') if p.exists() else ''; lines=[l.strip() for l in txt.splitlines() if any(k in l for k in ('Total:','HIGH:','CRITICAL:','AVD-','DS'))]; print('::notice title=Trivy IaC Findings::' + ' | '.join(lines[:30])[:3000])"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -145,7 +147,9 @@ jobs:
           output: "trivy-image-report.txt"
       - name: Print & Archive Trivy Container Image Report
         if: always()
-        run: cat trivy-image-report.txt || true
+        run: |
+          cat trivy-image-report.txt || true
+          python3 -c "from pathlib import Path; p=Path('trivy-image-report.txt'); txt=p.read_text(errors='replace') if p.exists() else ''; lines=[l.strip() for l in txt.splitlines() if any(k in l for k in ('Total:','HIGH:','CRITICAL:','CVE-'))]; print('::notice title=Trivy Image Findings::' + ' | '.join(lines[:30])[:3000])"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
