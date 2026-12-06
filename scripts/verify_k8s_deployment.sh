@@ -136,24 +136,30 @@ kubectl get hpa -n "$NS"
 BASE_REPLICAS=$(kubectl get deployment ${RELEASE}-app -n "$NS" -o jsonpath='{.spec.replicas}')
 echo "Baseline replicas before HPA load: ${BASE_REPLICAS}"
 
-# Spawn in-cluster parallel load generator hitting live Churn+SHAP inference across replicas
+# Spawn in-cluster parallel load generator driving real un-rate-limited BI SQL + PDF + ZIP CPU load across replicas
 kubectl run hpa-loadgen -n "$NS" --image="$IMAGE_V1" --image-pull-policy=Never --restart=Never -- \
-  python3 -c "import concurrent.futures, urllib.request, json, time
-url='http://${RELEASE}-app/api/v1/predictions/churn/single'
-hdr={'Authorization':'Bearer ${DEMO_TOKEN}','Content-Type':'application/json'}
-body=json.dumps({'contract_type':'Month-to-Month','tenure_months':4,'monthly_charges':185.0,'support_tickets':5,'login_frequency_30d':3,'payment_delay_days':10,'auto_pay':False}).encode()
-def hammer():
+  python3 -c "import concurrent.futures, urllib.request, time
+hdr={'Authorization':'Bearer ${DEMO_TOKEN}'}
+urls=[
+    'http://${RELEASE}-app/api/v1/reports/powerbi-bundle?export_format=zip',
+    'http://${RELEASE}-app/api/v1/reports/export?report_type=executive_summary&export_format=pdf',
+    'http://${RELEASE}-app/api/v1/analytics/sales',
+]
+def hammer(idx):
+    i=idx
     while True:
+        u=urls[i % len(urls)]
+        i+=1
         try:
-            req=urllib.request.Request(url, data=body, headers=hdr, method='POST')
-            with urllib.request.urlopen(req, timeout=15) as r:
+            req=urllib.request.Request(u, headers=hdr, method='GET')
+            with urllib.request.urlopen(req, timeout=20) as r:
                 r.read()
         except Exception:
-            time.sleep(0.1)
-with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-    for _ in range(8):
-        ex.submit(hammer)
-    time.sleep(150)
+            time.sleep(0.05)
+with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+    for w in range(6):
+        ex.submit(hammer, w)
+    time.sleep(160)
 "
 
 PEAK_REPLICAS=$BASE_REPLICAS

@@ -1,0 +1,200 @@
+{
+  "verified_at_utc": "2026-12-06T12:57:43.066435+00:00",
+  "base_url": "https://predictiq-cloud-analytics.onrender.com",
+  "cold_start_ready_ms": 434.3,
+  "rounds": 5,
+  "pace_seconds": 1.0,
+  "total_requests": 40,
+  "errors": 0,
+  "latency_ms": {
+    "p50": 1893.8,
+    "p95": 3510.3,
+    "max": 5793.4
+  },
+  "memory_peak": {
+    "max_process_rss_mb": 291.0,
+    "max_container_memory_mb": 208.6,
+    "limit_mb": 400.0,
+    "within_target": true
+  },
+  "assistant_runtime": {
+    "is_real_llm": false,
+    "provider": "deterministic_fallback",
+    "model": null,
+    "deployment_scope": "safe_fallback",
+    "citations": 4,
+    "hallucination_risk": "low"
+  },
+  "synchronized_samples": [
+    {
+      "round": 1,
+      "sampled_at": "2026-12-06T12:56:15.843697+00:00",
+      "process_rss_mb": 287.6,
+      "process_pss_mb": 277.6,
+      "process_uss_mb": 273.4,
+      "process_rss_anon_mb": 177.3,
+      "process_rss_file_mb": 110.3,
+      "container_memory_mb": 205.3,
+      "container_memory_peak_mb": 206.1,
+      "cgroup_anon_mb": 177.3,
+      "cgroup_file_mb": 19.6,
+      "rss_minus_cgroup_mb": 82.3,
+      "db_pool": {
+        "pool_class": "QueuePool",
+        "size": 5,
+        "checkedin": 1,
+        "checkedout": 1,
+        "overflow": -3
+      },
+      "storage": {
+        "backend": "local",
+        "bucket": null,
+        "region": null,
+        "endpoint_configured": false,
+        "force_path_style": null,
+        "persistent_cloud_storage": false
+      },
+      "email": {
+        "configured": false,
+        "provider": "unconfigured",
+        "from_email": "no-reply@predictiq.ai"
+      }
+    },
+    {
+      "round": 2,
+      "sampled_at": "2026-12-06T12:56:37.856178+00:00",
+      "process_rss_mb": 290.7,
+      "process_pss_mb": 280.7,
+      "process_uss_mb": 276.5,
+      "process_rss_anon_mb": 180.4,
+      "process_rss_file_mb": 110.3,
+      "container_memory_mb": 208.4,
+      "container_memory_peak_mb": 208.6,
+      "cgroup_anon_mb": 180.4,
+      "cgroup_file_mb": 19.6,
+      "rss_minus_cgroup_mb": 82.3,
+      "db_pool": {
+        "pool_class": "QueuePool",
+        "size": 5,
+        "checkedin": 1,
+        "checkedout": 1,
+        "overflow": -3
+      },
+      "storage": {
+        "backend": "local",
+        "bucket": null,
+        "region": null,
+        "endpoint_configured": false,
+        "force_path_style": null,
+        "persistent_cloud_storage": false
+      },
+      "email": {
+        "configured": false,
+        "provider": "unconfigured",
+        "from_email": "no-reply@predictiq.ai"
+      }
+    },
+    {
+      "round": 3,
+      "sampled_at": "2026-12-06T12:57:00.475111+00:00",
+      "process_rss_mb": 290.7,
+      "process_pss_mb": 280.8,
+      "process_uss_mb": 276.6,
+      "process_rss_anon_mb": 180.5,
+      "process_rss_file_mb": 110.3,
+      "container_memory_mb": 208.2,
+      "container_memory_peak_mb": 209.0,
+      "cgroup_anon_mb": 180.5,
+      "cgroup_file_mb": 19.6,
+      "rss_minus_cgroup_mb": 82.5,
+      "db_pool": {
+        "pool_class": "QueuePool",
+        "size": 5,
+        "checkedin": 1,
+        "checkedout": 1,
+        "overflow": -3
+      },
+      "storage": {
+        "backend": "local",
+        "bucket": null,
+        "region": null,
+        "endpoint_configured": false,
+        "force_path_style": null,
+        "persistent_cloud_storage": false
+      },
+      "email": {
+        "configured": false,
+        "provider": "unconfigured",
+        "from_email": "no-reply@predictiq.ai"
+      }
+    },
+    {
+      "round": 4,
+      "sampled_at": "2026-12-06T12:57:20.576568+00:00",
+      "process_rss_mb": 290.8,
+      "process_pss_mb": 280.8,
+      "process_uss_mb": 276.6,
+      "process_rss_anon_mb": 180.5,
+      "process_rss_file_mb": 110.3,
+      "container_memory_mb": 208.4,
+      "container_memory_peak_mb": 209.2,
+      "cgroup_anon_mb": 180.5,
+      "cgroup_file_mb": 19.6,
+      "rss_minus_cgroup_mb": 82.4,
+      "db_pool": {
+        "pool_class": "QueuePool",
+        "size": 5,
+        "checkedin": 1,
+        "checkedout": 1,
+        "overflow": -3
+      },
+      "storage": {
+        "backend": "local",
+        "bucket": null,
+        "region": null,
+        "endpoint_configured": false,
+        "force_path_style": null,
+        "persistent_cloud_storage": false
+      },
+      "email": {
+        "configured": false,
+        "provider": "unconfigured",
+        "from_email": "no-reply@predictiq.ai"
+      }
+    },
+    {
+      "round": 5,
+      "sampled_at": "2026-12-06T12:57:42.379486+00:00",
+      "process_rss_mb": 291.0,
+      "process_pss_mb": 281.0,
+      "process_uss_mb": 276.8,
+      "process_rss_anon_mb": 180.7,
+      "process_rss_file_mb": 110.3,
+      "container_memory_mb": 208.6,
+      "container_memory_peak_mb": 209.2,
+      "cgroup_anon_mb": 180.7,
+      "cgroup_file_mb": 19.6,
+      "rss_minus_cgroup_mb": 82.4,
+      "db_pool": {
+        "pool_class": "QueuePool",
+        "size": 5,
+        "checkedin": 1,
+        "checkedout": 1,
+        "overflow": -3
+      },
+      "storage": {
+        "backend": "local",
+        "bucket": null,
+        "region": null,
+        "endpoint_configured": false,
+        "force_path_style": null,
+        "persistent_cloud_storage": false
+      },
+      "email": {
+        "configured": false,
+        "provider": "unconfigured",
+        "from_email": "no-reply@predictiq.ai"
+      }
+    }
+  ]
+}
