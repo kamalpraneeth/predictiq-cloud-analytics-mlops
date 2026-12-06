@@ -320,38 +320,38 @@
       "forecasting_models": [
         {
           "algorithm": "SeasonalNaive",
-          "val_rmse": 558.5,
-          "test_rmse": 585.63,
-          "test_wape": 32.61,
-          "walk_forward_rmse": 636.1
+          "val_rmse": 552.18,
+          "test_rmse": 590.6,
+          "test_wape": 32.65,
+          "walk_forward_rmse": 623.94
         },
         {
           "algorithm": "MovingAverage",
-          "val_rmse": 576.29,
-          "test_rmse": 723.25,
-          "test_wape": 44.93,
-          "walk_forward_rmse": 573.61
+          "val_rmse": 581.3,
+          "test_rmse": 729.24,
+          "test_wape": 44.98,
+          "walk_forward_rmse": 611.15
         },
         {
           "algorithm": "Ridge",
-          "val_rmse": 425.58,
-          "test_rmse": 658.11,
-          "test_wape": 38.74,
-          "walk_forward_rmse": 485.82
+          "val_rmse": 461.85,
+          "test_rmse": 679.39,
+          "test_wape": 40.33,
+          "walk_forward_rmse": 534.2
         },
         {
           "algorithm": "RandomForest",
-          "val_rmse": 453.51,
-          "test_rmse": 707.64,
-          "test_wape": 41.91,
-          "walk_forward_rmse": 493.65
+          "val_rmse": 457.87,
+          "test_rmse": 664.04,
+          "test_wape": 38.29,
+          "walk_forward_rmse": 532.92
         },
         {
           "algorithm": "XGBoost",
-          "val_rmse": 477.83,
-          "test_rmse": 806.52,
-          "test_wape": 51.35,
-          "walk_forward_rmse": 495.38
+          "val_rmse": 503.22,
+          "test_rmse": 706.49,
+          "test_wape": 42.71,
+          "walk_forward_rmse": 562.93
         }
       ],
       "segmentation": {
@@ -386,38 +386,38 @@
     "forecasting": [
       {
         "algorithm": "SeasonalNaive",
-        "val_rmse": 15101.96,
-        "test_rmse": 13602.04,
-        "test_wape": 45.96,
-        "walk_forward_rmse": 16426.4
+        "val_rmse": 15407.7,
+        "test_rmse": 13165.21,
+        "test_wape": 45.04,
+        "walk_forward_rmse": 16742.13
       },
       {
         "algorithm": "MovingAverage",
-        "val_rmse": 12089.53,
-        "test_rmse": 10537.74,
-        "test_wape": 36.01,
-        "walk_forward_rmse": 13010.61
+        "val_rmse": 12129.72,
+        "test_rmse": 10311.94,
+        "test_wape": 35.55,
+        "walk_forward_rmse": 12954.88
       },
       {
         "algorithm": "Ridge",
-        "val_rmse": 11019.58,
-        "test_rmse": 9272.34,
-        "test_wape": 31.19,
-        "walk_forward_rmse": 12309.96
+        "val_rmse": 10612.96,
+        "test_rmse": 8829.7,
+        "test_wape": 30.2,
+        "walk_forward_rmse": 11610.24
       },
       {
         "algorithm": "RandomForest",
-        "val_rmse": 11261.66,
-        "test_rmse": 9000.59,
-        "test_wape": 31.25,
-        "walk_forward_rmse": 12325.55
+        "val_rmse": 11110.93,
+        "test_rmse": 9207.78,
+        "test_wape": 31.08,
+        "walk_forward_rmse": 12080.03
       },
       {
         "algorithm": "XGBoost",
-        "val_rmse": 11713.31,
-        "test_rmse": 9223.96,
-        "test_wape": 32.36,
-        "walk_forward_rmse": 12937.4
+        "val_rmse": 10964.03,
+        "test_rmse": 9329.68,
+        "test_wape": 32.16,
+        "walk_forward_rmse": 11930.64
       }
     ],
     "segmentation": {

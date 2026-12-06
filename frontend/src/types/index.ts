@@ -5,7 +5,12 @@ export interface User {
   email: string;
   full_name: string;
   role: UserRole;
+  organization_id?: number | null;
+  workspace_id?: number | null;
+  organization_name?: string | null;
+  workspace_name?: string | null;
   is_active: boolean;
+  email_verified?: boolean;
   is_demo?: boolean;
   created_at: string;
   last_login_at?: string | null;
@@ -13,6 +18,8 @@ export interface User {
 
 export interface TokenResponse {
   access_token: string;
+  refresh_token?: string | null;
+  session_id?: string | null;
   token_type: string;
   expires_in_minutes: number;
   user: User;

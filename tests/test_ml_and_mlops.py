@@ -2,6 +2,12 @@
 
 
 def test_train_all_pipelines_mlflow_and_governance(client, admin_headers, analyst_headers):
+    reg_before = client.get("/api/v1/models/registry", headers=analyst_headers).json()["runs"]
+    existing_champ = next(
+        (r for r in reg_before if r["task_type"] == "churn_prediction" and r["is_champion"]),
+        None,
+    )
+
     # 1. Churn prediction (LogReg, RF, XGBoost + ROC/PR/SHAP)
     ch_res = client.post(
         "/api/v1/training/run",
@@ -11,7 +17,12 @@ def test_train_all_pipelines_mlflow_and_governance(client, admin_headers, analys
     assert ch_res.status_code == 200
     ch_runs = ch_res.json()
     assert len(ch_runs) == 3
-    assert any(r["is_champion"] for r in ch_runs)
+    if existing_champ is None:
+        assert any(r["is_champion"] for r in ch_runs)
+        orig_champ_id = next(r["id"] for r in ch_runs if r["is_champion"])
+    else:
+        assert not any(r["is_champion"] for r in ch_runs)
+        orig_champ_id = existing_champ["id"]
     for r in ch_runs:
         assert r["metrics_json"]["roc_auc"] > 0.5
         assert "pr_auc" in r["metrics_json"]
@@ -59,7 +70,6 @@ def test_train_all_pipelines_mlflow_and_governance(client, admin_headers, analys
 
     # Admin promotes candidate then rolls back to original champion
     candidate_id = ch_retrain.json()[0]["id"]
-    orig_champ_id = next(r["id"] for r in ch_runs if r["is_champion"])
 
     prom = client.post(
         f"/api/v1/models/{candidate_id}/promote",

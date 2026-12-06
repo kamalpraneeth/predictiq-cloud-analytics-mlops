@@ -189,6 +189,12 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-blue-600 focus:text-white focus:text-xs focus:font-semibold"
+      >
+        Skip to main content
+      </a>
       <aside
         className={`hidden lg:block shrink-0 transition-all duration-200 ${
           collapsed ? 'w-[72px]' : 'w-64'
@@ -225,7 +231,7 @@ export const AppShell: React.FC = () => {
               <>
                 <span className="hidden sm:inline">
                   <StatusBadge
-                    label={user?.is_demo ? 'Interactive Demo · Read-Only Sandbox' : 'Read-Only Viewer'}
+                    label={user?.is_demo ? 'Interactive Product Demo · Read-Only' : 'Read-Only Viewer'}
                     variant="teal"
                   />
                 </span>
@@ -255,7 +261,7 @@ export const AppShell: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto focus:outline-none">
           <Outlet />
         </main>
       </div>

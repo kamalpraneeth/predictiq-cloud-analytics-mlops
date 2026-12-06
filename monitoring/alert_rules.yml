@@ -1,0 +1,66 @@
+groups:
+  - name: predictiq_slo_and_mlops_alerts
+    interval: 15s
+    rules:
+      - alert: PredictIQApiDown
+        expr: predictiq_app_health_status == 0 or up{job="predictiq-backend"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "PredictIQ API or Database health degraded"
+          description: "Target {{ $labels.instance }} reported unhealthy or became unreachable."
+
+      - alert: PredictIQHighHttpErrorRate
+        expr: |
+          (sum(rate(predictiq_http_errors_total{status_code=~"5.."}[5m]))
+           / clamp_min(sum(rate(predictiq_http_requests_total[5m])), 0.001)) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "PredictIQ 5xx error rate exceeded 5%"
+          description: "Observed 5xx error ratio above 5% over the last 5 minutes."
+
+      - alert: PredictIQHighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum(rate(predictiq_http_request_duration_seconds_bucket[5m])) by (le)) > 2.5
+        for: 2m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "PredictIQ API p95 latency exceeded 2.5s"
+          description: "API p95 response latency exceeded SLO threshold."
+
+      - alert: PredictIQHighMemoryUsage
+        expr: predictiq_process_rss_mb > 380 or predictiq_container_memory_mb > 410
+        for: 1m
+        labels:
+          severity: critical
+          team: sre
+        annotations:
+          summary: "PredictIQ memory approaching 512MB Render container ceiling"
+          description: "Process RSS or container cgroup RAM exceeded safe ceiling (380/410 MB)."
+
+      - alert: PredictIQModelDriftDetected
+        expr: predictiq_model_drift_share >= 0.30
+        for: 15s
+        labels:
+          severity: warning
+          team: mlops
+        annotations:
+          summary: "Model feature drift share >= 30% on {{ $labels.task_type }}"
+          description: "Evidently drift share crossed 0.30; schedule challenger retraining."
+
+      - alert: PredictIQOpenModelDegradationAlerts
+        expr: predictiq_model_alerts_open > 0
+        for: 15s
+        labels:
+          severity: warning
+          team: mlops
+        annotations:
+          summary: "Unresolved PredictIQ MLOps model alerts active"
+          description: "There are {{ $value }} open drift, concept-drift, or integrity alerts."

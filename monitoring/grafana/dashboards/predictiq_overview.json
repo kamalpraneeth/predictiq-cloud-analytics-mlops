@@ -1,29 +1,36 @@
 {
-  "title": "PredictIQ – API, ML Inference & ETL Telemetry",
+  "title": "PredictIQ – Enterprise API, Memory, DB, ML Inference, Drift & GenAI Telemetry",
   "uid": "predictiq-observability",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
   "panels": [
     {
       "id": 1,
       "type": "stat",
       "title": "Application Health Status",
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
       "targets": [{ "expr": "predictiq_app_health_status", "refId": "A" }]
     },
     {
       "id": 2,
-      "type": "timeseries",
-      "title": "API Request Rate (req/sec)",
-      "gridPos": { "h": 8, "w": 9, "x": 6, "y": 0 },
-      "targets": [{ "expr": "sum(rate(predictiq_http_requests_total[1m])) by (endpoint)", "refId": "A" }]
+      "type": "stat",
+      "title": "Open Model Degradation Alerts",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "targets": [{ "expr": "predictiq_model_alerts_open", "refId": "A" }]
     },
     {
       "id": 3,
       "type": "timeseries",
+      "title": "API Request Rate (req/sec)",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
+      "targets": [{ "expr": "sum(rate(predictiq_http_requests_total[1m])) by (endpoint)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
       "title": "API p95 Latency (seconds)",
-      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 0 },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
       "targets": [
         {
           "expr": "histogram_quantile(0.95, sum(rate(predictiq_http_request_duration_seconds_bucket[5m])) by (le))",
@@ -32,27 +39,54 @@
       ]
     },
     {
-      "id": 4,
-      "type": "timeseries",
-      "title": "HTTP Error Rate (4xx/5xx)",
-      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 8 },
-      "targets": [{ "expr": "sum(rate(predictiq_http_errors_total[5m])) by (status_code)", "refId": "A" }]
-    },
-    {
       "id": 5,
       "type": "timeseries",
-      "title": "ML Predictions Served",
-      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 8 },
-      "targets": [{ "expr": "sum(increase(predictiq_predictions_total[5m])) by (task_type)", "refId": "A" }]
+      "title": "Memory Utilization: Process RSS & Container Cgroup (MB)",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "predictiq_process_rss_mb", "legendFormat": "Process RSS (MB)", "refId": "A" },
+        { "expr": "predictiq_container_memory_mb", "legendFormat": "Container Cgroup (MB)", "refId": "B" }
+      ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "ETL & Training Duration (p95)",
+      "title": "HTTP Error Rate (4xx/5xx)",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 8 },
+      "targets": [{ "expr": "sum(rate(predictiq_http_errors_total[5m])) by (status_code)", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Database Pool Checked-Out Connections",
       "gridPos": { "h": 7, "w": 8, "x": 16, "y": 8 },
+      "targets": [{ "expr": "predictiq_db_pool_checked_out", "refId": "A" }]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "ML Predictions & Inference Latency (p95)",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 15 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(predictiq_etl_duration_seconds_bucket[15m])) by (le))", "refId": "A" },
-        { "expr": "histogram_quantile(0.95, sum(rate(predictiq_training_duration_seconds_bucket[15m])) by (le))", "refId": "B" }
+        { "expr": "sum(increase(predictiq_predictions_total[5m])) by (task_type)", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum(rate(predictiq_inference_duration_seconds_bucket[5m])) by (le))", "refId": "B" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Model Feature Drift Share by Task",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 15 },
+      "targets": [{ "expr": "predictiq_model_drift_share", "refId": "A" }]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "GenAI RAG Queries & Latency by Provider",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 15 },
+      "targets": [
+        { "expr": "sum(increase(predictiq_rag_queries_total[5m])) by (provider)", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum(rate(predictiq_rag_query_duration_seconds_bucket[5m])) by (le, provider))", "refId": "B" }
       ]
     }
   ]

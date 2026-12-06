@@ -1,0 +1,31 @@
+# Optimized values for free local/CI kind Kubernetes verification clusters
+backend:
+  replicas: 2
+  image: predictiq-production:k8s
+  imagePullPolicy: Never
+  port: 10000
+  serveFrontendSpa: "true"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 800m
+      memory: 640Mi
+
+postgres:
+  enabled: true
+  image: pgvector/pgvector:pg16
+  storageSize: 1Gi
+
+hpa:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true

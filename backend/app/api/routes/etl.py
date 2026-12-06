@@ -5,14 +5,14 @@ from typing import List
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_roles
+from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.models.dataset import Dataset
 from app.models.etl_run import ETLRun
 from app.models.user import User
 from app.schemas.dataset import ETLRunOut, ETLTriggerRequest
-from app.services import etl_service
+from app.services import dataset_service, etl_service
 
 router = APIRouter(prefix="/etl", tags=["ETL Pipelines"])
 
@@ -30,6 +30,8 @@ def run_etl(
     user: User = Depends(require_roles(["admin", "analyst"])),
     db: Session = Depends(get_db),
 ) -> ETLRunOut:
+    ds = dataset_service.get_dataset_or_404(db, payload.dataset_id)
+    assert_tenant_resource_access(user, ds.organization_id, is_synthetic=ds.is_synthetic, resource_label="dataset")
     run = etl_service.execute_etl_for_dataset(
         db, payload.dataset_id, user=user, load_mode=payload.load_mode
     )

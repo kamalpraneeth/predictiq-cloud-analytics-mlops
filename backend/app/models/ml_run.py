@@ -25,6 +25,17 @@ class MLModelRun(Base):
     mlflow_run_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     mlflow_experiment_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     artifact_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    artifact_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    artifact_storage_key: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    organization_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    feature_set_version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    lifecycle_stage: Mapped[str] = mapped_column(String(32), default="candidate", nullable=False)
+    promotion_gate_passed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    promotion_gate_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    model_card_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    training_schema_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    hpo_summary_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    approved_by_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     hyperparameters_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(
         JSON, nullable=True
     )

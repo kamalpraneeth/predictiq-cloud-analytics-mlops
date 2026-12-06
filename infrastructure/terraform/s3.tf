@@ -1,6 +1,6 @@
 resource "aws_s3_bucket" "artifacts" {
   bucket_prefix = "${var.project_name}-${var.environment}-artifacts-"
-  force_destroy = false
+  force_destroy = var.s3_force_destroy
 }
 
 resource "aws_s3_bucket_versioning" "artifacts_ver" {
@@ -27,4 +27,25 @@ resource "aws_s3_bucket_public_access_block" "artifacts_block" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "artifacts_lifecycle" {
+  bucket = aws_s3_bucket.artifacts.id
+
+  rule {
+    id     = "cleanup-ephemeral-exports-and-multipart"
+    status = "Enabled"
+
+    filter {
+      prefix = "exports/"
+    }
+
+    expiration {
+      days = 30
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
 }

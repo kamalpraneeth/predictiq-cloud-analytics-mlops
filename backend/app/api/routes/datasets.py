@@ -3,9 +3,10 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_roles
+from app.api.deps import assert_tenant_resource_access, require_roles, require_scope
 from app.core.database import get_db
 from app.models.dataset import Dataset
 from app.models.user import User
@@ -25,12 +26,19 @@ router = APIRouter(prefix="/datasets", tags=["Datasets"])
 @router.get("", response_model=List[DatasetOut])
 def list_datasets(
     dataset_type: Optional[str] = Query(default=None),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("datasets:read")),
     db: Session = Depends(get_db),
 ) -> List[DatasetOut]:
     q = db.query(Dataset)
     if user.email == "demo@predictiq.ai" or user.role == "viewer":
         q = q.filter(Dataset.is_synthetic.is_(True))
+    if user.organization_id is not None:
+        q = q.filter(
+            or_(
+                Dataset.organization_id == user.organization_id,
+                Dataset.organization_id.is_(None) & Dataset.is_synthetic.is_(True),
+            )
+        )
     if dataset_type and dataset_type != "All":
         q = q.filter(Dataset.dataset_type == dataset_type)
     return [DatasetOut.model_validate(d) for d in q.order_by(Dataset.created_at.desc()).all()]
@@ -101,16 +109,18 @@ def import_public(
 
 
 def _assert_dataset_accessible(user: User, ds: Dataset) -> None:
-    if (user.email == "demo@predictiq.ai" or user.role == "viewer") and not ds.is_synthetic:
-        from app.core.exceptions import ForbiddenError
-
-        raise ForbiddenError("Read-only viewer and demo sessions are restricted to synthetic datasets.")
+    assert_tenant_resource_access(
+        user,
+        ds.organization_id,
+        is_synthetic=ds.is_synthetic,
+        resource_label="dataset",
+    )
 
 
 @router.get("/{dataset_id}", response_model=DatasetOut)
 def get_dataset(
     dataset_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("datasets:read")),
     db: Session = Depends(get_db),
 ) -> DatasetOut:
     ds = dataset_service.get_dataset_or_404(db, dataset_id)
@@ -123,7 +133,7 @@ def preview_dataset(
     dataset_id: int,
     limit: int = Query(default=50, ge=1, le=200),
     version: str = Query(default="auto", pattern="^(auto|raw|cleaned)$"),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("datasets:read")),
     db: Session = Depends(get_db),
 ) -> DatasetPreviewOut:
     ds = dataset_service.get_dataset_or_404(db, dataset_id)
@@ -135,7 +145,7 @@ def preview_dataset(
 def download_dataset(
     dataset_id: int,
     export_format: str = Query(default="csv", pattern="^(csv|xlsx|json)$"),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("reports:export")),
     db: Session = Depends(get_db),
 ) -> Response:
     ds = dataset_service.get_dataset_or_404(db, dataset_id)
@@ -156,5 +166,7 @@ def delete_dataset(
     user: User = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
+    ds = dataset_service.get_dataset_or_404(db, dataset_id)
+    _assert_dataset_accessible(user, ds)
     dataset_service.delete_dataset(db, dataset_id, user=user)
     return MessageResponse(message=f"Dataset {dataset_id} deleted.")

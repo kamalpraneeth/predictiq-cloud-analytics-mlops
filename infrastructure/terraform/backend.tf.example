@@ -1,0 +1,12 @@
+# Optional Terraform Remote State Backend Configuration (copy to backend.tf before real AWS apply)
+# Requires pre-created encrypted S3 state bucket; supports S3 native lockfile (`use_lockfile = true`, Terraform >= 1.10).
+#
+# terraform {
+#   backend "s3" {
+#     bucket       = "predictiq-terraform-state-<account-id>"
+#     key          = "predictiq/staging/terraform.tfstate"
+#     region       = "us-east-1"
+#     encrypt      = true
+#     use_lockfile = true
+#   }
+# }

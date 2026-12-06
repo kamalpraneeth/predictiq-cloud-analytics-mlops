@@ -26,9 +26,14 @@ class ActivityLogOut(BaseModel):
 
     id: int
     user_id: Optional[int] = None
+    organization_id: Optional[int] = None
     user_email: Optional[str] = None
     action: str
     category: str
+    resource_type: Optional[str] = None
+    resource_id: Optional[str] = None
+    ip_address: Optional[str] = None
+    status: str = "success"
     description: str
     metadata_json: Optional[Dict[str, Any]] = None
     created_at: datetime

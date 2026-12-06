@@ -1,19 +1,27 @@
-"""Evidently AI & statistical drift monitoring routes."""
+"""Evidently AI data/prediction/concept drift, degradation alerts, and inference telemetry routes."""
 
-from typing import List
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_roles
+from app.api.deps import get_current_user, require_roles, require_scope
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
+from app.core.metrics import MODEL_ALERTS_OPEN_GAUGE
+from app.models.mlops_governance import InferenceLog, ModelAlert
 from app.models.monitoring import MonitoringReport
 from app.models.user import User
-from app.schemas.ml import MonitoringReportOut, MonitoringRunRequest
+from app.schemas.ml import (
+    AlertUpdateRequest,
+    ConceptDriftRequest,
+    MonitoringReportOut,
+    MonitoringRunRequest,
+)
 from app.services import monitoring_service
 
-router = APIRouter(prefix="/monitoring", tags=["Model Monitoring"])
+router = APIRouter(prefix="/monitoring", tags=["Model Monitoring & Alerts"])
 
 
 @router.post("/run", response_model=MonitoringReportOut)
@@ -32,10 +40,24 @@ def trigger_monitoring(
     return MonitoringReportOut.model_validate(rep)
 
 
+@router.post("/concept-drift")
+def trigger_concept_drift(
+    payload: ConceptDriftRequest,
+    user: User = Depends(require_roles(["admin", "analyst"])),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    return monitoring_service.run_concept_drift_check(
+        db,
+        task_type=payload.task_type,
+        samples=[s.model_dump() for s in payload.samples],
+        user=user,
+    )
+
+
 @router.get("/reports", response_model=List[MonitoringReportOut])
 def list_monitoring_reports(
     limit: int = Query(default=30, ge=1, le=100),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("monitoring:read")),
     db: Session = Depends(get_db),
 ) -> List[MonitoringReportOut]:
     reports = (
@@ -50,10 +72,96 @@ def list_monitoring_reports(
 @router.get("/reports/{report_id}", response_model=MonitoringReportOut)
 def get_monitoring_report(
     report_id: int,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("monitoring:read")),
     db: Session = Depends(get_db),
 ) -> MonitoringReportOut:
     rep = db.query(MonitoringReport).filter(MonitoringReport.id == report_id).first()
     if not rep:
         raise NotFoundError(f"Monitoring report id={report_id} not found.")
     return MonitoringReportOut.model_validate(rep)
+
+
+@router.get("/alerts")
+def list_model_alerts(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=200),
+    _user: User = Depends(require_scope("monitoring:read")),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    q = db.query(ModelAlert)
+    if status_filter and status_filter != "all":
+        q = q.filter(ModelAlert.status == status_filter)
+    rows = q.order_by(ModelAlert.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": a.id,
+            "task_type": a.task_type,
+            "model_run_id": a.model_run_id,
+            "monitoring_report_id": a.monitoring_report_id,
+            "alert_type": a.alert_type,
+            "severity": a.severity,
+            "title": a.title,
+            "message": a.message,
+            "metrics": a.metrics_json,
+            "status": a.status,
+            "created_at": a.created_at.isoformat(),
+            "resolved_at": a.resolved_at.isoformat() if a.resolved_at else None,
+        }
+        for a in rows
+    ]
+
+
+@router.patch("/alerts/{alert_id}")
+def update_model_alert(
+    alert_id: int,
+    payload: AlertUpdateRequest,
+    user: User = Depends(require_roles(["admin", "analyst"])),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    alert = db.query(ModelAlert).filter(ModelAlert.id == alert_id).first()
+    if not alert:
+        raise NotFoundError(f"Model alert id={alert_id} not found.")
+    alert.status = payload.status
+    alert.acknowledged_by_id = user.id
+    if payload.status == "resolved":
+        alert.resolved_at = datetime.now(timezone.utc)
+    db.add(alert)
+    db.commit()
+    db.refresh(alert)
+    MODEL_ALERTS_OPEN_GAUGE.set(db.query(ModelAlert).filter(ModelAlert.status == "open").count())
+    return {
+        "id": alert.id,
+        "status": alert.status,
+        "resolved_at": alert.resolved_at.isoformat() if alert.resolved_at else None,
+    }
+
+
+@router.get("/inference-telemetry")
+def get_inference_telemetry(
+    limit: int = Query(default=50, ge=1, le=200),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    logs = db.query(InferenceLog).order_by(InferenceLog.created_at.desc()).limit(limit).all()
+    latencies = [float(x.latency_ms) for x in logs]
+    skew_count = sum(1 for x in logs if x.skew_detected)
+    return {
+        "total_logged": len(logs),
+        "avg_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else 0.0,
+        "skew_events": skew_count,
+        "recent": [
+            {
+                "id": x.id,
+                "task_type": x.task_type,
+                "model_run_id": x.model_run_id,
+                "mode": x.mode,
+                "latency_ms": x.latency_ms,
+                "prediction_value": x.prediction_value,
+                "confidence_score": x.confidence_score,
+                "skew_detected": x.skew_detected,
+                "skew_details": x.skew_details_json,
+                "created_at": x.created_at.isoformat(),
+            }
+            for x in logs[:20]
+        ],
+    }

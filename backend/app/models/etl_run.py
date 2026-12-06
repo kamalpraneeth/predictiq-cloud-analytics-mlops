@@ -16,6 +16,7 @@ class ETLRun(Base):
     dataset_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    organization_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
     triggered_by_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

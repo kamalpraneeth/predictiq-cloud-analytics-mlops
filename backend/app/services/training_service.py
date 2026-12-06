@@ -1,6 +1,7 @@
-"""ML training jobs, MLflow logging, champion promotion/rollback, and real-time/batch inference."""
+"""ML training jobs, HPO, MLflow logging, feature versioning, promotion gates, SHA-256 integrity, and inference."""
 
 import gc
+import math
 import os
 import threading
 import time
@@ -17,17 +18,33 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.exceptions import ModelNotReadyError, NotFoundError, ValidationError
 from app.core.metrics import INFERENCE_LATENCY, PREDICTION_COUNT, TRAINING_DURATION
+from app.core.storage import get_storage_adapter
 from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
 from app.models.dataset import Dataset
 from app.models.ml_run import MLModelRun
+from app.models.mlops_governance import InferenceLog
 from app.models.prediction import PredictionResult
 from app.models.user import User
 from app.models.warehouse import DimCustomer
 from app.services.activity_service import record_activity
 from app.services.analytics_service import invalidate_analytics_cache
 from app.services.dataset_service import load_dataset_dataframe
-from ml_pipelines.churn import _ensure_churn_features
+from ml_pipelines.churn import (
+    CHURN_CATEGORICAL_FEATURES,
+    CHURN_NUMERIC_FEATURES,
+    _ensure_churn_features,
+)
 from ml_pipelines.explainability import compute_local_shap_drivers
+from mlops.governance import (
+    build_model_card,
+    compute_file_sha256,
+    compute_training_schema_stats,
+    create_model_alert,
+    evaluate_promotion_gate,
+    register_feature_set_version,
+    validate_serving_consistency,
+    verify_artifact_integrity,
+)
 
 TASK_TO_DATASET_TYPE = {
     "sales_forecasting": "retail_transactions",
@@ -95,6 +112,32 @@ def _select_best_index(runs: List[Dict[str, Any]], primary_metric: str) -> int:
     return best_idx
 
 
+def _compute_feature_contract(task_type: str, df: pd.DataFrame) -> Tuple[List[str], Dict[str, Any], Dict[str, Any]]:
+    if task_type == "churn_prediction":
+        feat_df = _ensure_churn_features(df)
+        cols = [c for c in (CHURN_NUMERIC_FEATURES + CHURN_CATEGORICAL_FEATURES) if c in feat_df.columns]
+        transforms = {
+            "numeric_imputer": "median",
+            "numeric_scaler": "StandardScaler",
+            "categorical_encoder": "OneHotEncoder(handle_unknown=ignore)",
+            "derived_features": ["avg_monthly_spend", "tickets_per_year", "engagement_health_index"],
+        }
+        return cols, transforms, compute_training_schema_stats(feat_df, cols)
+    if task_type == "sales_forecasting":
+        from ml_pipelines.forecasting import FORECAST_FEATURES, build_forecast_features, prepare_sales_series
+
+        feat_df = build_forecast_features(prepare_sales_series(df, freq="D")).dropna(subset=FORECAST_FEATURES)
+        transforms = {
+            "lags": [1, 2, 7, 14, 21],
+            "rolling_windows": ["ema_7", "rolling_mean_7", "rolling_median_7", "rolling_std_7", "rolling_mean_30"],
+            "cyclical_calendar": ["day_of_week_sin/cos", "day_of_month", "is_weekend", "is_month_end"],
+            "target_modes_hpo": ["raw", "residual_ema7"],
+        }
+        return list(FORECAST_FEATURES), transforms, compute_training_schema_stats(feat_df, list(FORECAST_FEATURES))
+    cols = [str(c) for c in df.columns if c not in ("id", "dataset_id", "is_synthetic")][:20]
+    return cols, {"pipeline": task_type}, compute_training_schema_stats(df, cols)
+
+
 def execute_training_sync(
     db: Session,
     *,
@@ -112,10 +155,20 @@ def execute_training_sync(
     settings = get_settings()
     dataset = _resolve_dataset(db, task_type, dataset_id)
     df, _ = load_dataset_dataframe(dataset, prefer_cleaned=True)
-    artifact_dir = settings.data_dir_path / "models" / task_type
     job_id = existing_job_id or uuid.uuid4().hex[:12]
+    artifact_dir = settings.data_dir_path / "models" / task_type / job_id
 
     had_champion = _has_existing_champion(db, task_type)
+    feat_cols, feat_transforms, training_schema = _compute_feature_contract(task_type, df)
+    fsv = register_feature_set_version(
+        db,
+        task_type=task_type,
+        features=feat_cols,
+        transformations=feat_transforms,
+        stats=training_schema,
+        dataset_id=dataset.id,
+        organization_id=user.organization_id if user else dataset.organization_id,
+    )
 
     if task_type == "sales_forecasting":
         from ml_pipelines.forecasting import train_and_evaluate_forecasting
@@ -207,24 +260,58 @@ def execute_training_sync(
     best_idx = _select_best_index(raw_runs, raw_runs[0]["primary_metric_name"])
     saved_runs: List[MLModelRun] = []
     reg_name = REGISTRY_NAMES[task_type]
+    storage = get_storage_adapter()
+    org_id = user.organization_id if user else dataset.organization_id
 
     for idx, r in enumerate(raw_runs):
         from mlops.mlflow_tracker import log_model_run_to_mlflow, set_mlflow_champion_alias
+
+        art_path = r.get("artifact_path")
+        art_sha = compute_file_sha256(Path(art_path)) if art_path else None
+        art_storage_key: Optional[str] = None
+        if art_path and Path(art_path).exists() and storage.backend_name == "s3":
+            key = f"models/{task_type}/{job_id}_{Path(art_path).name}"
+            storage.save_bytes(key, Path(art_path).read_bytes())
+            art_storage_key = key
+
+        gate_passed, gate_report = evaluate_promotion_gate(task_type, r, raw_runs)
+        prelim_ver = f"v{idx + 1}"
+        model_card = build_model_card(
+            task_type=task_type,
+            algorithm=r["algorithm"],
+            model_version=prelim_ver,
+            dataset=dataset,
+            feature_set_version=fsv.version,
+            hyperparameters=r["hyperparameters"],
+            metrics=r["metrics"],
+            promotion_gate=gate_report,
+            feature_importance=r.get("feature_importance"),
+            artifact_sha256=art_sha,
+            hpo_summary=r.get("hpo_summary"),
+        )
 
         mlflow_meta = log_model_run_to_mlflow(
             task_type=task_type,
             algorithm=r["algorithm"],
             hyperparameters=r["hyperparameters"],
             metrics=r["metrics"],
-            artifact_path=r["artifact_path"],
+            artifact_path=art_path,
             dataset_id=dataset.id,
             dataset_version=dataset.version,
             training_duration_sec=elapsed_sec,
             registered_model_name=reg_name,
+            feature_set_version=fsv.version,
+            artifact_sha256=art_sha,
+            model_card=model_card,
         )
-        is_champ = (not had_champion) and (idx == best_idx)
+        final_ver = mlflow_meta.get("model_version") or prelim_ver
+        model_card["model_details"]["version"] = final_ver
+
+        is_champ = (not had_champion) and (idx == best_idx) and gate_passed
         if is_champ:
             set_mlflow_champion_alias(reg_name, mlflow_meta.get("model_version"))
+
+        stage = "champion" if is_champ else ("candidate" if gate_passed else "rejected")
 
         row = MLModelRun(
             job_id=f"{job_id}-{idx+1}",
@@ -232,11 +319,21 @@ def execute_training_sync(
             algorithm=r["algorithm"],
             dataset_id=dataset.id,
             dataset_version=dataset.version,
+            organization_id=org_id,
             status="completed",
             progress_pct=100,
             mlflow_run_id=mlflow_meta.get("mlflow_run_id"),
             mlflow_experiment_id=mlflow_meta.get("mlflow_experiment_id"),
-            artifact_path=r["artifact_path"],
+            artifact_path=art_path,
+            artifact_sha256=art_sha,
+            artifact_storage_key=art_storage_key,
+            feature_set_version=fsv.version,
+            lifecycle_stage=stage,
+            promotion_gate_passed=gate_passed,
+            promotion_gate_json=gate_report,
+            model_card_json=model_card,
+            training_schema_json=training_schema,
+            hpo_summary_json=r.get("hpo_summary"),
             hyperparameters_json=r["hyperparameters"],
             metrics_json=r["metrics"],
             primary_metric_name=r["primary_metric_name"],
@@ -244,7 +341,7 @@ def execute_training_sync(
             feature_importance_json=r["feature_importance"],
             extra_payload_json=r["extra_payload"],
             is_champion=is_champ,
-            model_version=mlflow_meta.get("model_version") or f"v{idx+1}",
+            model_version=final_ver,
             training_duration_sec=elapsed_sec,
             trained_by_id=user.id if user else None,
             completed_at=datetime.now(timezone.utc),
@@ -257,6 +354,7 @@ def execute_training_sync(
     db.add(
         PredictionResult(
             task_type=task_type,
+            organization_id=org_id,
             model_run_id=top_run.id,
             dataset_id=dataset.id,
             summary_json=pred_summary,
@@ -275,13 +373,15 @@ def execute_training_sync(
         db,
         action="MODEL_TRAINING_COMPLETED",
         category="training",
+        resource_type="ml_model_run",
+        resource_id=str(top_run.id),
         description=(
-            f"Trained {len(saved_runs)} model(s) for {task_type} ({dataset.version}) in {elapsed_sec}s. "
+            f"Trained {len(saved_runs)} model(s) for {task_type} ({dataset.version}, {fsv.version}) in {elapsed_sec}s. "
             f"Top: {top_run.algorithm} ({top_run.primary_metric_name}={top_run.primary_metric_value}). "
             + ("Pending manual evaluation/promotion." if had_champion else "Set as initial champion.")
         ),
         user=user,
-        metadata={"task_type": task_type, "dataset_id": dataset.id},
+        metadata={"task_type": task_type, "dataset_id": dataset.id, "feature_set_version": fsv.version},
     )
     return saved_runs
 
@@ -297,6 +397,7 @@ def queue_background_training(
         algorithm="PipelineEnsemble",
         dataset_id=ds.id,
         dataset_version=ds.version,
+        organization_id=user.organization_id,
         status="queued",
         progress_pct=10,
         primary_metric_name="pending",
@@ -353,13 +454,42 @@ def background_training_worker(
 
 
 def promote_champion_model(
-    db: Session, model_run_id: int, actor: User, reason: str, is_rollback: bool = False
+    db: Session,
+    model_run_id: int,
+    actor: User,
+    reason: str,
+    is_rollback: bool = False,
+    force_override: bool = False,
 ) -> MLModelRun:
     target = db.query(MLModelRun).filter(MLModelRun.id == model_run_id).first()
     if not target:
         raise NotFoundError(f"Model run id={model_run_id} not found.")
     if target.status != "completed":
         raise ValidationError("Only completed models can be promoted or rolled back to.")
+
+    # Enforce promotion approval rules unless rollback or explicit justified override
+    if not is_rollback and target.promotion_gate_passed is False and not force_override:
+        raise ValidationError(
+            "Promotion gate rejected this candidate (failed baseline or quality rules). "
+            "Review promotion_gate_json or provide force_override=true with audit reason."
+        )
+
+    # Verify cryptographic artifact integrity before promotion when artifact path exists
+    if target.artifact_path and target.artifact_sha256:
+        integrity = verify_artifact_integrity(target.artifact_path, target.artifact_sha256)
+        if not integrity["verified"]:
+            create_model_alert(
+                db,
+                task_type=target.task_type,
+                alert_type="artifact_integrity",
+                severity="critical",
+                title=f"Artifact integrity check failed for run #{target.id}",
+                message=integrity["reason"],
+                organization_id=target.organization_id,
+                model_run_id=target.id,
+                metrics=integrity,
+            )
+            raise ValidationError(integrity["reason"])
 
     current_champ = (
         db.query(MLModelRun)
@@ -370,9 +500,11 @@ def promote_champion_model(
 
     db.query(MLModelRun).filter(
         MLModelRun.task_type == target.task_type, MLModelRun.is_champion.is_(True)
-    ).update({"is_champion": False})
+    ).update({"is_champion": False, "lifecycle_stage": "archived"})
 
     target.is_champion = True
+    target.lifecycle_stage = "champion"
+    target.approved_by_id = actor.id
     if is_rollback and prev_champ_id and prev_champ_id != target.id:
         target.rolled_back_from_id = prev_champ_id
     db.add(target)
@@ -391,13 +523,19 @@ def promote_champion_model(
         db,
         action=action_code,
         category="mlops",
+        resource_type="ml_model_run",
+        resource_id=str(target.id),
         description=(
             f"{'Rolled back' if is_rollback else 'Promoted'} {target.algorithm} "
             f"(id={target.id}, v={target.model_version}, {target.primary_metric_name}={target.primary_metric_value}) "
             f"for {target.task_type}. Reason: {reason}"
         ),
         user=actor,
-        metadata={"model_run_id": target.id, "previous_champion_id": prev_champ_id},
+        metadata={
+            "model_run_id": target.id,
+            "previous_champion_id": prev_champ_id,
+            "force_override": force_override,
+        },
     )
     return target
 
@@ -407,7 +545,7 @@ _PIPELINE_CACHE: Dict[Tuple[str, int], Any] = {}
 _PIPELINE_CACHE_MAX = 4
 
 
-def _load_cached_pipeline(artifact_path: str) -> Any:
+def _load_cached_pipeline(artifact_path: str, expected_sha256: Optional[str] = None) -> Any:
     path_obj = Path(artifact_path)
     mtime_ns = path_obj.stat().st_mtime_ns
     key = (str(path_obj), mtime_ns)
@@ -415,6 +553,10 @@ def _load_cached_pipeline(artifact_path: str) -> Any:
         cached = _PIPELINE_CACHE.get(key)
         if cached is not None:
             return cached
+        if expected_sha256:
+            check = verify_artifact_integrity(artifact_path, expected_sha256)
+            if not check["verified"]:
+                raise ModelNotReadyError(f"Refusing to load corrupted model artifact: {check['reason']}")
         pipe = joblib.load(artifact_path)
         if len(_PIPELINE_CACHE) >= _PIPELINE_CACHE_MAX:
             _PIPELINE_CACHE.clear()
@@ -455,18 +597,43 @@ def _load_active_churn_model(db: Session) -> MLModelRun:
                 if fallback.exists():
                     resolved_path = fallback
                     break
+            if resolved_path is None and run.artifact_storage_key:
+                storage = get_storage_adapter()
+                if storage.exists(run.artifact_storage_key):
+                    resolved_path = storage.resolve_local_path(run.artifact_storage_key)
     if not run or resolved_path is None:
         raise ModelNotReadyError("No trained churn model artifact found. Train churn models first.")
     run.artifact_path = str(resolved_path)
     return run
 
 
+def _probability_uncertainty(prob: float) -> Dict[str, Any]:
+    """Compute binary predictive entropy and confidence score for uncertainty reporting."""
+    p = min(max(float(prob), 1e-6), 1.0 - 1e-6)
+    entropy = -(p * math.log2(p) + (1.0 - p) * math.log2(1.0 - p))
+    confidence = round(max(0.0, min(1.0, 1.0 - entropy)), 4)
+    margin = round(min(0.18, 0.04 + 0.14 * entropy), 4)
+    return {
+        "confidence_score": confidence,
+        "uncertainty_entropy": round(entropy, 4),
+        "confidence_interval_90": [
+            round(max(0.0, p - margin), 4),
+            round(min(1.0, p + margin), 4),
+        ],
+        "confidence_band": "High" if confidence >= 0.65 else ("Moderate" if confidence >= 0.30 else "Uncertain"),
+    }
+
+
 def predict_churn_records(
-    db: Session, records: List[Dict[str, Any]], high_thresh: float = 0.65, med_thresh: float = 0.35
+    db: Session,
+    records: List[Dict[str, Any]],
+    high_thresh: float = 0.65,
+    med_thresh: float = 0.35,
+    organization_id: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     t0 = time.perf_counter()
     model_run = _load_active_churn_model(db)
-    pipe = _load_cached_pipeline(model_run.artifact_path)
+    pipe = _load_cached_pipeline(model_run.artifact_path, expected_sha256=model_run.artifact_sha256)
 
     rows = []
     for rec in records:
@@ -476,6 +643,8 @@ def predict_churn_records(
         rows.append(r)
 
     df = _ensure_churn_features(pd.DataFrame(rows))
+    consistency = validate_serving_consistency(model_run.training_schema_json, df)
+
     probs = pipe.predict_proba(df)[:, 1]
     prep = pipe.named_steps["preprocessor"]
     X_trans = prep.transform(df)
@@ -486,20 +655,50 @@ def predict_churn_records(
     for idx, prob in enumerate(probs):
         p = float(prob)
         tier = "High" if p >= high_thresh else ("Medium" if p >= med_thresh else "Low")
+        unc = _probability_uncertainty(p)
         outputs.append(
             {
                 "model_run_id": model_run.id,
                 "algorithm": model_run.algorithm,
+                "model_version": model_run.model_version,
+                "feature_set_version": model_run.feature_set_version,
                 "churn_probability": round(p, 4),
                 "churn_probability_pct": round(p * 100.0, 2),
                 "predicted_churn": p >= 0.5,
                 "risk_tier": tier,
+                "confidence_score": unc["confidence_score"],
+                "uncertainty_entropy": unc["uncertainty_entropy"],
+                "confidence_interval_90": unc["confidence_interval_90"],
+                "confidence_band": unc["confidence_band"],
+                "serving_consistency": consistency,
                 "top_shap_drivers": drivers_list[idx] if idx < len(drivers_list) else [],
             }
         )
 
-    INFERENCE_LATENCY.labels("churn_prediction").observe(time.perf_counter() - t0)
-    PREDICTION_COUNT.labels("churn_prediction", "single" if len(records) == 1 else "batch").inc(len(records))
+    elapsed_sec = time.perf_counter() - t0
+    INFERENCE_LATENCY.labels("churn_prediction").observe(elapsed_sec)
+    mode = "single" if len(records) == 1 else "batch"
+    PREDICTION_COUNT.labels("churn_prediction", mode).inc(len(records))
+
+    # Persist lightweight inference monitoring telemetry
+    try:
+        db.add(
+            InferenceLog(
+                organization_id=organization_id or model_run.organization_id,
+                task_type="churn_prediction",
+                model_run_id=model_run.id,
+                mode=mode,
+                latency_ms=round(elapsed_sec * 1000.0, 2),
+                prediction_value=outputs[0]["churn_probability"] if outputs else None,
+                confidence_score=outputs[0]["confidence_score"] if outputs else None,
+                skew_detected=bool(consistency.get("skew_detected", False)),
+                skew_details_json=consistency if consistency.get("skew_detected") else None,
+            )
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+
     del df, X_trans
     if len(records) > 10:
         gc.collect()

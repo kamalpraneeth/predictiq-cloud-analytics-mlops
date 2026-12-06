@@ -1,4 +1,4 @@
-"""User activity and system audit logging service."""
+"""Tenant-aware user activity and security audit logging service."""
 
 from typing import Any, Dict, Optional
 
@@ -15,14 +15,25 @@ def record_activity(
     category: str,
     description: str,
     user: Optional[User] = None,
+    organization_id: Optional[int] = None,
+    resource_type: Optional[str] = None,
+    resource_id: Optional[str] = None,
+    ip_address: Optional[str] = None,
+    status: str = "success",
     metadata: Optional[Dict[str, Any]] = None,
     commit: bool = True,
 ) -> ActivityLog:
+    resolved_org = organization_id if organization_id is not None else (user.organization_id if user else None)
     entry = ActivityLog(
         user_id=user.id if user else None,
+        organization_id=resolved_org,
         user_email=user.email if user else None,
         action=action,
         category=category,
+        resource_type=resource_type,
+        resource_id=str(resource_id) if resource_id is not None else None,
+        ip_address=ip_address,
+        status=status,
         description=description,
         metadata_json=metadata,
     )

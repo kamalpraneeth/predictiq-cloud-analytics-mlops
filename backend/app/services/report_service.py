@@ -338,7 +338,12 @@ def generate_executive_pdf_report(db: Session) -> bytes:
 
 
 def generate_analytics_export(
-    db: Session, *, report_type: str, export_format: str
+    db: Session,
+    *,
+    report_type: str,
+    export_format: str,
+    organization_id: int | None = None,
+    only_synthetic: bool = False,
 ) -> Tuple[bytes, str, str]:
     if report_type == "executive_summary" and export_format == "pdf":
         return generate_executive_pdf_report(db), "application/pdf", "predictiq_executive_report.pdf"
@@ -360,6 +365,18 @@ def generate_analytics_export(
         rows = pred.predictions_json.get("flagged_transactions", []) if pred and pred.predictions_json else []
         payload = rows
     elif report_type == "data_quality":
+        from sqlalchemy import or_
+
+        ds_q = db.query(Dataset)
+        if only_synthetic:
+            ds_q = ds_q.filter(Dataset.is_synthetic.is_(True))
+        if organization_id is not None:
+            ds_q = ds_q.filter(
+                or_(
+                    Dataset.organization_id == organization_id,
+                    Dataset.organization_id.is_(None) & Dataset.is_synthetic.is_(True),
+                )
+            )
         rows = [
             {
                 "dataset_id": d.id,
@@ -370,7 +387,7 @@ def generate_analytics_export(
                 "quality_score": d.quality_score,
                 "status": d.status,
             }
-            for d in db.query(Dataset).all()
+            for d in ds_q.all()
         ]
         payload = rows
     elif report_type == "drift_monitoring":

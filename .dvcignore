@@ -1,0 +1,7 @@
+.venv/
+frontend/node_modules/
+frontend/dist/
+data/_pytest_tmp/
+mlruns/
+mlartifacts/
+*.log

@@ -24,14 +24,44 @@ variable "vpc_cidr" {
 
 variable "allowed_admin_cidr" {
   type        = string
-  description = "Restrict SSH/HTTP admin access to your public IP (/32)"
-  default     = "0.0.0.0/0"
+  description = "Restrict HTTP/HTTPS/SSH admin access to your public IP (/32)"
+  default     = "127.0.0.1/32"
+}
+
+variable "enable_ssh" {
+  type        = bool
+  description = "Keep false to enforce AWS Systems Manager (SSM) Session Manager without opening port 22"
+  default     = false
+}
+
+variable "s3_force_destroy" {
+  type        = bool
+  description = "Allow Terraform destroy to delete non-empty buckets in ephemeral validation environments only"
+  default     = false
+}
+
+variable "enable_budget_alert" {
+  type        = bool
+  description = "Provision AWS Budgets cost-control guardrail"
+  default     = true
+}
+
+variable "monthly_budget_limit_usd" {
+  type        = string
+  description = "Monthly USD spend alert threshold"
+  default     = "1.0"
+}
+
+variable "budget_alert_email" {
+  type        = string
+  description = "Email recipient for AWS Budget alerts"
+  default     = "ops@predictiq.example"
 }
 
 variable "ec2_instance_type" {
   type        = string
-  description = "EC2 instance size"
-  default     = "t3.medium"
+  description = "EC2 instance size (t3.micro for free-tier credit validation; t3.medium for full Compose)"
+  default     = "t3.micro"
 }
 
 variable "ec2_ami_id" {

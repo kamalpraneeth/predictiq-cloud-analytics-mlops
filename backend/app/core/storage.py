@@ -84,20 +84,28 @@ class S3StorageAdapter:
         endpoint_url: str = "",
         aws_access_key_id: str = "",
         aws_secret_access_key: str = "",
+        force_path_style: bool = True,
     ) -> None:
         if not bucket:
             raise StorageError("AWS_S3_BUCKET must be configured when STORAGE_BACKEND=s3.")
         try:
             import boto3
+            from botocore.config import Config as BotoConfig
         except ImportError as exc:
             raise StorageError("boto3 is required when STORAGE_BACKEND=s3.") from exc
 
-        client_kwargs = {"region_name": region}
+        client_kwargs: dict = {"region_name": region}
         if endpoint_url:
             client_kwargs["endpoint_url"] = endpoint_url
         if aws_access_key_id and aws_secret_access_key:
             client_kwargs["aws_access_key_id"] = aws_access_key_id
             client_kwargs["aws_secret_access_key"] = aws_secret_access_key
+        if force_path_style or endpoint_url:
+            client_kwargs["config"] = BotoConfig(
+                s3={"addressing_style": "path"},
+                signature_version="s3v4",
+                retries={"max_attempts": 3, "mode": "standard"},
+            )
 
         self.bucket = bucket
         self.client = boto3.client("s3", **client_kwargs)
@@ -155,13 +163,15 @@ class S3StorageAdapter:
 
 def get_storage_adapter() -> StorageAdapter:
     settings = get_settings()
+    endpoint = settings.AWS_S3_ENDPOINT_URL or settings.AWS_ENDPOINT_URL_S3
     if settings.STORAGE_BACKEND.lower() == "s3" and settings.AWS_S3_BUCKET:
         return S3StorageAdapter(
             bucket=settings.AWS_S3_BUCKET,
             region=settings.AWS_REGION,
             cache_dir=settings.data_dir_path / "_s3_cache",
-            endpoint_url=settings.AWS_S3_ENDPOINT_URL,
+            endpoint_url=endpoint,
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            force_path_style=settings.S3_FORCE_PATH_STYLE,
         )
     return LocalStorageAdapter(settings.data_dir_path)

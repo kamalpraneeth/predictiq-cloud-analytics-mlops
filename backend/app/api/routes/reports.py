@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_scope
 from app.core.config import PROJECT_ROOT
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
@@ -30,16 +30,23 @@ def export_report(
         pattern="^(executive_summary|sales_forecast|churn_risk|anomalies|model_runs|data_quality|drift_monitoring)$",
     ),
     export_format: str = Query(default="pdf", pattern="^(pdf|csv|xlsx|json)$"),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("reports:export")),
     db: Session = Depends(get_db),
 ) -> Response:
+    only_synthetic = user.email == "demo@predictiq.ai" or user.role == "viewer"
     content, media_type, filename = report_service.generate_analytics_export(
-        db, report_type=report_type, export_format=export_format
+        db,
+        report_type=report_type,
+        export_format=export_format,
+        organization_id=user.organization_id,
+        only_synthetic=only_synthetic,
     )
     record_activity(
         db,
         action="REPORT_EXPORTED",
         category="report",
+        resource_type="report",
+        resource_id=report_type,
         description=f"Exported {report_type} ({export_format.upper()})",
         user=user,
     )

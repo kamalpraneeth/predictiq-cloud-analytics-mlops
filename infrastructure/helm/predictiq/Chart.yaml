@@ -1,0 +1,13 @@
+apiVersion: v2
+name: predictiq
+description: PredictIQ Enterprise Predictive Analytics, MLOps & GenAI RAG Helm Chart
+type: application
+version: 2.0.0
+appVersion: "2.0.0"
+keywords:
+  - analytics
+  - mlops
+  - fastapi
+  - react
+  - postgresql
+  - pgvector

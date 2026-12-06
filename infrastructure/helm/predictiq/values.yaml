@@ -1,0 +1,64 @@
+namespace: predictiq
+
+global:
+  appEnv: production
+  enablePublicDemo: "true"
+  enableDemoAccounts: "false"
+  allowPublicRegistration: "false"
+  reportingCutoffDate: "2026-12-04"
+  corsOrigins: "http://localhost,http://localhost:3000,http://127.0.0.1:8080"
+
+secrets:
+  secretKey: "change-me-at-deploy-time-with-at-least-32-secure-characters"
+  postgresPassword: "predictiq_k8s_password"
+
+postgres:
+  enabled: true
+  image: pgvector/pgvector:pg16
+  user: predictiq
+  database: predictiq
+  storageSize: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+backend:
+  image: predictiq-production:ci
+  imagePullPolicy: IfNotPresent
+  replicas: 2
+  port: 10000
+  storageSize: 1Gi
+  serveFrontendSpa: "true"
+  resources:
+    requests:
+      cpu: 150m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 768Mi
+
+ingress:
+  enabled: true
+  className: nginx
+  host: ""
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  cpuUtilization: 70
+  memoryUtilization: 80
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+
+monitoring:
+  serviceMonitorEnabled: false

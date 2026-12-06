@@ -110,7 +110,7 @@ def main() -> int:
             page.screenshot(path=str(shot_dir / f"{pfx}01_login_public_demo.png"), full_page=True)
             explore_btn.click()
             page.wait_for_url(f"{base_url}/", timeout=20000)
-            page.get_by_text("Interactive Demo", exact=False).first.wait_for(state="visible", timeout=15000)
+            page.get_by_text("Interactive Product Demo", exact=False).first.wait_for(state="visible", timeout=15000)
         else:
             page.get_by_role("button", name="Admin Demo").wait_for(state="visible", timeout=15000)
             page.screenshot(path=str(shot_dir / f"{pfx}01_login.png"), full_page=True)
@@ -216,8 +216,8 @@ def main() -> int:
         suggested_btn = page.get_by_role("button", name="Which region generates the highest revenue?")
         suggested_btn.wait_for(state="visible", timeout=15000)
         suggested_btn.click()
-        page.get_by_text("deterministic_rule_based_analyst", exact=False).wait_for(
-            state="visible", timeout=15000
+        page.get_by_text("Grounding:", exact=False).first.wait_for(
+            state="visible", timeout=20000
         )
         wait_settled(page)
         page.screenshot(path=str(shot_dir / f"{pfx}11_ai_assistant.png"), full_page=True)
@@ -283,7 +283,7 @@ def main() -> int:
             explore_btn.wait_for(state="visible", timeout=15000)
             explore_btn.click()
             page.wait_for_url(f"{base_url}/", timeout=15000)
-            page.get_by_text("Interactive Demo", exact=False).first.wait_for(state="visible", timeout=15000)
+            page.get_by_text("Interactive Product Demo", exact=False).first.wait_for(state="visible", timeout=15000)
             token = page.evaluate("localStorage.getItem('predictiq_access_token') || ''")
             sec_checks = check_security_isolation(base_url, token)
 

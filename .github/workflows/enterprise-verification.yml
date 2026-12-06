@@ -1,0 +1,144 @@
+name: Enterprise Infrastructure, Real LLM RAG, AWS LocalStack & Kubernetes Verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  real-ollama-pgvector-rag-eval:
+    name: Genuine Ollama LLM + pgvector RAG Evaluation
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: predictiq
+          POSTGRES_PASSWORD: predictiq_rag_password
+          POSTGRES_DB: predictiq_rag
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U predictiq -d predictiq_rag"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Install & Start Real Ollama + Pull Open-Source Chat & Embedding Models
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve >/tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          ollama pull qwen2.5:0.5b
+          ollama pull all-minilm
+          ollama list
+      - name: Apply Alembic Migrations (enables pgvector vector(384)) & Execute Real LLM + RAG Eval
+        env:
+          DATABASE_URL: postgresql+psycopg2://predictiq:predictiq_rag_password@127.0.0.1:5432/predictiq_rag
+          DIRECT_URL: postgresql+psycopg2://predictiq:predictiq_rag_password@127.0.0.1:5432/predictiq_rag
+          OLLAMA_ENABLED: "true"
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          OLLAMA_MODEL: qwen2.5:0.5b
+          OLLAMA_EMBEDDING_MODEL: all-minilm
+          OLLAMA_TIMEOUT_SECONDS: "60"
+          APP_ENV: development
+        run: |
+          (cd backend && alembic upgrade head)
+          python scripts/verify_real_llm_rag.py --require-real-llm --output docs/genai_live_eval.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: genai-real-llm-pgvector-eval
+          path: docs/genai_live_eval.json
+
+  aws-localstack-emulation-verify:
+    name: AWS Emulated Integration Verification (LocalStack + Terraform)
+    runs-on: ubuntu-latest
+    services:
+      localstack:
+        image: localstack/localstack:3.8
+        env:
+          SERVICES: s3,iam,ssm,logs,ec2
+          DEFAULT_REGION: us-east-1
+        ports:
+          - 4566:4566
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r backend/requirements.txt
+      - name: Wait for LocalStack readiness
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4566/_localstack/health >/dev/null; then break; fi
+            sleep 2
+          done
+      - name: Execute AWS S3/IAM/SSM/CloudWatch/VPC Verification against LocalStack
+        run: python scripts/verify_aws_localstack.py --endpoint-url http://127.0.0.1:4566 --output docs/aws_localstack_eval.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aws-localstack-verification
+          path: docs/aws_localstack_eval.json
+
+  kubernetes-kind-helm-verify:
+    name: Real Kubernetes (kind) + Helm Deployment, Inference & Rollback
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: predictiq-k8s
+          wait: 120s
+      - uses: azure/setup-helm@v4
+      - name: Deploy & Verify PredictIQ on Real kind Kubernetes Cluster
+        run: bash scripts/verify_k8s_deployment.sh
+
+  prometheus-grafana-observability-verify:
+    name: Prometheus, Alertmanager & Grafana Live Metrics Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot Postgres + Backend + Prometheus + Alertmanager + Grafana
+        env:
+          SECRET_KEY: ci_observability_secret_key_minimum_32_characters_ok
+        run: |
+          docker compose --profile monitoring up -d --build postgres backend prometheus alertmanager grafana
+          trap 'docker compose --profile monitoring logs --tail 60 || true; docker compose --profile monitoring down -v || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health/ready >/dev/null; then break; fi
+            sleep 3
+          done
+          # Generate real HTTP & ML telemetry so Prometheus scrapes live counters
+          for i in $(seq 1 8); do
+            curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+            curl -fsS http://127.0.0.1:8000/api/v1/metrics >/dev/null
+          done
+          sleep 18
+          echo "=== Prometheus Targets ==="
+          curl -fsS http://127.0.0.1:9090/api/v1/targets | python3 -c "import sys,json; d=json.load(sys.stdin); active=d['data']['activeTargets']; print([(t['labels'].get('job'), t['health']) for t in active]); assert any(t['health']=='up' for t in active)"
+          echo "=== Prometheus Alert Rules ==="
+          curl -fsS http://127.0.0.1:9090/api/v1/rules | python3 -c "import sys,json; d=json.load(sys.stdin); rules=[r['name'] for g in d['data']['groups'] for r in g['rules']]; print('Loaded alert rules:', rules); assert len(rules) >= 6"
+          echo "=== Prometheus Metrics Query ==="
+          curl -fsS "http://127.0.0.1:9090/api/v1/query?query=predictiq_process_rss_mb" | python3 -c "import sys,json; d=json.load(sys.stdin); print('RSS metric result:', d['data']['result']); assert len(d['data']['result']) >= 1"
+          echo "=== Alertmanager Status ==="
+          curl -fsS http://127.0.0.1:9093/-/healthy
+          echo ""
+          echo "=== Grafana Health & Provisioned Dashboard ==="
+          curl -fsS http://127.0.0.1:3001/api/health
+          echo ""
+          curl -fsS -u admin:predictiq_grafana http://127.0.0.1:3001/api/search | python3 -c "import sys,json; d=json.load(sys.stdin); print('Grafana dashboards:', [x.get('title') for x in d]); assert len(d) >= 1"

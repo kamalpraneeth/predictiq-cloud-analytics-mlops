@@ -30,6 +30,35 @@ from data_engineering.synthetic_data import (
 )
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls", ".json"}
+_DANGEROUS_MAGIC_PREFIXES = (
+    b"MZ",       # Windows PE executable
+    b"\x7fELF",  # Linux ELF binary
+    b"#!",       # Shell script shebang
+    b"<?php",    # PHP script
+    b"<script",  # Raw HTML/JS script
+)
+
+
+def _validate_upload_content_safety(raw_bytes: bytes, ext: str) -> None:
+    """Validate magic bytes / binary signatures to prevent polyglot or disguised executable uploads."""
+    head = raw_bytes[:64].lstrip()
+    head_lower = head.lower()
+    for sig in _DANGEROUS_MAGIC_PREFIXES:
+        if head.startswith(sig) or head_lower.startswith(sig.lower()):
+            raise ValidationError("Uploaded file failed content security inspection (disallowed binary/script header).")
+    if ext == ".xlsx":
+        if not raw_bytes.startswith(b"PK\x03\x04"):
+            raise ValidationError("Invalid .xlsx file signature (expected OOXML ZIP archive header).")
+    elif ext == ".xls":
+        if not raw_bytes.startswith(b"\xd0\xcf\x11\xe0"):
+            raise ValidationError("Invalid .xls file signature (expected OLE2 header).")
+    elif ext in (".csv", ".json"):
+        if b"\x00" in raw_bytes[:4096]:
+            raise ValidationError("Binary NUL bytes detected in text dataset upload.")
+        try:
+            raw_bytes[:8192].decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValidationError("Text dataset must be valid UTF-8 encoded.") from exc
 
 
 def read_dataframe_from_bytes(data: bytes, file_format: str) -> pd.DataFrame:
@@ -111,6 +140,8 @@ def _persist_raw_dataset(
         schema_columns_json=_schema_columns(df),
         status="validated",
         uploaded_by_id=user.id if user else None,
+        organization_id=user.organization_id if user else None,
+        workspace_id=user.workspace_id if user else None,
     )
     db.add(dataset)
     db.commit()
@@ -144,6 +175,7 @@ async def upload_dataset(
         raise ValidationError(
             f"File exceeds {settings.MAX_UPLOAD_SIZE_MB} MB upload limit."
         )
+    _validate_upload_content_safety(raw_bytes, ext)
 
     file_format = ext.lstrip(".")
     try:

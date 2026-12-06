@@ -1,48 +1,268 @@
-"""AI Business Assistant endpoints."""
+"""Generative AI Assistant, Tenant-Aware RAG (pgvector), NL2SQL, and Conversation History routes."""
 
-from typing import Any, Dict
+from typing import Any, Dict, List
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles, require_scope
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.exceptions import NotFoundError, ValidationError
 from app.core.rate_limiter import inference_rate_limiter
+from app.models.rag import AssistantConversation, AssistantMessage, KnowledgeDocument
 from app.models.user import User
-from app.schemas.ml import AssistantQueryRequest, AssistantResponse
-from app.services import assistant_service
+from app.schemas.common import MessageResponse
+from app.schemas.ml import (
+    AssistantQueryRequest,
+    AssistantResponse,
+    KnowledgeDocumentCreate,
+    NL2SQLRequest,
+    SemanticSearchRequest,
+)
+from app.services import assistant_service, rag_service
 
-router = APIRouter(prefix="/assistant", tags=["AI Assistant"])
+router = APIRouter(prefix="/assistant", tags=["Generative AI & RAG"])
 
 
 @router.get("/status")
 def assistant_status(
-    _user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("assistant:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    return {
-        "ollama": assistant_service.check_ollama_availability(db),
-        "fallback_engine": "deterministic_rule_based_analyst",
-        "suggested_questions": assistant_service.SUGGESTED_QUESTIONS,
-    }
+    return assistant_service.get_assistant_capabilities(db, user=user)
 
 
 @router.post("/query", response_model=AssistantResponse)
 def ask_assistant(
     payload: AssistantQueryRequest,
     request: Request,
-    _user: User = Depends(get_current_user),
+    user: User = Depends(require_scope("assistant:read")),
     db: Session = Depends(get_db),
 ) -> AssistantResponse:
     client_ip = request.client.host if request.client else "local"
     inference_rate_limiter.check_and_record_custom(
-        f"assistant:{client_ip}:{_user.id}",
+        f"assistant:{client_ip}:{user.id}",
         max_attempts=get_settings().INFERENCE_RATE_LIMIT_MAX_ATTEMPTS,
         window_seconds=60,
     )
     return AssistantResponse(
         **assistant_service.query_business_assistant(
-            db, question=payload.question, use_ollama=payload.use_ollama
+            db,
+            question=payload.question,
+            use_ollama=payload.use_ollama,
+            user=user,
+            conversation_id=payload.conversation_id,
+            include_sql=payload.include_sql,
         )
     )
+
+
+@router.post("/summarize", response_model=AssistantResponse)
+def generate_executive_summary(
+    request: Request,
+    use_ollama: bool = True,
+    user: User = Depends(require_scope("assistant:read")),
+    db: Session = Depends(get_db),
+) -> AssistantResponse:
+    client_ip = request.client.host if request.client else "local"
+    inference_rate_limiter.check_and_record_custom(
+        f"assistant_sum:{client_ip}:{user.id}",
+        max_attempts=get_settings().INFERENCE_RATE_LIMIT_MAX_ATTEMPTS,
+        window_seconds=60,
+    )
+    prompt = (
+        "Provide a concise executive analytical summary covering total revenue, leading region, "
+        "next 30-day revenue forecast with uncertainty note, high-risk churn accounts, anomalies, and drift status."
+    )
+    return AssistantResponse(
+        **assistant_service.query_business_assistant(
+            db, question=prompt, use_ollama=use_ollama, user=user, include_sql=True
+        )
+    )
+
+
+@router.post("/documents", status_code=status.HTTP_201_CREATED)
+def ingest_document(
+    payload: KnowledgeDocumentCreate,
+    user: User = Depends(require_roles(["admin", "analyst"])),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    doc = rag_service.ingest_knowledge_document(
+        db,
+        title=payload.title,
+        content=payload.content,
+        source_type=payload.source_type,
+        organization_id=user.organization_id,
+        workspace_id=user.workspace_id,
+        user=user,
+        is_synthetic=False,
+        ollama_cfg=assistant_service._get_ollama_config(db),
+    )
+    return {
+        "id": doc.id,
+        "title": doc.title,
+        "source_type": doc.source_type,
+        "chunk_count": doc.chunk_count,
+        "content_hash": doc.content_hash,
+        "organization_id": doc.organization_id,
+        "created_at": doc.created_at.isoformat(),
+    }
+
+
+@router.post("/documents/sync")
+def sync_knowledge_base(
+    user: User = Depends(require_roles(["admin", "analyst"])),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    return assistant_service.sync_platform_knowledge_base(db, user=user)
+
+
+@router.get("/documents")
+def list_documents(
+    user: User = Depends(require_scope("assistant:read")),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    q = db.query(KnowledgeDocument)
+    if user.email == "demo@predictiq.ai" or user.role == "viewer":
+        q = q.filter(KnowledgeDocument.is_synthetic.is_(True))
+    if user.organization_id is not None:
+        q = q.filter(
+            or_(
+                KnowledgeDocument.organization_id == user.organization_id,
+                KnowledgeDocument.organization_id.is_(None) & KnowledgeDocument.is_synthetic.is_(True),
+            )
+        )
+    return [
+        {
+            "id": d.id,
+            "title": d.title,
+            "source_type": d.source_type,
+            "chunk_count": d.chunk_count,
+            "is_synthetic": d.is_synthetic,
+            "organization_id": d.organization_id,
+            "created_at": d.created_at.isoformat(),
+        }
+        for d in q.order_by(KnowledgeDocument.created_at.desc()).all()
+    ]
+
+
+@router.delete("/documents/{doc_id}", response_model=MessageResponse)
+def delete_document(
+    doc_id: int,
+    user: User = Depends(require_roles(["admin", "analyst"])),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    doc = db.query(KnowledgeDocument).filter(KnowledgeDocument.id == doc_id).first()
+    if not doc:
+        raise NotFoundError(f"Knowledge document id={doc_id} not found.")
+    assert_tenant_resource_access(
+        user, doc.organization_id, is_synthetic=doc.is_synthetic, resource_label="knowledge document"
+    )
+    db.delete(doc)
+    db.commit()
+    return MessageResponse(message=f"Knowledge document #{doc_id} deleted.")
+
+
+@router.post("/search")
+def semantic_search(
+    payload: SemanticSearchRequest,
+    user: User = Depends(require_scope("assistant:read")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    only_syn = user.email == "demo@predictiq.ai" or user.role == "viewer"
+    chunks, backend = rag_service.retrieve_relevant_chunks(
+        db,
+        query=payload.query,
+        organization_id=user.organization_id,
+        only_synthetic=only_syn,
+        top_k=payload.top_k,
+        ollama_cfg=assistant_service._get_ollama_config(db),
+    )
+    return {"query": payload.query, "backend": backend, "results": chunks}
+
+
+@router.post("/nl2sql")
+def run_nl2sql(
+    payload: NL2SQLRequest,
+    user: User = Depends(require_scope("assistant:read")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    if rag_service.detect_prompt_injection(payload.question):
+        raise ValidationError("Security policy blocked unsafe input in NL2SQL request.")
+    sql = payload.custom_sql
+    if not sql:
+        llm, _ = assistant_service._select_active_llm(db, use_ollama=True)
+        sql = assistant_service._generate_llm_nl2sql(llm, payload.question) if llm else None
+        if not sql:
+            sql = rag_service.plan_deterministic_readonly_sql(payload.question)
+    if not sql:
+        raise ValidationError("Could not map question to a whitelisted read-only analytics SQL query.")
+    return rag_service.execute_readonly_sql(db, sql)
+
+
+@router.get("/conversations")
+def list_conversations(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    rows = (
+        db.query(AssistantConversation)
+        .filter(AssistantConversation.user_id == user.id)
+        .order_by(AssistantConversation.updated_at.desc())
+        .limit(25)
+        .all()
+    )
+    return [
+        {
+            "conversation_id": c.conversation_id,
+            "title": c.title,
+            "created_at": c.created_at.isoformat(),
+            "updated_at": c.updated_at.isoformat(),
+        }
+        for c in rows
+    ]
+
+
+@router.get("/conversations/{conversation_id}")
+def get_conversation_messages(
+    conversation_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    conv = (
+        db.query(AssistantConversation)
+        .filter(
+            AssistantConversation.conversation_id == conversation_id,
+            AssistantConversation.user_id == user.id,
+        )
+        .first()
+    )
+    if not conv:
+        raise NotFoundError(f"Conversation '{conversation_id}' not found.")
+    msgs = (
+        db.query(AssistantMessage)
+        .filter(AssistantMessage.conversation_id == conv.conversation_id)
+        .order_by(AssistantMessage.id.asc())
+        .all()
+    )
+    return {
+        "conversation_id": conv.conversation_id,
+        "title": conv.title,
+        "messages": [
+            {
+                "id": m.id,
+                "role": m.role,
+                "content": m.content,
+                "provider": m.provider,
+                "model": m.model,
+                "citations": m.citations_json or [],
+                "sql_executed": m.sql_executed,
+                "hallucination_eval": m.hallucination_eval_json,
+                "latency_ms": m.latency_ms,
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in msgs
+        ],
+    }

@@ -1,4 +1,4 @@
-"""Time-series sales forecasting: SeasonalNaive, MovingAvg, Ridge, RF, XGBoost + walk-forward CV."""
+"""Leakage-free time-series sales forecasting with TimeSeriesSplit HPO, residual-EMA7 mode, and uncertainty intervals."""
 
 from datetime import timedelta
 from pathlib import Path
@@ -12,16 +12,19 @@ from ml_pipelines.explainability import compute_global_shap_importance
 
 FORECAST_FEATURES = [
     "lag_1",
+    "lag_2",
     "lag_7",
     "lag_14",
+    "lag_21",
+    "ema_7",
     "rolling_mean_7",
+    "rolling_median_7",
     "rolling_std_7",
     "rolling_mean_30",
     "day_of_week",
     "day_of_week_sin",
     "day_of_week_cos",
     "day_of_month",
-    "month",
     "is_weekend",
     "is_month_end",
 ]
@@ -46,35 +49,47 @@ def prepare_sales_series(retail_df: pd.DataFrame, freq: str = "D") -> pd.DataFra
         .reset_index()
     )
     if freq == "W":
-        daily = (
-            daily.set_index("order_date")
-            .resample("W")
-            .sum()
-            .reset_index()
-        )
+        daily = daily.set_index("order_date").resample("W").sum().reset_index()
     return daily
 
 
 def build_forecast_features(series_df: pd.DataFrame) -> pd.DataFrame:
+    """Build strictly causal lag, rolling, EMA, and stationary cyclical calendar features (zero target leakage)."""
     df = series_df.copy().sort_values("order_date").reset_index(drop=True)
     rev = df["revenue"].astype(float)
+    shifted = rev.shift(1)
 
     df["lag_1"] = rev.shift(1)
+    df["lag_2"] = rev.shift(2)
     df["lag_7"] = rev.shift(7)
     df["lag_14"] = rev.shift(14)
-    df["rolling_mean_7"] = rev.shift(1).rolling(window=7, min_periods=3).mean()
-    df["rolling_std_7"] = rev.shift(1).rolling(window=7, min_periods=3).std().fillna(0.0)
-    df["rolling_mean_30"] = rev.shift(1).rolling(window=30, min_periods=7).mean()
+    df["lag_21"] = rev.shift(21)
+    df["ema_7"] = shifted.ewm(span=7, adjust=False, min_periods=3).mean()
+    df["rolling_mean_7"] = shifted.rolling(window=7, min_periods=3).mean()
+    df["rolling_median_7"] = shifted.rolling(window=7, min_periods=3).median()
+    df["rolling_std_7"] = shifted.rolling(window=7, min_periods=3).std().fillna(0.0)
+    df["rolling_mean_30"] = shifted.rolling(window=30, min_periods=7).mean()
 
     dt = pd.to_datetime(df["order_date"])
     df["day_of_week"] = dt.dt.dayofweek
     df["day_of_week_sin"] = np.sin(2.0 * np.pi * df["day_of_week"] / 7.0)
     df["day_of_week_cos"] = np.cos(2.0 * np.pi * df["day_of_week"] / 7.0)
     df["day_of_month"] = dt.dt.day
-    df["month"] = dt.dt.month
     df["is_weekend"] = (dt.dt.dayofweek >= 5).astype(int)
     df["is_month_end"] = (dt.dt.day >= 25).astype(int)
     return df
+
+
+def _transform_target(X_df: pd.DataFrame, y: np.ndarray, target_mode: str) -> np.ndarray:
+    if target_mode == "residual_ema7":
+        return y - X_df["ema_7"].to_numpy(dtype=float)
+    return y
+
+
+def _invert_prediction(X_df: pd.DataFrame, raw_pred: np.ndarray, target_mode: str) -> np.ndarray:
+    if target_mode == "residual_ema7":
+        return np.maximum(0.0, X_df["ema_7"].to_numpy(dtype=float) + raw_pred)
+    return np.maximum(0.0, raw_pred)
 
 
 def _regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
@@ -106,9 +121,9 @@ def _regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any
 
 
 def _walk_forward_rmse(
-    feat_df: pd.DataFrame, algo_name: str, estimator_factory: Any
+    feat_df: pd.DataFrame, algo_name: str, estimator_factory: Any, target_mode: str = "raw"
 ) -> float:
-    """Expanding-window 3-fold walk-forward validation respecting time ordering."""
+    """Expanding-window 3-fold walk-forward validation respecting chronological ordering."""
     from sklearn.metrics import mean_squared_error
 
     n = len(feat_df)
@@ -119,19 +134,67 @@ def _walk_forward_rmse(
     for sp in split_points:
         tr = feat_df.iloc[:sp]
         va = feat_df.iloc[sp : min(sp + step_len, n)]
-        if len(va) < 3:
+        if len(va) < 3 or len(tr) < 15:
             continue
+        y_tr = tr["revenue"].to_numpy(dtype=float)
+        y_va = va["revenue"].to_numpy(dtype=float)
         if algo_name == "SeasonalNaive":
             preds = va["lag_7"].to_numpy(dtype=float)
         elif algo_name == "MovingAverage":
             preds = va["rolling_mean_7"].to_numpy(dtype=float)
         else:
             est = estimator_factory()
-            est.fit(tr[FORECAST_FEATURES], tr["revenue"].to_numpy(dtype=float))
-            preds = np.maximum(0.0, est.predict(va[FORECAST_FEATURES]))
-        rmses.append(float(np.sqrt(mean_squared_error(va["revenue"].to_numpy(dtype=float), preds))))
+            X_tr_f = tr[FORECAST_FEATURES]
+            X_va_f = va[FORECAST_FEATURES]
+            est.fit(X_tr_f, _transform_target(X_tr_f, y_tr, target_mode))
+            preds = _invert_prediction(X_va_f, est.predict(X_va_f), target_mode)
+        rmses.append(float(np.sqrt(mean_squared_error(y_va, preds))))
 
     return round(float(np.mean(rmses)), 2) if rmses else 0.0
+
+
+def _ts_cv_hpo(
+    X_tr: pd.DataFrame,
+    y_tr: np.ndarray,
+    grid: List[Tuple[Dict[str, Any], Any, str]],
+) -> Tuple[Dict[str, Any], Any, str, Dict[str, Any]]:
+    """Leakage-free TimeSeriesSplit HPO selecting the lowest CV RMSE configuration."""
+    from sklearn.metrics import mean_squared_error
+    from sklearn.model_selection import TimeSeriesSplit
+
+    n_splits = 3 if len(X_tr) >= 60 else 2
+    tscv = TimeSeriesSplit(n_splits=n_splits)
+    trials: List[Dict[str, Any]] = []
+    best_rmse = float("inf")
+    best_choice = grid[0]
+
+    for params, factory, target_mode in grid:
+        fold_rmses = []
+        for tr_idx, va_idx in tscv.split(X_tr):
+            est = factory()
+            X_f_tr = X_tr.iloc[tr_idx]
+            X_f_va = X_tr.iloc[va_idx]
+            est.fit(X_f_tr, _transform_target(X_f_tr, y_tr[tr_idx], target_mode))
+            pred = _invert_prediction(X_f_va, est.predict(X_f_va), target_mode)
+            fold_rmses.append(float(np.sqrt(mean_squared_error(y_tr[va_idx], pred))))
+        mean_rmse = round(float(np.mean(fold_rmses)), 2)
+        trials.append({"params": {**params, "target_mode": target_mode}, "cv_rmse": mean_rmse})
+        if mean_rmse < best_rmse:
+            best_rmse = mean_rmse
+            best_choice = (params, factory, target_mode)
+
+    return (
+        best_choice[0],
+        best_choice[1],
+        best_choice[2],
+        {
+            "cv_strategy": f"TimeSeriesSplit(n_splits={n_splits})",
+            "trials_evaluated": len(trials),
+            "best_cv_rmse": best_rmse,
+            "best_params": {**best_choice[0], "target_mode": best_choice[2]},
+            "trials": trials,
+        },
+    )
 
 
 def _recursive_future_forecast(
@@ -139,21 +202,22 @@ def _recursive_future_forecast(
     history_df: pd.DataFrame,
     horizon_days: int,
     residual_std: float,
+    target_mode: str = "raw",
 ) -> List[Dict[str, Any]]:
-    """Generate recursive multi-step forecasts with 95% normal-approximation intervals.
-
-    Uses holdout test RMSE (`residual_std`) and horizon-expanding factor
-    `1.96 * residual_std * sqrt(1 + 0.02 * step)`, lower-bounded at 0.
-    """
+    """Generate recursive multi-step forecasts with 95% normal-approximation intervals."""
     rev_history = list(history_df["revenue"].astype(float).values)
     last_date = pd.to_datetime(history_df["order_date"].max())
     forecasts: List[Dict[str, Any]] = []
+    alpha_ema = 2.0 / (7.0 + 1.0)
+    ema_val = float(pd.Series(rev_history).ewm(span=7, adjust=False).mean().iloc[-1])
 
     for step in range(1, horizon_days + 1):
         target_date = last_date + timedelta(days=step)
         lag_1 = rev_history[-1]
+        lag_2 = rev_history[-2] if len(rev_history) >= 2 else rev_history[0]
         lag_7 = rev_history[-7] if len(rev_history) >= 7 else rev_history[0]
         lag_14 = rev_history[-14] if len(rev_history) >= 14 else rev_history[0]
+        lag_21 = rev_history[-21] if len(rev_history) >= 21 else rev_history[0]
         win_7 = rev_history[-7:] if len(rev_history) >= 7 else rev_history
         win_30 = rev_history[-30:] if len(rev_history) >= 30 else rev_history
         rm7 = float(np.mean(win_7))
@@ -162,16 +226,19 @@ def _recursive_future_forecast(
             [
                 {
                     "lag_1": lag_1,
+                    "lag_2": lag_2,
                     "lag_7": lag_7,
                     "lag_14": lag_14,
+                    "lag_21": lag_21,
+                    "ema_7": ema_val,
                     "rolling_mean_7": rm7,
+                    "rolling_median_7": float(np.median(win_7)),
                     "rolling_std_7": float(np.std(win_7)) if len(win_7) > 1 else 0.0,
                     "rolling_mean_30": float(np.mean(win_30)),
                     "day_of_week": target_date.dayofweek,
                     "day_of_week_sin": float(np.sin(2.0 * np.pi * target_date.dayofweek / 7.0)),
                     "day_of_week_cos": float(np.cos(2.0 * np.pi * target_date.dayofweek / 7.0)),
                     "day_of_month": target_date.day,
-                    "month": target_date.month,
                     "is_weekend": int(target_date.dayofweek >= 5),
                     "is_month_end": int(target_date.day >= 25),
                 }
@@ -182,7 +249,8 @@ def _recursive_future_forecast(
         elif model == "MovingAverage":
             pred = rm7
         else:
-            pred = float(max(0.0, model.predict(row[FORECAST_FEATURES])[0]))
+            raw_p = float(model.predict(row[FORECAST_FEATURES])[0])
+            pred = float(max(0.0, ema_val + raw_p)) if target_mode == "residual_ema7" else float(max(0.0, raw_p))
 
         margin = 1.96 * residual_std * np.sqrt(1.0 + 0.02 * step)
         forecasts.append(
@@ -194,6 +262,7 @@ def _recursive_future_forecast(
             }
         )
         rev_history.append(pred)
+        ema_val = alpha_ema * pred + (1.0 - alpha_ema) * ema_val
     return forecasts
 
 
@@ -228,41 +297,71 @@ def train_and_evaluate_forecasting(
     X_val, y_val = val_df[FORECAST_FEATURES], val_df["revenue"].to_numpy(dtype=float)
     X_test, y_test = test_df[FORECAST_FEATURES], test_df["revenue"].to_numpy(dtype=float)
 
+    # Leakage-free TimeSeriesSplit HPO strictly on training split (evaluates raw vs causal residual_ema7)
+    ridge_grid = [
+        (
+            {"alpha": alpha},
+            (lambda a=alpha: Pipeline([("scaler", StandardScaler()), ("model", Ridge(alpha=a, random_state=42))])),
+            tmode,
+        )
+        for alpha in (1.0, 5.0, 20.0, 75.0)
+        for tmode in ("raw", "residual_ema7")
+    ]
+    ridge_params, ridge_factory, ridge_mode, ridge_hpo = _ts_cv_hpo(X_train, y_train, ridge_grid)
+
+    rf_grid = [
+        (
+            {"n_estimators": 180, "max_depth": d, "min_samples_leaf": msl},
+            (
+                lambda depth=d, leaf=msl: RandomForestRegressor(
+                    n_estimators=180, max_depth=depth, min_samples_leaf=leaf, random_state=42, n_jobs=1
+                )
+            ),
+            tmode,
+        )
+        for d in (6, 8)
+        for msl in (2, 4)
+        for tmode in ("raw", "residual_ema7")
+    ]
+    rf_params, rf_factory, rf_mode, rf_hpo = _ts_cv_hpo(X_train, y_train, rf_grid)
+
+    xgb_grid = [
+        (
+            {"n_estimators": 200, "max_depth": d, "learning_rate": lr, "reg_lambda": reg},
+            (
+                lambda depth=d, lrate=lr, lam=reg: XGBRegressor(
+                    n_estimators=200,
+                    max_depth=depth,
+                    learning_rate=lrate,
+                    reg_lambda=lam,
+                    subsample=0.85,
+                    colsample_bytree=0.85,
+                    random_state=42,
+                    n_jobs=1,
+                    objective="reg:squarederror",
+                )
+            ),
+            tmode,
+        )
+        for d in (2, 3)
+        for lr in (0.03, 0.06)
+        for reg in (5.0, 15.0)
+        for tmode in ("raw", "residual_ema7")
+    ]
+    xgb_params, xgb_factory, xgb_mode, xgb_hpo = _ts_cv_hpo(X_train, y_train, xgb_grid)
+
     candidates = [
-        ("SeasonalNaive", lambda: "SeasonalNaive", {"lag_days": 7}),
-        ("MovingAverage", lambda: "MovingAverage", {"window_days": 7}),
-        (
-            "Ridge",
-            lambda: Pipeline([("scaler", StandardScaler()), ("model", Ridge(alpha=5.0, random_state=42))]),
-            {"alpha": 5.0},
-        ),
-        (
-            "RandomForest",
-            lambda: RandomForestRegressor(
-                n_estimators=180, max_depth=8, min_samples_leaf=3, random_state=42, n_jobs=1
-            ),
-            {"n_estimators": 180, "max_depth": 8, "min_samples_leaf": 3},
-        ),
-        (
-            "XGBoost",
-            lambda: XGBRegressor(
-                n_estimators=220,
-                max_depth=3,
-                learning_rate=0.04,
-                reg_lambda=5.0,
-                subsample=0.85,
-                colsample_bytree=0.85,
-                random_state=42,
-                n_jobs=1,
-                objective="reg:squarederror",
-            ),
-            {"n_estimators": 220, "max_depth": 3, "learning_rate": 0.04, "reg_lambda": 5.0, "subsample": 0.85},
-        ),
+        ("SeasonalNaive", lambda: "SeasonalNaive", {"lag_days": 7}, "raw", {"mode": "baseline"}),
+        ("MovingAverage", lambda: "MovingAverage", {"window_days": 7}, "raw", {"mode": "baseline"}),
+        ("Ridge", ridge_factory, {**ridge_params, "target_mode": ridge_mode}, ridge_mode, ridge_hpo),
+        ("RandomForest", rf_factory, {**rf_params, "target_mode": rf_mode}, rf_mode, rf_hpo),
+        ("XGBoost", xgb_factory, {**xgb_params, "target_mode": xgb_mode}, xgb_mode, xgb_hpo),
     ]
 
     artifact_dir.mkdir(parents=True, exist_ok=True)
     run_results: List[Dict[str, Any]] = []
     best_model_obj: Any = None
+    best_target_mode = "raw"
     best_val_rmse = float("inf")
     champ_test_rmse = float("inf")
     best_algo = ""
@@ -270,9 +369,9 @@ def train_and_evaluate_forecasting(
     best_one_step_calibrated = False
     best_calib_days = 0
 
-    for algo_name, factory, hyperparams in candidates:
+    for algo_name, factory, hyperparams, target_mode, hpo_info in candidates:
         est = factory()
-        wf_rmse = _walk_forward_rmse(feat_df.iloc[:val_end], algo_name, factory)
+        wf_rmse = _walk_forward_rmse(feat_df.iloc[:val_end], algo_name, factory, target_mode=target_mode)
 
         if algo_name in ("SeasonalNaive", "MovingAverage"):
             col = "lag_7" if algo_name == "SeasonalNaive" else "rolling_mean_7"
@@ -286,9 +385,9 @@ def train_and_evaluate_forecasting(
             saved_path = artifact_dir / f"forecast_{algo_name}.joblib"
             joblib.dump({"type": algo_name, "features": FORECAST_FEATURES}, saved_path)
         else:
-            est.fit(X_train, y_train)
-            val_preds = np.maximum(0.0, est.predict(X_val))
-            test_preds = np.maximum(0.0, est.predict(X_test))
+            est.fit(X_train, _transform_target(X_train, y_train, target_mode))
+            val_preds = _invert_prediction(X_val, est.predict(X_val), target_mode)
+            test_preds = _invert_prediction(X_test, est.predict(X_test), target_mode)
 
             inner_est = est.named_steps["model"] if isinstance(est, Pipeline) else est
             X_shap = (
@@ -298,7 +397,7 @@ def train_and_evaluate_forecasting(
             )
             shap_info = compute_global_shap_importance(inner_est, X_shap, FORECAST_FEATURES)
             saved_path = artifact_dir / f"forecast_{algo_name}.joblib"
-            joblib.dump(est, saved_path)
+            joblib.dump({"estimator": est, "target_mode": target_mode, "features": FORECAST_FEATURES}, saved_path)
 
         val_metrics = _regression_metrics(y_val, val_preds)
         test_metrics = _regression_metrics(y_test, test_preds)
@@ -325,6 +424,7 @@ def train_and_evaluate_forecasting(
             best_val_rmse = val_metrics["rmse"]
             champ_test_rmse = test_metrics["rmse"]
             best_model_obj = algo_name if algo_name in ("SeasonalNaive", "MovingAverage") else est
+            best_target_mode = target_mode
             best_algo = algo_name
             best_cov_pct = empirical_cov_pct
             best_one_step_calibrated = one_step_calibrated
@@ -334,6 +434,7 @@ def train_and_evaluate_forecasting(
             {
                 "algorithm": algo_name,
                 "hyperparameters": hyperparams,
+                "hpo_summary": hpo_info,
                 "metrics": {
                     **test_metrics,
                     "val_rmse": val_metrics["rmse"],
@@ -350,19 +451,26 @@ def train_and_evaluate_forecasting(
                 "val_metric_value": val_metrics["rmse"],
                 "feature_importance": shap_info,
                 "artifact_path": str(saved_path),
+                "feature_columns": list(FORECAST_FEATURES),
                 "extra_payload": {"validation_series": validation_series},
             }
         )
 
     if best_algo not in ("SeasonalNaive", "MovingAverage") and best_model_obj is not None:
-        best_model_obj.fit(feat_df[FORECAST_FEATURES], feat_df["revenue"].to_numpy(dtype=float))
-        joblib.dump(best_model_obj, artifact_dir / f"forecast_{best_algo}_champion.joblib")
+        X_all = feat_df[FORECAST_FEATURES]
+        y_all = feat_df["revenue"].to_numpy(dtype=float)
+        best_model_obj.fit(X_all, _transform_target(X_all, y_all, best_target_mode))
+        joblib.dump(
+            {"estimator": best_model_obj, "target_mode": best_target_mode, "features": FORECAST_FEATURES},
+            artifact_dir / f"forecast_{best_algo}_champion.joblib",
+        )
 
     future_forecast = _recursive_future_forecast(
         best_model_obj if best_model_obj is not None else "SeasonalNaive",
         daily_df,
         horizon_days=horizon_days,
         residual_std=champ_test_rmse if np.isfinite(champ_test_rmse) else 500.0,
+        target_mode=best_target_mode,
     )
 
     recent_actuals = [

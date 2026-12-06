@@ -1,6 +1,6 @@
 resource "aws_security_group" "app_sg" {
   name        = "${var.project_name}-${var.environment}-app-sg"
-  description = "Allow restricted web and SSH ingress for PredictIQ EC2 host"
+  description = "Restricted ingress for PredictIQ EC2 host (SSM Session Manager preferred over SSH)"
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -12,19 +12,22 @@ resource "aws_security_group" "app_sg" {
   }
 
   ingress {
-    description = "HTTP (Frontend / Reverse Proxy)"
+    description = "HTTP (Reverse Proxy / Redirect)"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
     cidr_blocks = [var.allowed_admin_cidr]
   }
 
-  ingress {
-    description = "SSH Admin"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.allowed_admin_cidr]
+  dynamic "ingress" {
+    for_each = var.enable_ssh ? [1] : []
+    content {
+      description = "Optional SSH Admin (disabled by default in favor of SSM)"
+      from_port   = 22
+      to_port     = 22
+      protocol    = "tcp"
+      cidr_blocks = [var.allowed_admin_cidr]
+    }
   }
 
   egress {
@@ -50,6 +53,7 @@ resource "aws_security_group" "rds_sg" {
   }
 
   egress {
+    description = "Outbound from RDS SG"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"

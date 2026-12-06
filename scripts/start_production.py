@@ -28,7 +28,13 @@ from sqlalchemy import inspect, text  # noqa: E402
 
 import app.models  # noqa: E402, F401
 from app.core.config import get_settings  # noqa: E402
-from app.core.database import Base, SessionLocal, engine, normalize_database_url  # noqa: E402
+from app.core.database import (  # noqa: E402
+    Base,
+    SessionLocal,
+    engine,
+    normalize_database_url,
+    verify_database_connection_with_retry,
+)
 from app.core.security import redact_uri_credentials  # noqa: E402
 from app.models import Dataset, FactSales, MLModelRun, MonitoringReport  # noqa: E402
 from app.services.auth_service import ensure_demo_users, ensure_public_demo_user  # noqa: E402
@@ -112,12 +118,21 @@ def _reconcile_artifact_paths(db, models_dir: Path) -> None:
         p = Path(run.artifact_path)
         if p.exists():
             continue
-        # Handle Windows backslashes cleanly when PostgreSQL rows are read inside Linux containers
+        # Handle Windows backslashes and job-versioned subdirectories cleanly inside Linux containers
         filename = run.artifact_path.replace("\\", "/").rsplit("/", 1)[-1]
         task_dir = models_dir / run.task_type
         candidate = task_dir / filename
+        if not candidate.exists() and task_dir.exists():
+            matches = sorted(task_dir.rglob(filename))
+            if matches:
+                candidate = matches[-1]
         if not candidate.exists() and task_dir.exists() and run.algorithm:
-            candidate = next(task_dir.glob(f"*{run.algorithm}*.joblib"), candidate)
+            algo_l = run.algorithm.lower()
+            algo_matches = sorted(
+                m for m in task_dir.rglob("*.joblib") if algo_l in m.name.lower()
+            )
+            if algo_matches:
+                candidate = algo_matches[-1]
         if candidate.exists():
             run.artifact_path = str(candidate)
             db.add(run)
@@ -127,23 +142,7 @@ def _reconcile_artifact_paths(db, models_dir: Path) -> None:
         log.info("Re-linked %d ML artifact path(s) to local %s.", updated, models_dir)
 
 
-def main() -> int:
-    settings = get_settings()
-    log.info(
-        "Bootstrapping PredictIQ (env=%s, db=%s)",
-        settings.APP_ENV,
-        redact_uri_credentials(settings.DATABASE_URL),
-    )
-
-    data_dir = settings.data_dir_path
-    models_dir = data_dir / "models"
-    for d in (data_dir, models_dir, data_dir / "raw", data_dir / "processed", data_dir / "exports", Path(settings.MLFLOW_ARTIFACT_ROOT)):
-        d.mkdir(parents=True, exist_ok=True)
-
-    restored = _restore_pretrained_models(models_dir)
-    if restored:
-        log.info("Restored %d pre-trained .joblib artifact(s) into %s.", restored, models_dir)
-
+def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
     _run_migrations()
     _ensure_postgres_views()
 
@@ -181,7 +180,6 @@ def main() -> int:
                 runs = execute_training_sync(db, task_type=task, user=None)
                 log.info("Trained %s (%d model candidate(s)).", task, len(runs))
         else:
-            # Ensure churn champion file exists locally even if DB survived an ephemeral disk reset without matching filename
             champ_churn = (
                 db.query(MLModelRun)
                 .filter(MLModelRun.task_type == "churn_prediction", MLModelRun.is_champion.is_(True))
@@ -196,6 +194,39 @@ def main() -> int:
             log.info("Created baseline Evidently drift report (avg_psi=%s).", rep.avg_psi)
     finally:
         db.close()
+
+
+def main() -> int:
+    settings = get_settings()
+    log.info(
+        "Bootstrapping PredictIQ (env=%s, db=%s)",
+        settings.APP_ENV,
+        redact_uri_credentials(settings.DATABASE_URL),
+    )
+
+    if not verify_database_connection_with_retry(max_attempts=6, delay_sec=2.0):
+        log.error("Database unreachable after retry attempts.")
+        return 1
+
+    data_dir = settings.data_dir_path
+    models_dir = data_dir / "models"
+    for d in (data_dir, models_dir, data_dir / "raw", data_dir / "processed", data_dir / "exports", Path(settings.MLFLOW_ARTIFACT_ROOT)):
+        d.mkdir(parents=True, exist_ok=True)
+
+    restored = _restore_pretrained_models(models_dir)
+    if restored:
+        log.info("Restored %d pre-trained .joblib artifact(s) into %s.", restored, models_dir)
+
+    if engine.dialect.name == "postgresql":
+        # Acquire PostgreSQL session advisory lock so multi-replica K8s pods never race during bootstrap
+        with engine.connect() as lock_conn:
+            lock_conn.execute(text("SELECT pg_advisory_lock(8429103)"))
+            try:
+                _bootstrap_body(settings, data_dir, models_dir)
+            finally:
+                lock_conn.execute(text("SELECT pg_advisory_unlock(8429103)"))
+    else:
+        _bootstrap_body(settings, data_dir, models_dir)
 
     log.info("Production bootstrap completed cleanly.")
     return 0

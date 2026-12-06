@@ -1,5 +1,6 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const TOKEN_KEY = 'predictiq_access_token';
+const REFRESH_KEY = 'predictiq_refresh_token';
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -11,6 +12,23 @@ export function setStoredToken(token: string | null): void {
   } else {
     localStorage.removeItem(TOKEN_KEY);
   }
+}
+
+export function getStoredRefreshToken(): string | null {
+  return localStorage.getItem(REFRESH_KEY);
+}
+
+export function setStoredRefreshToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(REFRESH_KEY, token);
+  } else {
+    localStorage.removeItem(REFRESH_KEY);
+  }
+}
+
+export function clearStoredTokens(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
 }
 
 export class ApiError extends Error {
@@ -37,9 +55,41 @@ async function parseError(res: Response): Promise<ApiError> {
   }
 }
 
+let refreshPromise: Promise<string | null> | null = null;
+
+async function attemptTokenRefresh(): Promise<string | null> {
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) return null;
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (!res.ok) {
+          clearStoredTokens();
+          return null;
+        }
+        const data = await res.json();
+        setStoredToken(data.access_token || null);
+        if (data.refresh_token) setStoredRefreshToken(data.refresh_token);
+        return data.access_token || null;
+      } catch {
+        return null;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  _retryOn401 = true
 ): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
@@ -54,6 +104,19 @@ export async function apiRequest<T>(
     ...options,
     headers,
   });
+
+  if (
+    res.status === 401 &&
+    _retryOn401 &&
+    !path.startsWith('/auth/login') &&
+    !path.startsWith('/auth/refresh') &&
+    getStoredRefreshToken()
+  ) {
+    const fresh = await attemptTokenRefresh();
+    if (fresh) {
+      return apiRequest<T>(path, options, false);
+    }
+  }
 
   if (!res.ok) {
     throw await parseError(res);

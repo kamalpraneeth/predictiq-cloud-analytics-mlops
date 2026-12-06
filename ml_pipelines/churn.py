@@ -153,7 +153,7 @@ def train_and_evaluate_churn(
     # Lightweight hyperparameter selection inside train split via 3-fold CV
     cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=42)
 
-    best_c, best_lr_cv = 1.0, -1.0
+    best_c, best_lr_cv, lr_trials = 1.0, -1.0, []
     for c_val in (0.25, 1.0, 2.5):
         lr_pipe = Pipeline(
             [
@@ -165,10 +165,11 @@ def train_and_evaluate_churn(
             ]
         )
         cv_auc = float(np.mean(cross_val_score(lr_pipe, X_train, y_train, cv=cv, scoring="roc_auc")))
+        lr_trials.append({"C": c_val, "cv_roc_auc": round(cv_auc, 4)})
         if cv_auc > best_lr_cv:
             best_lr_cv, best_c = cv_auc, c_val
 
-    best_rf_depth, best_rf_cv = 8, -1.0
+    best_rf_depth, best_rf_cv, rf_trials = 8, -1.0, []
     for depth in (6, 8, 12):
         rf_pipe = Pipeline(
             [
@@ -187,14 +188,43 @@ def train_and_evaluate_churn(
             ]
         )
         cv_auc = float(np.mean(cross_val_score(rf_pipe, X_train, y_train, cv=cv, scoring="roc_auc")))
+        rf_trials.append({"max_depth": depth, "cv_roc_auc": round(cv_auc, 4)})
         if cv_auc > best_rf_cv:
             best_rf_cv, best_rf_depth = cv_auc, depth
+
+    best_xgb_cfg, best_xgb_cv, xgb_trials = (3, 0.04, 5.0), -1.0, []
+    for depth, lr in ((3, 0.04), (4, 0.05)):
+        xgb_pipe = Pipeline(
+            [
+                ("preprocessor", _build_preprocessor(num_cols, cat_cols)),
+                (
+                    "classifier",
+                    XGBClassifier(
+                        n_estimators=180,
+                        max_depth=depth,
+                        learning_rate=lr,
+                        reg_lambda=5.0,
+                        subsample=0.85,
+                        colsample_bytree=0.85,
+                        scale_pos_weight=scale_pos_weight,
+                        eval_metric="logloss",
+                        random_state=42,
+                        n_jobs=1,
+                    ),
+                ),
+            ]
+        )
+        cv_auc = float(np.mean(cross_val_score(xgb_pipe, X_train, y_train, cv=cv, scoring="roc_auc")))
+        xgb_trials.append({"max_depth": depth, "learning_rate": lr, "cv_roc_auc": round(cv_auc, 4)})
+        if cv_auc > best_xgb_cv:
+            best_xgb_cv, best_xgb_cfg = cv_auc, (depth, lr, 5.0)
 
     candidates = [
         (
             "LogisticRegression",
             LogisticRegression(C=best_c, max_iter=1000, class_weight="balanced", random_state=42),
             {"C": best_c, "max_iter": 1000, "class_weight": "balanced", "cv_roc_auc": round(best_lr_cv, 4)},
+            {"cv_strategy": "StratifiedKFold(3)", "trials_evaluated": len(lr_trials), "best_cv_roc_auc": round(best_lr_cv, 4), "trials": lr_trials},
         ),
         (
             "RandomForest",
@@ -207,14 +237,15 @@ def train_and_evaluate_churn(
                 n_jobs=1,
             ),
             {"n_estimators": 180, "max_depth": best_rf_depth, "class_weight": "balanced", "cv_roc_auc": round(best_rf_cv, 4)},
+            {"cv_strategy": "StratifiedKFold(3)", "trials_evaluated": len(rf_trials), "best_cv_roc_auc": round(best_rf_cv, 4), "trials": rf_trials},
         ),
         (
             "XGBoost",
             XGBClassifier(
                 n_estimators=220,
-                max_depth=3,
-                learning_rate=0.04,
-                reg_lambda=5.0,
+                max_depth=best_xgb_cfg[0],
+                learning_rate=best_xgb_cfg[1],
+                reg_lambda=best_xgb_cfg[2],
                 subsample=0.85,
                 colsample_bytree=0.85,
                 scale_pos_weight=scale_pos_weight,
@@ -222,7 +253,8 @@ def train_and_evaluate_churn(
                 random_state=42,
                 n_jobs=1,
             ),
-            {"n_estimators": 220, "max_depth": 3, "learning_rate": 0.04, "reg_lambda": 5.0, "scale_pos_weight": scale_pos_weight},
+            {"n_estimators": 220, "max_depth": best_xgb_cfg[0], "learning_rate": best_xgb_cfg[1], "reg_lambda": best_xgb_cfg[2], "scale_pos_weight": scale_pos_weight, "cv_roc_auc": round(best_xgb_cv, 4)},
+            {"cv_strategy": "StratifiedKFold(3)", "trials_evaluated": len(xgb_trials), "best_cv_roc_auc": round(best_xgb_cv, 4), "trials": xgb_trials},
         ),
     ]
 
@@ -232,7 +264,7 @@ def train_and_evaluate_churn(
     best_auc = -1.0
     best_algo = ""
 
-    for algo_name, clf, hyperparams in candidates:
+    for algo_name, clf, hyperparams, hpo_info in candidates:
         pipe = Pipeline(
             [
                 ("preprocessor", _build_preprocessor(num_cols, cat_cols)),
@@ -305,12 +337,14 @@ def train_and_evaluate_churn(
             {
                 "algorithm": algo_name,
                 "hyperparameters": {**hyperparams, "val_threshold": opt_thresh},
+                "hpo_summary": hpo_info,
                 "metrics": metrics,
                 "primary_metric_name": "roc_auc",
                 "primary_metric_value": metrics["roc_auc"],
                 "val_metric_value": round(val_auc, 4),
                 "feature_importance": shap_info,
                 "artifact_path": str(saved_path),
+                "feature_columns": list(feature_cols),
                 "extra_payload": {
                     "confusion_matrix": cm,
                     "labels": ["Retained (0)", "Churned (1)"],

@@ -38,6 +38,13 @@ class MLModelRunOut(BaseModel):
     mlflow_run_id: Optional[str] = None
     mlflow_experiment_id: Optional[str] = None
     artifact_path: Optional[str] = None
+    artifact_sha256: Optional[str] = None
+    artifact_storage_key: Optional[str] = None
+    feature_set_version: Optional[str] = None
+    lifecycle_stage: str = "candidate"
+    promotion_gate_passed: bool = True
+    promotion_gate_json: Optional[Dict[str, Any]] = None
+    hpo_summary_json: Optional[Dict[str, Any]] = None
     hyperparameters_json: Optional[Dict[str, Any]] = None
     metrics_json: Optional[Dict[str, Any]] = None
     primary_metric_name: str
@@ -55,6 +62,21 @@ class MLModelRunOut(BaseModel):
 
 class ChampionActionRequest(BaseModel):
     reason: Optional[str] = "Approved after holdout metric evaluation"
+    force_override: bool = False
+
+
+class ConceptDriftSample(BaseModel):
+    predicted_prob: float = Field(..., ge=0.0, le=1.0)
+    actual_label: int = Field(..., ge=0, le=1)
+
+
+class ConceptDriftRequest(BaseModel):
+    task_type: Literal["churn_prediction"] = "churn_prediction"
+    samples: List[ConceptDriftSample] = Field(..., min_length=10, max_length=2000)
+
+
+class AlertUpdateRequest(BaseModel):
+    status: Literal["open", "acknowledged", "resolved"]
 
 
 class SingleChurnPredictRequest(BaseModel):
@@ -104,17 +126,44 @@ class MonitoringReportOut(BaseModel):
 
 
 class AssistantQueryRequest(BaseModel):
-    question: str = Field(..., min_length=2, max_length=1000)
+    question: str = Field(..., min_length=2, max_length=1500)
     use_ollama: bool = True
+    conversation_id: Optional[str] = None
+    include_sql: bool = True
 
 
 class AssistantResponse(BaseModel):
     answer: str
     engine: str
+    provider: str = "deterministic_fallback"
+    model: Optional[str] = None
+    is_real_llm: bool = False
+    deployment_scope: str = "safe_fallback"
     ollama_available: bool
+    conversation_id: Optional[str] = None
     tools_used: List[str]
+    citations: List[Dict[str, Any]] = Field(default_factory=list)
+    sql_executed: Optional[str] = None
+    sql_results: List[Dict[str, Any]] = Field(default_factory=list)
+    hallucination_eval: Optional[Dict[str, Any]] = None
     grounded_data: Dict[str, Any]
     suggested_questions: List[str]
+
+
+class KnowledgeDocumentCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=200)
+    content: str = Field(..., min_length=10, max_length=50000)
+    source_type: Literal["upload", "documentation", "kpi_snapshot", "model_card", "drift_report"] = "upload"
+
+
+class SemanticSearchRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=500)
+    top_k: int = Field(default=5, ge=1, le=20)
+
+
+class NL2SQLRequest(BaseModel):
+    question: str = Field(..., min_length=3, max_length=500)
+    custom_sql: Optional[str] = Field(default=None, max_length=2000)
 
 
 class SettingsUpdateRequest(BaseModel):

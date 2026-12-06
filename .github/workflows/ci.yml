@@ -5,10 +5,25 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
 
 jobs:
   backend-quality-and-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: predictiq
+          POSTGRES_PASSWORD: predictiq_ci_password
+          POSTGRES_DB: predictiq_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U predictiq -d predictiq_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,12 +35,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
       - name: Ruff lint
-        run: ruff check backend data_engineering analytics ml_pipelines mlops tests
-      - name: Bandit security scan
+        run: ruff check backend data_engineering analytics ml_pipelines mlops tests scripts/backup_restore_db.py scripts/dvc_pipeline.py scripts/verify_real_llm_rag.py scripts/verify_aws_localstack.py
+      - name: Bandit SAST security scan
         run: bandit -r backend/app data_engineering analytics ml_pipelines mlops -ll
       - name: Pip dependency vulnerability audit
         run: pip-audit -r backend/requirements.txt --progress-spinner off
-      - name: Run Pytest with coverage
+      - name: PostgreSQL 16 + pgvector Alembic upgrade -> downgrade -> upgrade migration test
+        env:
+          DATABASE_URL: postgresql+psycopg2://predictiq:predictiq_ci_password@127.0.0.1:5432/predictiq_ci
+          DIRECT_URL: postgresql+psycopg2://predictiq:predictiq_ci_password@127.0.0.1:5432/predictiq_ci
+          SECRET_KEY: ci_migration_verification_secret_key_32_characters_min
+        run: |
+          cd backend
+          alembic upgrade head
+          alembic downgrade -1
+          alembic upgrade head
+          python -c "import sqlalchemy as sa; eng = sa.create_engine('postgresql+psycopg2://predictiq:predictiq_ci_password@127.0.0.1:5432/predictiq_ci'); c = eng.connect(); ext = c.execute(sa.text(\"SELECT extname, extversion FROM pg_extension WHERE extname='vector'\")).fetchone(); print('pgvector enabled:', ext); assert ext is not None"
+      - name: Run full Pytest suite with coverage (Unit, Security, Multi-Tenancy, MLOps, GenAI RAG, Power BI)
         env:
           OMP_NUM_THREADS: "1"
           DO_NOT_TRACK: "1"
@@ -44,9 +70,51 @@ jobs:
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Production npm dependency audit
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  security-sbom-and-iac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scanning (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.2"
+      - name: Terraform fmt & validate
+        working-directory: infrastructure/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+      - name: Setup Helm & Validate Kubernetes Helm Chart
+        uses: azure/setup-helm@v4
+      - name: Helm lint & template validation
+        run: |
+          helm lint infrastructure/helm/predictiq
+          helm template predictiq infrastructure/helm/predictiq --namespace predictiq -f infrastructure/helm/predictiq/values-kind.yaml >/dev/null
+      - name: Trivy IaC & Config misconfiguration scan (Dockerfile, Terraform, Kubernetes)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: "config"
+          scan-ref: "."
+          severity: "CRITICAL,HIGH"
+          exit-code: "0"
+          format: "table"
+      - name: Generate CycloneDX / SPDX Software Bill of Materials (SBOM)
+        uses: anchore/sbom-action@v0.19.0
+        with:
+          path: .
+          artifact-name: predictiq-source-sbom.spdx.json
 
   docker-compose-validate:
     runs-on: ubuntu-latest
@@ -57,6 +125,14 @@ jobs:
       - run: docker build -f infrastructure/docker/backend.Dockerfile -t predictiq-backend:ci .
       - run: docker build -f infrastructure/docker/frontend.Dockerfile -t predictiq-frontend:ci .
       - run: docker build --no-cache -f Dockerfile -t predictiq-production:ci .
+      - name: Trivy Container Image Vulnerability Scan & SBOM
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: "predictiq-production:ci"
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          exit-code: "0"
       - name: Smoke-test production container with 512MB limit and verify routes, AI, ML, SHAP & Power BI
         run: |
           docker run -d --name predictiq-ci-smoke --memory=512m -p 10000:10000 \
@@ -71,7 +147,7 @@ jobs:
           trap 'docker stats --no-stream predictiq-ci-smoke || true; docker logs --tail 80 predictiq-ci-smoke || true; docker rm -f predictiq-ci-smoke || true' EXIT
           ready=0
           for i in $(seq 1 80); do
-            if curl -fsS http://127.0.0.1:10000/api/v1/health >/dev/null && curl -fsS http://127.0.0.1:10000/api/v1/health/ready >/dev/null; then
+            if curl -fsS http://127.0.0.1:10000/api/v1/health/live >/dev/null && curl -fsS http://127.0.0.1:10000/api/v1/health/ready >/dev/null; then
               ready=1
               break
             fi
@@ -79,5 +155,4 @@ jobs:
           done
           test "$ready" -eq 1
           python3 scripts/verify_container_smoke.py --base-url http://127.0.0.1:10000 --concurrency 8 --sustained-loops 3 --max-rss-mb 400
-          docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' predictiq-ci-smoke
           docker stats --no-stream --format "{{.Name}} MemUsage={{.MemUsage}} MemPerc={{.MemPerc}}" predictiq-ci-smoke

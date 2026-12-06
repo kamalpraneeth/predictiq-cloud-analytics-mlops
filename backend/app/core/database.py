@@ -47,12 +47,31 @@ def _build_engine(database_url: str) -> Engine:
         "pool_recycle": 300,
         "pool_size": 5,
         "max_overflow": 10,
+        "pool_timeout": 30,
+        "connect_args": {"connect_timeout": 15},
     }
     if "+psycopg" not in database_url:
         # psycopg2 defaults to values_only; values_plus_batch accelerates batch UPDATEs over WAN
         kwargs["executemany_mode"] = "values_plus_batch"
         kwargs["executemany_batch_page_size"] = 500
     return create_engine(database_url, **kwargs)
+
+
+def verify_database_connection_with_retry(max_attempts: int = 4, delay_sec: float = 1.5) -> bool:
+    """Resilient cold-start DB check (handles Neon scale-to-zero compute wakeup cleanly)."""
+    import time
+    from sqlalchemy import text
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            return True
+        except Exception:
+            if attempt == max_attempts:
+                return False
+            time.sleep(delay_sec * attempt)
+    return False
 
 
 _settings = get_settings()

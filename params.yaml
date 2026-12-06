@@ -1,0 +1,19 @@
+# Reproducible PredictIQ ML & Data Engineering Pipeline Parameters (DVC-tracked)
+seed: 42
+synthetic:
+  n_days: 400
+  n_customers: 1200
+  n_anomaly_rows: 1000
+forecasting:
+  horizon_days: 30
+  min_beats_naive: true
+churn:
+  high_risk_threshold: 0.65
+  medium_risk_threshold: 0.35
+  min_val_roc_auc: 0.65
+anomaly:
+  contamination: 0.05
+monitoring:
+  drift_share_threshold: 0.30
+  psi_threshold: 0.20
+  performance_drop_threshold: 0.05

@@ -1,0 +1,48 @@
+# DVC Reproducible Data & ML Pipeline Definition
+# Execute via `dvc repro` (when DVC is installed) or `python scripts/dvc_pipeline.py --all`
+stages:
+  prepare_datasets:
+    cmd: python scripts/dvc_pipeline.py --stage prepare
+    deps:
+      - data_engineering/synthetic_data.py
+      - data_engineering/validation.py
+      - data_engineering/etl.py
+      - scripts/dvc_pipeline.py
+    params:
+      - seed
+      - synthetic
+    outs:
+      - data/dvc_artifacts/datasets_manifest.json
+
+  train_and_hpo:
+    cmd: python scripts/dvc_pipeline.py --stage train
+    deps:
+      - data/dvc_artifacts/datasets_manifest.json
+      - ml_pipelines/churn.py
+      - ml_pipelines/forecasting.py
+      - ml_pipelines/segmentation.py
+      - ml_pipelines/anomaly.py
+      - mlops/governance.py
+      - scripts/dvc_pipeline.py
+    params:
+      - seed
+      - forecasting
+      - churn
+      - anomaly
+    outs:
+      - data/dvc_artifacts/model_cards.json
+    metrics:
+      - data/dvc_artifacts/ml_metrics.json:
+          cache: false
+
+  evaluate_and_drift:
+    cmd: python scripts/dvc_pipeline.py --stage evaluate
+    deps:
+      - data/dvc_artifacts/ml_metrics.json
+      - mlops/drift_detector.py
+      - scripts/dvc_pipeline.py
+    params:
+      - monitoring
+    metrics:
+      - data/dvc_artifacts/gate_and_drift_summary.json:
+          cache: false

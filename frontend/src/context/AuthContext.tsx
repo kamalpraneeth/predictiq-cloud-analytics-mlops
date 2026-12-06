@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiRequest, getStoredToken, setStoredToken } from '../api/client';
+import {
+  apiRequest,
+  clearStoredTokens,
+  getStoredToken,
+  setStoredRefreshToken,
+  setStoredToken,
+} from '../api/client';
 import type { TokenResponse, User } from '../types';
 
 interface AuthContextValue {
@@ -30,7 +36,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const me = await apiRequest<User>('/auth/me');
       setUser(me);
     } catch {
-      setStoredToken(null);
+      clearStoredTokens();
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -41,21 +47,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     restoreSession();
   }, [restoreSession]);
 
+  const applyTokenResponse = (res: TokenResponse) => {
+    setStoredToken(res.access_token || null);
+    if (res.refresh_token) setStoredRefreshToken(res.refresh_token);
+    setUser(res.user);
+  };
+
   const login = async (email: string, password: string) => {
     const res = await apiRequest<TokenResponse>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    setStoredToken(res.access_token);
-    setUser(res.user);
+    applyTokenResponse(res);
   };
 
   const loginDemo = async () => {
     const res = await apiRequest<TokenResponse>('/auth/demo', {
       method: 'POST',
     });
-    setStoredToken(res.access_token);
-    setUser(res.user);
+    applyTokenResponse(res);
   };
 
   const register = async (fullName: string, email: string, password: string) => {
@@ -63,8 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify({ full_name: fullName, email, password }),
     });
-    setStoredToken(res.access_token);
-    setUser(res.user);
+    applyTokenResponse(res);
   };
 
   const logout = async () => {
@@ -75,7 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       // Ignore logout network error on client cleanup
     } finally {
-      setStoredToken(null);
+      clearStoredTokens();
       setUser(null);
     }
   };

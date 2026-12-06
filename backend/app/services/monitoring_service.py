@@ -9,14 +9,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import ValidationError
+from app.core.metrics import DRIFT_SHARE_GAUGE, MODEL_ALERTS_OPEN_GAUGE
 from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
 from app.models.ml_run import MLModelRun
+from app.models.mlops_governance import ModelAlert
 from app.models.monitoring import MonitoringReport
 from app.models.setting import SystemSetting
 from app.models.user import User
 from app.models.warehouse import DimDate, DimProduct, DimRegion, FactSales
 from app.services.activity_service import record_activity
-from mlops.drift_detector import run_evidently_drift_check
+from mlops.drift_detector import compute_psi, run_evidently_drift_check
+from mlops.governance import create_model_alert
 
 
 def _get_thresholds(db: Session) -> tuple[float, float, float]:
@@ -177,6 +180,7 @@ def run_drift_monitoring(
 
     report = MonitoringReport(
         task_type=task_type,
+        organization_id=user.organization_id if user else (model_run.organization_id if model_run else None),
         model_run_id=model_run.id if model_run else None,
         reference_rows=result["reference_rows"],
         current_rows=result["current_rows"],
@@ -197,10 +201,28 @@ def run_drift_monitoring(
     db.commit()
     db.refresh(report)
 
+    DRIFT_SHARE_GAUGE.labels(task_type).set(float(report.drift_share))
+    if report.dataset_drift_detected or report.retraining_recommended:
+        create_model_alert(
+            db,
+            task_type=task_type,
+            alert_type="data_drift" if report.dataset_drift_detected else "performance_degradation",
+            severity="critical" if report.drift_share >= 0.50 else "warning",
+            title=f"Drift / Degradation Alert on {task_type} (drift_share={report.drift_share:.1%})",
+            message=report.recommendation_reason,
+            organization_id=report.organization_id,
+            model_run_id=report.model_run_id,
+            monitoring_report_id=report.id,
+            metrics={"drift_share": report.drift_share, "avg_psi": report.avg_psi},
+        )
+        MODEL_ALERTS_OPEN_GAUGE.set(db.query(ModelAlert).filter(ModelAlert.status == "open").count())
+
     record_activity(
         db,
         action="DRIFT_MONITORING_EXECUTED",
         category="monitoring",
+        resource_type="monitoring_report",
+        resource_id=str(report.id),
         description=(
             f"Drift check ({task_type}): drift_share={report.drift_share:.1%}, "
             f"avg_psi={report.avg_psi}, retrain={'YES' if report.retraining_recommended else 'NO'}"
@@ -209,3 +231,113 @@ def run_drift_monitoring(
         metadata={"monitoring_report_id": report.id, "simulated_shift": simulate_shift},
     )
     return report
+
+
+def run_concept_drift_check(
+    db: Session,
+    *,
+    task_type: str,
+    samples: list[dict],
+    user: Optional[User] = None,
+) -> dict:
+    """Evaluate real concept drift & live performance degradation when ground-truth labels arrive."""
+    from sklearn.metrics import accuracy_score, brier_score_loss, f1_score, roc_auc_score
+
+    _, _, perf_drop_t = _get_thresholds(db)
+    y_prob = np.array([float(s["predicted_prob"]) for s in samples], dtype=float)
+    y_true = np.array([int(s["actual_label"]) for s in samples], dtype=int)
+    y_pred = (y_prob >= 0.5).astype(int)
+
+    live_acc = round(float(accuracy_score(y_true, y_pred)), 4)
+    live_f1 = round(float(f1_score(y_true, y_pred, zero_division=0)), 4)
+    live_brier = round(float(brier_score_loss(y_true, y_prob)), 4)
+    live_auc = (
+        round(float(roc_auc_score(y_true, y_prob)), 4)
+        if len(np.unique(y_true)) >= 2
+        else None
+    )
+    residuals = np.abs(y_true - y_prob)
+    mean_abs_residual = round(float(np.mean(residuals)), 4)
+
+    champ = (
+        db.query(MLModelRun)
+        .filter(MLModelRun.task_type == task_type, MLModelRun.is_champion.is_(True))
+        .order_by(MLModelRun.completed_at.desc())
+        .first()
+    )
+    base_metrics = (champ.metrics_json or {}) if champ else {}
+    base_auc = float(base_metrics.get("roc_auc", 0.75))
+    base_f1 = float(base_metrics.get("f1_score", 0.50))
+
+    auc_drop = round(base_auc - live_auc, 4) if live_auc is not None else 0.0
+    f1_drop = round(base_f1 - live_f1, 4)
+    concept_drift_detected = bool(
+        (live_auc is not None and auc_drop > perf_drop_t)
+        or (f1_drop > perf_drop_t)
+        or (live_brier > 0.30)
+    )
+
+    ref_probs = np.clip(y_true.astype(float) * 0.7 + 0.15, 0.01, 0.99)
+    pred_psi = compute_psi(ref_probs, y_prob)
+
+    alert_id = None
+    if concept_drift_detected:
+        alert = create_model_alert(
+            db,
+            task_type=task_type,
+            alert_type="concept_drift",
+            severity="critical" if (auc_drop > 0.10 or f1_drop > 0.10) else "warning",
+            title=f"Concept Drift & Performance Degradation Detected ({task_type})",
+            message=(
+                f"Live ROC-AUC={live_auc} (baseline {base_auc}, drop={auc_drop:+.4f}), "
+                f"Live F1={live_f1} (baseline {base_f1}, drop={f1_drop:+.4f}), Brier={live_brier}."
+            ),
+            organization_id=user.organization_id if user else None,
+            model_run_id=champ.id if champ else None,
+            metrics={
+                "live_roc_auc": live_auc,
+                "baseline_roc_auc": base_auc,
+                "auc_drop": auc_drop,
+                "live_f1": live_f1,
+                "baseline_f1": base_f1,
+                "f1_drop": f1_drop,
+                "brier_score": live_brier,
+            },
+        )
+        alert_id = alert.id
+        MODEL_ALERTS_OPEN_GAUGE.set(db.query(ModelAlert).filter(ModelAlert.status == "open").count())
+
+    record_activity(
+        db,
+        action="CONCEPT_DRIFT_EVALUATED",
+        category="monitoring",
+        resource_type="ml_model_run",
+        resource_id=str(champ.id) if champ else None,
+        description=(
+            f"Concept drift evaluated ({len(samples)} labeled samples): "
+            f"live_auc={live_auc}, live_f1={live_f1}, drift={concept_drift_detected}"
+        ),
+        user=user,
+    )
+    return {
+        "task_type": task_type,
+        "model_run_id": champ.id if champ else None,
+        "sample_count": len(samples),
+        "concept_drift_detected": concept_drift_detected,
+        "retraining_recommended": concept_drift_detected,
+        "live_metrics": {
+            "roc_auc": live_auc,
+            "f1_score": live_f1,
+            "accuracy": live_acc,
+            "brier_score": live_brier,
+            "mean_abs_residual": mean_abs_residual,
+            "prediction_psi": pred_psi,
+        },
+        "baseline_metrics": {"roc_auc": base_auc, "f1_score": base_f1},
+        "degradation": {
+            "auc_drop": auc_drop,
+            "f1_drop": f1_drop,
+            "threshold": perf_drop_t,
+        },
+        "alert_id": alert_id,
+    }

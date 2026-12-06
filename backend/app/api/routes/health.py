@@ -1,4 +1,4 @@
-"""Health, readiness, system telemetry, and Prometheus metrics endpoints."""
+"""Health, liveness, readiness, startup probes, cgroup telemetry, and Prometheus metrics."""
 
 import os
 import platform
@@ -7,29 +7,36 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
-from app.core.database import get_db
+from app.core.database import engine, get_db
 from app.core.metrics import (
     APP_HEALTH_GAUGE,
+    CONTAINER_MEMORY_MB_GAUGE,
+    DB_POOL_CHECKED_OUT_GAUGE,
     HTTP_ERROR_COUNT,
     HTTP_REQUEST_COUNT,
+    MODEL_ALERTS_OPEN_GAUGE,
+    PROCESS_RSS_MB_GAUGE,
     render_prometheus_metrics,
 )
 from app.core.security import redact_uri_credentials
 from app.models.dataset import Dataset
 from app.models.etl_run import ETLRun
 from app.models.ml_run import MLModelRun
+from app.models.mlops_governance import ModelAlert
 from app.models.monitoring import MonitoringReport
 from app.models.user import User
 from app.services.scheduler_service import get_scheduler_status
 
 router = APIRouter(tags=["Health & Telemetry"])
 _PROCESS_STARTED_AT = time.monotonic()
+_STARTUP_COMPLETE = True
 
 
 def _read_process_rss_mb() -> Optional[float]:
@@ -72,12 +79,14 @@ def _read_process_rss_mb() -> Optional[float]:
                 return round(p.WorkingSetSize / 1048576.0, 1)
         except Exception:
             return None
+    return None
 
 
 def _read_cgroup_int(paths: tuple[str, ...]) -> Optional[int]:
     for path in paths:
         try:
-            raw = open(path, "r", encoding="utf-8").read().strip()
+            with open(path, "r", encoding="utf-8") as fh:
+                raw = fh.read().strip()
             if raw and raw != "max":
                 val = int(raw)
                 if 0 < val < (1 << 50):
@@ -103,38 +112,21 @@ def _read_container_memory_mb() -> Dict[str, Optional[float]]:
         "peak_mb": round(peak / 1048576.0, 1) if peak is not None else None,
         "limit_mb": round(limit / 1048576.0, 1) if limit is not None else None,
     }
-    return None
 
 
-def _read_cgroup_int(paths: tuple[str, ...]) -> Optional[int]:
-    for path in paths:
-        try:
-            raw = open(path, "r", encoding="utf-8").read().strip()
-            if raw and raw != "max":
-                val = int(raw)
-                if 0 < val < (1 << 50):
-                    return val
-        except (OSError, ValueError):
-            continue
-    return None
-
-
-def _read_container_memory_mb() -> Dict[str, Optional[float]]:
-    """Read Linux cgroup v2/v1 container total memory usage, peak, and limit."""
-    cur = _read_cgroup_int(
-        ("/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes")
-    )
-    peak = _read_cgroup_int(
-        ("/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes")
-    )
-    limit = _read_cgroup_int(
-        ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
-    )
-    return {
-        "current_mb": round(cur / 1048576.0, 1) if cur is not None else None,
-        "peak_mb": round(peak / 1048576.0, 1) if peak is not None else None,
-        "limit_mb": round(limit / 1048576.0, 1) if limit is not None else None,
-    }
+def _read_db_pool_stats() -> Dict[str, Any]:
+    pool = getattr(engine, "pool", None)
+    stats: Dict[str, Any] = {"pool_class": type(pool).__name__ if pool else "unknown"}
+    for attr in ("size", "checkedin", "checkedout", "overflow"):
+        fn = getattr(pool, attr, None)
+        if callable(fn):
+            try:
+                stats[attr] = int(fn())
+            except Exception:
+                pass
+    if "checkedout" in stats:
+        DB_POOL_CHECKED_OUT_GAUGE.set(stats["checkedout"])
+    return stats
 
 
 def _sum_counter_samples(counter: Any) -> int:
@@ -152,13 +144,41 @@ def health_check() -> Dict[str, Any]:
     return {
         "status": "healthy",
         "service": settings.APP_NAME,
+        "version": settings.APP_VERSION,
         "environment": settings.APP_ENV,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 
+@router.get("/health/live")
+def liveness_check() -> Dict[str, Any]:
+    """Kubernetes liveness probe: confirms event loop & process responsiveness."""
+    return {
+        "status": "alive",
+        "uptime_seconds": round(time.monotonic() - _PROCESS_STARTED_AT, 1),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@router.get("/health/startup")
+def startup_check(db: Session = Depends(get_db)) -> Response:
+    """Kubernetes startup probe: verifies schema & DB connectivity are ready."""
+    db_ok = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    payload = {
+        "status": "started" if (db_ok and _STARTUP_COMPLETE) else "starting",
+        "database": "connected" if db_ok else "unavailable",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    code = status.HTTP_200_OK if (db_ok and _STARTUP_COMPLETE) else status.HTTP_503_SERVICE_UNAVAILABLE
+    return JSONResponse(status_code=code, content=payload)
+
+
 @router.get("/health/ready")
-def readiness_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
+def readiness_check(db: Session = Depends(get_db)) -> Response:
     settings = get_settings()
     db_ok = True
     try:
@@ -167,7 +187,7 @@ def readiness_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
         db_ok = False
 
     APP_HEALTH_GAUGE.set(1 if db_ok else 0)
-    return {
+    payload = {
         "status": "ready" if db_ok else "degraded",
         "database": "connected" if db_ok else "error",
         "storage_backend": settings.STORAGE_BACKEND,
@@ -175,10 +195,19 @@ def readiness_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
         "scheduler": get_scheduler_status(),
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+    code = status.HTTP_200_OK if db_ok else status.HTTP_503_SERVICE_UNAVAILABLE
+    return JSONResponse(status_code=code, content=payload)
 
 
 @router.get("/metrics", include_in_schema=False)
 def prometheus_metrics() -> Response:
+    rss = _read_process_rss_mb()
+    if rss is not None:
+        PROCESS_RSS_MB_GAUGE.set(rss)
+    cgroup = _read_container_memory_mb()
+    if cgroup["current_mb"] is not None:
+        CONTAINER_MEMORY_MB_GAUGE.set(cgroup["current_mb"])
+    _read_db_pool_stats()
     body, content_type = render_prometheus_metrics()
     return Response(content=body, media_type=content_type)
 
@@ -199,19 +228,30 @@ def system_health_summary(
     req_total = _sum_counter_samples(HTTP_REQUEST_COUNT)
     err_total = _sum_counter_samples(HTTP_ERROR_COUNT)
 
+    rss_mb = _read_process_rss_mb()
     cgroup_mem = _read_container_memory_mb()
+    if rss_mb is not None:
+        PROCESS_RSS_MB_GAUGE.set(rss_mb)
+    if cgroup_mem["current_mb"] is not None:
+        CONTAINER_MEMORY_MB_GAUGE.set(cgroup_mem["current_mb"])
+
+    open_alerts = db.query(ModelAlert).filter(ModelAlert.status == "open").count()
+    MODEL_ALERTS_OPEN_GAUGE.set(open_alerts)
 
     return {
         "status": "healthy" if db_ok else "degraded",
+        "version": settings.APP_VERSION,
         "environment": settings.APP_ENV,
         "python_version": platform.python_version(),
         "os_platform": platform.platform(),
         "database_dialect": "sqlite" if settings.DATABASE_URL.startswith("sqlite") else "postgresql",
         "database_connected": db_ok,
+        "database_pool": _read_db_pool_stats(),
         "storage_backend": settings.STORAGE_BACKEND,
         "mlflow_tracking_uri": redact_uri_credentials(settings.MLFLOW_TRACKING_URI),
+        "otel_enabled": settings.OTEL_ENABLED,
         "uptime_seconds": round(time.monotonic() - _PROCESS_STARTED_AT, 1),
-        "process_rss_mb": _read_process_rss_mb(),
+        "process_rss_mb": rss_mb,
         "container_memory_mb": cgroup_mem["current_mb"],
         "container_memory_peak_mb": cgroup_mem["peak_mb"],
         "container_memory_limit_mb": cgroup_mem["limit_mb"],
@@ -219,6 +259,7 @@ def system_health_summary(
         "disk_used_pct": round((usage.used / max(usage.total, 1)) * 100.0, 1),
         "http_requests_total": req_total,
         "http_errors_total": err_total,
+        "open_model_alerts": open_alerts,
         "scheduler": get_scheduler_status(),
         "counts": {
             "users": db.query(User).count(),

@@ -3,8 +3,17 @@ kind: Deployment
 metadata:
   name: predictiq-backend
   namespace: predictiq
+  labels:
+    app.kubernetes.io/name: predictiq-backend
+    app.kubernetes.io/part-of: predictiq
 spec:
   replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: predictiq-backend
@@ -12,38 +21,70 @@ spec:
     metadata:
       labels:
         app: predictiq-backend
+        app.kubernetes.io/name: predictiq-backend
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/path: "/api/v1/metrics"
         prometheus.io/port: "8000"
     spec:
+      serviceAccountName: predictiq-backend-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: backend
           image: predictiq-backend:latest
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8000
+            - name: http
+              containerPort: 8000
           envFrom:
             - configMapRef:
                 name: predictiq-config
             - secretRef:
                 name: predictiq-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
           resources:
             requests:
-              cpu: "250m"
-              memory: "512Mi"
+              cpu: "200m"
+              memory: "384Mi"
             limits:
               cpu: "1000m"
-              memory: "1536Mi"
+              memory: "1024Mi"
+          startupProbe:
+            httpGet:
+              path: /api/v1/health/startup
+              port: http
+            failureThreshold: 30
+            periodSeconds: 5
           readinessProbe:
             httpGet:
               path: /api/v1/health/ready
-              port: 8000
-            initialDelaySeconds: 15
+              port: http
+            initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
-              path: /api/v1/health
-              port: 8000
-            initialDelaySeconds: 25
-            periodSeconds: 20
+              path: /api/v1/health/live
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: predictiq-data
+              mountPath: /app/data
+      volumes:
+        - name: predictiq-data
+          persistentVolumeClaim:
+            claimName: predictiq-data-pvc

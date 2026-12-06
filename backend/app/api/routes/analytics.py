@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from analytics.sql_warehouse_queries import STAR_SCHEMA_QUERIES, run_named_warehouse_query
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_scope
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.models.activity_log import ActivityLog
@@ -29,7 +29,7 @@ def executive_dashboard(
     product: Optional[str] = Query(default=None),
     customer_segment: Optional[str] = Query(default=None),
     subscription_type: Optional[str] = Query(default=None),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_scope("analytics:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     return analytics_service.get_executive_dashboard(
@@ -103,10 +103,14 @@ def list_activities(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     category: Optional[str] = Query(default=None),
-    _user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PaginatedResponse[ActivityLogOut]:
     q = db.query(ActivityLog)
+    if current_user.organization_id is not None:
+        q = q.filter(ActivityLog.organization_id == current_user.organization_id)
+    if current_user.email == "demo@predictiq.ai":
+        q = q.filter(ActivityLog.category.notin_(["security", "tenant"]))
     if category and category != "All":
         q = q.filter(ActivityLog.category == category)
     total = q.count()

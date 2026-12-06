@@ -37,6 +37,9 @@ def log_model_run_to_mlflow(
     dataset_version: Optional[str],
     training_duration_sec: float,
     registered_model_name: str,
+    feature_set_version: Optional[str] = None,
+    artifact_sha256: Optional[str] = None,
+    model_card: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Optional[str]]:
     try:
         mlflow, exp_id = _configure_mlflow()
@@ -49,9 +52,16 @@ def log_model_run_to_mlflow(
                     "algorithm": algorithm,
                     "dataset_id": str(dataset_id or "auto"),
                     "dataset_version": str(dataset_version or "v1"),
+                    "feature_set_version": str(feature_set_version or "fsv1"),
+                    "artifact_sha256": str(artifact_sha256 or "uncomputed"),
                     "platform": "PredictIQ",
                 }
             )
+            if model_card:
+                try:
+                    mlflow.log_dict(model_card, "governance/model_card.json")
+                except Exception:
+                    pass
             mlflow.log_params({k: str(v)[:250] for k, v in (hyperparameters or {}).items()})
             numeric_metrics = {
                 k: float(v)

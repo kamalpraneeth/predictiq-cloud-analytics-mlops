@@ -1,0 +1,16 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: predictiq-ops-log
+  group_by: ["alertname", "severity"]
+  group_wait: 10s
+  group_interval: 2m
+  repeat_interval: 1h
+
+receivers:
+  - name: predictiq-ops-log
+    # Configure webhook_configs or email_configs via secret env injection in production
+    webhook_configs:
+      - url: http://backend:8000/api/v1/health
+        send_resolved: false

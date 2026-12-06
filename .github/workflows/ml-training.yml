@@ -1,0 +1,51 @@
+name: Scheduled MLOps Retraining & Benchmark Evaluation
+
+on:
+  schedule:
+    # Weekly Sunday 03:00 UTC reproducible retraining & drift audit outside Render 512MB container
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      run_public_benchmarks:
+        description: "Also run IBM Telco + UCI Online Retail + WDBC public benchmarks"
+        type: boolean
+        default: true
+
+jobs:
+  mlops-retrain-and-evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install ML dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Execute DVC-compatible reproducible prepare -> HPO train -> gate/drift pipeline
+        env:
+          OMP_NUM_THREADS: "1"
+          DO_NOT_TRACK: "1"
+        run: |
+          python scripts/dvc_pipeline.py --all
+          cat data/dvc_artifacts/gate_and_drift_summary.json
+      - name: Evaluate Public Benchmarks (IBM Telco, UCI Online Retail, WDBC)
+        if: ${{ github.event_name == 'schedule' || inputs.run_public_benchmarks == true }}
+        env:
+          OMP_NUM_THREADS: "1"
+          DO_NOT_TRACK: "1"
+        run: |
+          python scripts/evaluate_public_and_independent.py
+      - name: Upload model cards, SHA-256 checksums, and evaluation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlops-training-artifacts-${{ github.run_number }}
+          path: |
+            data/dvc_artifacts/datasets_manifest.json
+            data/dvc_artifacts/ml_metrics.json
+            data/dvc_artifacts/model_cards.json
+            data/dvc_artifacts/gate_and_drift_summary.json
+            docs/evaluation_comparison.json
+          retention-days: 14

@@ -43,14 +43,29 @@ class Settings(BaseSettings):
     ENABLE_DEMO_ACCOUNTS: bool = True
     ENABLE_PUBLIC_DEMO: bool = True
     ALLOW_PUBLIC_REGISTRATION: bool = False
+    REQUIRE_EMAIL_VERIFICATION: bool = False
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    MAX_FAILED_LOGIN_ATTEMPTS: int = 5
+    ACCOUNT_LOCKOUT_MINUTES: int = 15
     AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 20
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
     INFERENCE_RATE_LIMIT_MAX_ATTEMPTS: int = 60
+    MAX_CONCURRENT_HEAVY_REQUESTS: int = 4
     REPORTING_CUTOFF_DATE: Optional[str] = None
     TRUSTED_HOSTS: str = "*"
     SERVE_FRONTEND_SPA: bool = False
+    APP_VERSION: str = "2.0.0"
+
+    # Optional Free Email Delivery (SMTP or Resend Free Tier)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "no-reply@predictiq.ai"
+    RESEND_API_KEY: str = ""
+    PUBLIC_APP_URL: str = "https://predictiq-cloud-analytics.onrender.com"
 
     # Database (Pooled URL for app traffic; optional DIRECT_URL for Alembic/DDL on Neon)
     DATABASE_URL: str = f"sqlite:///{(PROJECT_ROOT / 'data' / 'predictiq.db').as_posix()}"
@@ -67,12 +82,14 @@ class Settings(BaseSettings):
     LOCAL_DATA_DIR: str = str(PROJECT_ROOT / "data")
     MAX_UPLOAD_SIZE_MB: int = 25
 
-    # Optional AWS S3
-    AWS_REGION: str = "us-east-1"
+    # Optional AWS S3 / S3-Compatible (Neon Object Storage, LocalStack, MinIO)
+    AWS_REGION: str = "us-east-2"
     AWS_S3_BUCKET: str = ""
     AWS_S3_ENDPOINT_URL: str = ""
+    AWS_ENDPOINT_URL_S3: str = ""
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
+    S3_FORCE_PATH_STYLE: bool = True
 
     # MLOps - MLflow
     MLFLOW_TRACKING_URI: str = (
@@ -91,11 +108,23 @@ class Settings(BaseSettings):
     SCHEDULED_ETL_INTERVAL_MINUTES: int = 0
     SCHEDULED_MONITORING_INTERVAL_MINUTES: int = 0
 
-    # AI Assistant - Ollama
+    # Generative AI & RAG Provider Abstraction
+    LLM_PROVIDER: str = "auto"  # auto | ollama | openai_compatible | fallback
+    LLM_BASE_URL: str = ""
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = ""
+    LLM_EMBEDDING_MODEL: str = ""
+    LLM_TIMEOUT_SECONDS: int = 20
     OLLAMA_ENABLED: bool = True
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2:1b"
-    OLLAMA_TIMEOUT_SECONDS: int = 8
+    OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
+    OLLAMA_TIMEOUT_SECONDS: int = 20
+
+    # OpenTelemetry Observability
+    OTEL_ENABLED: bool = False
+    OTEL_SERVICE_NAME: str = "predictiq-api"
+    OTEL_EXPORTER_OTLP_ENDPOINT: str = ""
 
     @model_validator(mode="after")
     def _validate_production_security(self) -> "Settings":
