@@ -68,6 +68,7 @@ def log_model_run_to_mlflow(
     artifact_sha256: Optional[str] = None,
     model_card: Optional[Dict[str, Any]] = None,
     extra_tags: Optional[Dict[str, str]] = None,
+    register_via_artifact_only: bool = False,
 ) -> Dict[str, Optional[str]]:
     try:
         mlflow, exp_id = _configure_mlflow()
@@ -104,49 +105,62 @@ def log_model_run_to_mlflow(
             model_version: Optional[str] = None
             if artifact_path and Path(artifact_path).exists():
                 mlflow.log_artifact(artifact_path, artifact_path="model_artifacts")
-                try:
-                    import joblib
-
-                    loaded = joblib.load(artifact_path)
-                    if not isinstance(loaded, dict):
-                        model_info = mlflow.sklearn.log_model(
-                            loaded,
-                            name="sklearn_model",
-                            serialization_format="cloudpickle",
-                        )
-                        mv = mlflow.register_model(
-                            model_uri=getattr(model_info, "model_uri", f"runs:/{run.info.run_id}/sklearn_model"),
-                            name=registered_model_name,
-                        )
-                        model_version = str(mv.version)
-                    else:
-                        client = MlflowClient()
-                        try:
-                            client.create_registered_model(registered_model_name)
-                        except Exception:
-                            pass
-                        mv = client.create_model_version(
-                            name=registered_model_name,
-                            source=f"runs:/{run.info.run_id}/model_artifacts",
-                            run_id=run.info.run_id,
-                        )
-                        model_version = str(mv.version)
-                except Exception as reg_exc:
-                    logger.warning("MLflow sklearn register fallback: %s", reg_exc)
+                if register_via_artifact_only:
                     client = MlflowClient()
                     try:
-                        try:
-                            client.create_registered_model(registered_model_name)
-                        except Exception:
-                            pass
-                        mv = client.create_model_version(
-                            name=registered_model_name,
-                            source=f"runs:/{run.info.run_id}/model_artifacts",
-                            run_id=run.info.run_id,
-                        )
-                        model_version = str(mv.version)
+                        client.create_registered_model(registered_model_name)
                     except Exception:
                         pass
+                    mv = client.create_model_version(
+                        name=registered_model_name,
+                        source=f"runs:/{run.info.run_id}/model_artifacts",
+                        run_id=run.info.run_id,
+                    )
+                    model_version = str(mv.version)
+                else:
+                    try:
+                        import joblib
+
+                        loaded = joblib.load(artifact_path)
+                        if not isinstance(loaded, dict):
+                            model_info = mlflow.sklearn.log_model(
+                                loaded,
+                                name="sklearn_model",
+                                serialization_format="cloudpickle",
+                            )
+                            mv = mlflow.register_model(
+                                model_uri=getattr(model_info, "model_uri", f"runs:/{run.info.run_id}/sklearn_model"),
+                                name=registered_model_name,
+                            )
+                            model_version = str(mv.version)
+                        else:
+                            client = MlflowClient()
+                            try:
+                                client.create_registered_model(registered_model_name)
+                            except Exception:
+                                pass
+                            mv = client.create_model_version(
+                                name=registered_model_name,
+                                source=f"runs:/{run.info.run_id}/model_artifacts",
+                                run_id=run.info.run_id,
+                            )
+                            model_version = str(mv.version)
+                    except Exception as reg_exc:
+                        logger.warning("MLflow sklearn register fallback: %s", reg_exc)
+                        client = MlflowClient()
+                        try:
+                            try:
+                                client.create_registered_model(registered_model_name)
+                            except Exception:
+                                pass
+                            mv = client.create_model_version(
+                                name=registered_model_name,
+                                source=f"runs:/{run.info.run_id}/model_artifacts",
+                                run_id=run.info.run_id,
+                            )
+                            model_version = str(mv.version)
+                        except Exception:
+                            pass
 
             return {
                 "mlflow_run_id": run.info.run_id,

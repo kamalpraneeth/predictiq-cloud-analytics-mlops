@@ -257,7 +257,20 @@ def _sync_validated_champions_to_mlflow(db, settings) -> None:
             db.add(champ)
             continue
 
-        model_card = build_model_card(champ)
+        ds = db.query(Dataset).filter(Dataset.id == champ.dataset_id).first() if champ.dataset_id else None
+        model_card = build_model_card(
+            task_type=champ.task_type,
+            algorithm=champ.algorithm,
+            model_version=str(champ.model_version or "1"),
+            dataset=ds,
+            feature_set_version=champ.feature_set_version or "fsv1",
+            hyperparameters=champ.hyperparameters_json or {},
+            metrics=champ.metrics_json or {},
+            promotion_gate=champ.promotion_gate_json or {"passed": bool(champ.promotion_gate_passed)},
+            feature_importance=champ.feature_importance_json,
+            artifact_sha256=sha256_hex,
+            hpo_summary=champ.hpo_summary_json,
+        )
         mlf = log_model_run_to_mlflow(
             task_type=champ.task_type,
             algorithm=champ.algorithm,
@@ -278,6 +291,7 @@ def _sync_validated_champions_to_mlflow(db, settings) -> None:
                 "primary_metric_name": str(champ.primary_metric_name or ""),
                 "primary_metric_value": str(champ.primary_metric_value or ""),
             },
+            register_via_artifact_only=True,
         )
         if mlf.get("model_version"):
             set_mlflow_champion_alias(reg_name, mlf["model_version"])
@@ -369,7 +383,10 @@ def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
             rep = run_drift_monitoring(db, task_type="customer_churn", user=None)
             log.info("Created baseline Evidently drift report (avg_psi=%s).", rep.avg_psi)
 
-        _sync_validated_champions_to_mlflow(db, settings)
+        try:
+            _sync_validated_champions_to_mlflow(db, settings)
+        except Exception as exc:
+            log.warning("Non-fatal MLflow champion synchronization error: %s", exc)
     finally:
         db.close()
 
