@@ -493,8 +493,8 @@ def evaluate_answer_grounding(
         + [c.get("content", "") for c in retrieved_chunks]
         + [str((sql_result or {}).get("rows", []))]
     )
-    # Ignore citation IDs like [DOC-1:C0] before scanning numeric claims
-    sanitized_answer = re.sub(r"\[DOC-\d+:C\d+\]", "", answer)
+    # Ignore citation IDs like [DOC-1:C0] or 【DOC-1:C0】 before scanning numeric claims
+    sanitized_answer = re.sub(r"[\[\u3010]DOC-\d+:C\d+[\]\u3011]", "", answer)
     raw_nums = re.findall(r"(?:\$|%)?\b\d[\d,]*(?:\.\d+)?%?", sanitized_answer)
     evidence_nums_str = re.findall(r"\d[\d,]*(?:\.\d+)?", evidence_corpus)
     evidence_floats = set()
@@ -526,7 +526,7 @@ def evaluate_answer_grounding(
         else:
             unverified.append(tok)
 
-    citations_found = re.findall(r"\[DOC-\d+:C\d+\]", answer)
+    citations_found = re.findall(r"[\[\u3010]DOC-\d+:C\d+[\]\u3011]", answer)
     total_checked = len(supported) + len(unverified)
     grounded_ratio = round(len(supported) / total_checked, 4) if total_checked > 0 else 1.0
     risk = "low" if (grounded_ratio >= 0.85 and len(unverified) <= 1) else ("medium" if grounded_ratio >= 0.60 else "high")

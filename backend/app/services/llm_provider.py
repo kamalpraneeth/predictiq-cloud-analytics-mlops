@@ -239,10 +239,12 @@ _PREFERRED_CLOUD_MODEL_PATTERNS = (
 _CLOUD_MODEL_CACHE: Dict[str, Tuple[float, List[str], Optional[str]]] = {}
 _CLOUD_MODEL_CACHE_TTL_SEC = 300.0
 _THINK_TAG_RE = re.compile(r"<think>.*?</think>\s*", flags=re.DOTALL | re.IGNORECASE)
+_CJK_CITE_RE = re.compile(r"\u3010(DOC-\d+:C\d+)\u3011")
 
 
 def _strip_reasoning_tags(text: str) -> str:
     cleaned = _THINK_TAG_RE.sub("", text or "").strip()
+    cleaned = _CJK_CITE_RE.sub(r"[\1]", cleaned)
     return cleaned if cleaned else (text or "").strip()
 
 
