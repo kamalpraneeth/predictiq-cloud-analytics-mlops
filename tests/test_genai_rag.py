@@ -202,3 +202,38 @@ def test_hallucination_evaluator_and_mocked_real_llm_provider(client, analyst_he
     # Chunking helper sanity
     chunks = chunk_document_text("Paragraph one. " * 40 + "\n\n" + "Paragraph two. " * 40, chunk_size=250, overlap=40)
     assert len(chunks) >= 3
+
+
+def test_cloud_openai_compatible_provider_and_429_quota_fallback(client, analyst_headers, monkeypatch):
+    from app.services import assistant_service
+    from app.services.llm_provider import LLMQuotaExceededError, OpenAICompatibleProvider
+
+    # 1. Verify OpenAICompatibleProvider live-compatible response labeling
+    cloud_provider = OpenAICompatibleProvider(
+        base_url="https://api.groq.com/openai/v1",
+        api_key="gsk_test_dummy_key",
+        model="llama-3.3-70b-versatile",
+    )
+    assert cloud_provider.is_configured is True
+    assert cloud_provider.health_check()["deployment_scope"] == "cloud_llm"
+
+    class _QuotaExhaustedProvider:
+        def chat(self, messages, temperature=0.1, max_tokens=450):
+            raise LLMQuotaExceededError("HTTP 429 rate limit exceeded")
+
+    monkeypatch.setattr(
+        assistant_service,
+        "_select_active_llm",
+        lambda db, use_ollama: (_QuotaExhaustedProvider(), {"available": False}),
+    )
+    res = client.post(
+        "/api/v1/assistant/query",
+        headers=analyst_headers,
+        json={"question": "Which region generates the highest revenue?", "use_ollama": True},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["is_real_llm"] is False
+    assert body["deployment_scope"] == "safe_fallback"
+    assert "fallback:provider_quota_exhausted" in body["tools_used"]
+    assert "North America" in body["answer"] or "Revenue" in body["answer"]

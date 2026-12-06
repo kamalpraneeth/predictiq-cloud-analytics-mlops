@@ -1,5 +1,6 @@
 """Database-backed MLflow tracking, model registration, champion selection, and rollback."""
 
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -9,16 +10,42 @@ from app.core.logging import get_logger
 logger = get_logger("predictiq.mlops.mlflow")
 
 
+def _normalize_tracking_uri(uri: str) -> str:
+    if uri.startswith("postgres://"):
+        return "postgresql+psycopg2://" + uri[len("postgres://") :]
+    if uri.startswith("postgresql://") and "+psycopg2" not in uri:
+        return "postgresql+psycopg2://" + uri[len("postgresql://") :]
+    return uri
+
+
 def _configure_mlflow():
     import mlflow
 
     settings = get_settings()
-    mlflow.set_tracking_uri(settings.MLFLOW_TRACKING_URI)
+    if settings.STORAGE_BACKEND.lower() == "s3":
+        if settings.storage_endpoint_url:
+            os.environ["MLFLOW_S3_ENDPOINT_URL"] = settings.storage_endpoint_url
+            os.environ["AWS_ENDPOINT_URL_S3"] = settings.storage_endpoint_url
+        if settings.AWS_ACCESS_KEY_ID:
+            os.environ["AWS_ACCESS_KEY_ID"] = settings.AWS_ACCESS_KEY_ID
+        if settings.AWS_SECRET_ACCESS_KEY:
+            os.environ["AWS_SECRET_ACCESS_KEY"] = settings.AWS_SECRET_ACCESS_KEY
+        if settings.AWS_REGION:
+            os.environ["AWS_DEFAULT_REGION"] = settings.AWS_REGION
+        if settings.S3_FORCE_PATH_STYLE:
+            os.environ["AWS_S3_ADDRESSING_STYLE"] = "path"
+
+    mlflow.set_tracking_uri(_normalize_tracking_uri(settings.MLFLOW_TRACKING_URI))
     exp = mlflow.get_experiment_by_name(settings.MLFLOW_EXPERIMENT_NAME)
     if exp is None:
+        raw_root = settings.MLFLOW_ARTIFACT_ROOT
+        if raw_root.startswith(("s3://", "gs://", "http://", "https://", "mlflow-artifacts:")):
+            art_loc = raw_root
+        else:
+            art_loc = Path(raw_root).resolve().as_uri()
         exp_id = mlflow.create_experiment(
             settings.MLFLOW_EXPERIMENT_NAME,
-            artifact_location=Path(settings.MLFLOW_ARTIFACT_ROOT).resolve().as_uri(),
+            artifact_location=art_loc,
         )
     else:
         exp_id = exp.experiment_id

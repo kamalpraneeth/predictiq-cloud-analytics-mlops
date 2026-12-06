@@ -194,6 +194,10 @@ class OllamaProvider:
             return None
 
 
+class LLMQuotaExceededError(RuntimeError):
+    """Raised when an upstream LLM inference provider returns HTTP 429 quota/rate-limit exhaustion."""
+
+
 class OpenAICompatibleProvider:
     """Cloud or self-hosted OpenAI-compatible provider (Groq, OpenRouter, HF Router, Gemini, vLLM)."""
 
@@ -239,10 +243,15 @@ class OpenAICompatibleProvider:
             raise RuntimeError("OpenAI-compatible LLM provider is not configured.")
         t0 = time.perf_counter()
         url = self.base_url if self.base_url.endswith("/chat/completions") else f"{self.base_url}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "PredictIQ-Enterprise/2.0",
+        }
         with httpx.Client(timeout=self.timeout_seconds) as client:
             resp = client.post(
                 url,
-                headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                headers=headers,
                 json={
                     "model": self.model,
                     "messages": messages,
@@ -250,6 +259,8 @@ class OpenAICompatibleProvider:
                     "max_tokens": max_tokens,
                 },
             )
+            if resp.status_code == 429:
+                raise LLMQuotaExceededError("Upstream LLM provider rate limit or quota exhausted (HTTP 429).")
             resp.raise_for_status()
             data = resp.json()
         choices = data.get("choices") or []
@@ -274,7 +285,11 @@ class OpenAICompatibleProvider:
             with httpx.Client(timeout=12.0) as client:
                 resp = client.post(
                     url,
-                    headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                        "User-Agent": "PredictIQ-Enterprise/2.0",
+                    },
                     json={"model": self.embedding_model, "input": [t[:2000] for t in texts]},
                 )
                 resp.raise_for_status()

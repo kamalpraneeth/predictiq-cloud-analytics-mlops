@@ -110,6 +110,15 @@ jobs:
           severity: "CRITICAL,HIGH"
           exit-code: "0"
           format: "table"
+          output: "trivy-iac-report.txt"
+      - name: Print & Archive Trivy IaC Report
+        if: always()
+        run: cat trivy-iac-report.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-iac-report
+          path: trivy-iac-report.txt
       - name: Generate CycloneDX / SPDX Software Bill of Materials (SBOM)
         uses: anchore/sbom-action@v0.24.4
         with:
@@ -133,6 +142,15 @@ jobs:
           severity: "CRITICAL,HIGH"
           ignore-unfixed: true
           exit-code: "0"
+          output: "trivy-image-report.txt"
+      - name: Print & Archive Trivy Container Image Report
+        if: always()
+        run: cat trivy-image-report.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-image-report
+          path: trivy-image-report.txt
       - name: Smoke-test production container with 512MB limit and verify routes, AI, ML, SHAP & Power BI
         run: |
           docker run -d --name predictiq-ci-smoke --memory=512m -p 10000:10000 \

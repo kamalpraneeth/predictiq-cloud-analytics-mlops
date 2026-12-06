@@ -18,7 +18,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.exceptions import ModelNotReadyError, NotFoundError, ValidationError
 from app.core.metrics import INFERENCE_LATENCY, PREDICTION_COUNT, TRAINING_DURATION
-from app.core.storage import get_storage_adapter
+from app.core.storage import build_tenant_storage_key, get_storage_adapter
 from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
 from app.models.dataset import Dataset
 from app.models.ml_run import MLModelRun
@@ -270,7 +270,12 @@ def execute_training_sync(
         art_sha = compute_file_sha256(Path(art_path)) if art_path else None
         art_storage_key: Optional[str] = None
         if art_path and Path(art_path).exists() and storage.backend_name == "s3":
-            key = f"models/{task_type}/{job_id}_{Path(art_path).name}"
+            key = build_tenant_storage_key(
+                org_id,
+                f"models/{task_type}",
+                f"{job_id}_{Path(art_path).name}",
+                is_synthetic=bool(dataset.is_synthetic),
+            )
             storage.save_bytes(key, Path(art_path).read_bytes())
             art_storage_key = key
 

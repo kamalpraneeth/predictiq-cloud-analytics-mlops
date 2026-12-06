@@ -4,6 +4,7 @@ from math import ceil
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -24,22 +25,20 @@ router = APIRouter(prefix="/predictions", tags=["Predictions & Inference"])
 @router.get("/latest/{task_type}")
 def get_latest_predictions(
     task_type: TaskType,
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    pred = (
-        db.query(PredictionResult)
-        .filter(PredictionResult.task_type == task_type)
-        .order_by(PredictionResult.created_at.desc())
-        .first()
-    )
-    runs = (
-        db.query(MLModelRun)
-        .filter(MLModelRun.task_type == task_type, MLModelRun.status == "completed")
-        .order_by(MLModelRun.created_at.desc())
-        .limit(12)
-        .all()
-    )
+    pred_q = db.query(PredictionResult).filter(PredictionResult.task_type == task_type)
+    run_q = db.query(MLModelRun).filter(MLModelRun.task_type == task_type, MLModelRun.status == "completed")
+    if user.organization_id is not None:
+        pred_q = pred_q.filter(
+            or_(PredictionResult.organization_id == user.organization_id, PredictionResult.organization_id.is_(None))
+        )
+        run_q = run_q.filter(
+            or_(MLModelRun.organization_id == user.organization_id, MLModelRun.organization_id.is_(None))
+        )
+    pred = pred_q.order_by(PredictionResult.created_at.desc()).first()
+    runs = run_q.order_by(MLModelRun.created_at.desc()).limit(12).all()
     champion = next((r for r in runs if r.is_champion), runs[0] if runs else None)
 
     is_synthetic = False
@@ -95,7 +94,9 @@ def predict_single_churn(
         max_attempts=get_settings().INFERENCE_RATE_LIMIT_MAX_ATTEMPTS,
         window_seconds=60,
     )
-    return training_service.predict_churn_records(db, [payload.model_dump()])[0]
+    return training_service.predict_churn_records(
+        db, [payload.model_dump()], organization_id=_user.organization_id
+    )[0]
 
 
 @router.post("/churn/batch")
@@ -112,7 +113,7 @@ def predict_batch_churn(
         window_seconds=60,
     )
     results = training_service.predict_churn_records(
-        db, [r.model_dump() for r in payload.records]
+        db, [r.model_dump() for r in payload.records], organization_id=_user.organization_id
     )
     return {"count": len(results), "predictions": results}
 
@@ -122,10 +123,20 @@ def list_scored_churn_customers(
     risk_tier: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     q = db.query(CustomerChurnRecord)
+    if user.organization_id is not None:
+        allowed_ds_ids = [
+            r[0]
+            for r in db.query(Dataset.id)
+            .filter(or_(Dataset.organization_id == user.organization_id, Dataset.is_synthetic.is_(True)))
+            .all()
+        ]
+        q = q.filter(
+            or_(CustomerChurnRecord.dataset_id.in_(allowed_ds_ids), CustomerChurnRecord.is_synthetic.is_(True))
+        )
     if risk_tier and risk_tier != "All":
         q = q.filter(CustomerChurnRecord.risk_tier == risk_tier)
     total = q.count()
@@ -163,10 +174,20 @@ def list_scored_anomalies(
     only_anomalies: bool = Query(default=True),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     q = db.query(AnomalyTransaction)
+    if user.organization_id is not None:
+        allowed_ds_ids = [
+            r[0]
+            for r in db.query(Dataset.id)
+            .filter(or_(Dataset.organization_id == user.organization_id, Dataset.is_synthetic.is_(True)))
+            .all()
+        ]
+        q = q.filter(
+            or_(AnomalyTransaction.dataset_id.in_(allowed_ds_ids), AnomalyTransaction.is_synthetic.is_(True))
+        )
     if only_anomalies:
         q = q.filter(AnomalyTransaction.is_anomaly.is_(True))
     total = q.count()

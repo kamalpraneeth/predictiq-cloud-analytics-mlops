@@ -172,6 +172,10 @@ class Settings(BaseSettings):
         return p
 
     @property
+    def storage_endpoint_url(self) -> str:
+        return (self.AWS_S3_ENDPOINT_URL or self.AWS_ENDPOINT_URL_S3 or "").strip()
+
+    @property
     def max_upload_bytes(self) -> int:
         return self.MAX_UPLOAD_SIZE_MB * 1024 * 1024
 
@@ -181,5 +185,6 @@ def get_settings() -> Settings:
     settings = Settings()
     for sub in ("raw", "processed", "synthetic", "models", "exports"):
         (settings.data_dir_path / sub).mkdir(parents=True, exist_ok=True)
-    Path(settings.MLFLOW_ARTIFACT_ROOT).mkdir(parents=True, exist_ok=True)
+    if not settings.MLFLOW_ARTIFACT_ROOT.startswith(("s3://", "gs://", "http://", "https://")):
+        Path(settings.MLFLOW_ARTIFACT_ROOT).mkdir(parents=True, exist_ok=True)
     return settings

@@ -3,6 +3,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles
@@ -41,10 +42,18 @@ def run_etl(
 @router.get("/runs", response_model=List[ETLRunOut])
 def list_etl_runs(
     limit: int = Query(default=40, ge=1, le=200),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[ETLRunOut]:
-    runs = db.query(ETLRun).order_by(ETLRun.started_at.desc()).limit(limit).all()
+    q = db.query(ETLRun)
+    if user.organization_id is not None:
+        q = q.filter(
+            or_(
+                ETLRun.organization_id == user.organization_id,
+                ETLRun.organization_id.is_(None),
+            )
+        )
+    runs = q.order_by(ETLRun.started_at.desc()).limit(limit).all()
     ds_map = {d.id: d.name for d in db.query(Dataset).all()}
     items = []
     for r in runs:
@@ -57,10 +66,13 @@ def list_etl_runs(
 @router.get("/runs/{run_id}", response_model=ETLRunOut)
 def get_etl_run(
     run_id: int,
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ETLRunOut:
     run = db.query(ETLRun).filter(ETLRun.id == run_id).first()
     if not run:
         raise NotFoundError(f"ETL run id={run_id} not found.")
+    assert_tenant_resource_access(
+        user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="ETL run"
+    )
     return _enrich(db, run)

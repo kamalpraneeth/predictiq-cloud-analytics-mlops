@@ -51,7 +51,9 @@ hpa:
   minReplicas: 2
   maxReplicas: 5
   cpuUtilization: 70
-  memoryUtilization: 80
+  memoryUtilization: 85
+  scaleUpStabilizationSeconds: 15
+  scaleDownStabilizationSeconds: 120
 
 pdb:
   enabled: true

@@ -89,23 +89,39 @@ jobs:
           done
       - name: Execute AWS S3/IAM/SSM/CloudWatch/VPC Verification against LocalStack
         run: python scripts/verify_aws_localstack.py --endpoint-url http://127.0.0.1:4566 --output docs/aws_localstack_eval.json
+      - name: Verify S3 Tenant Storage, Cold-Cache SHA-256 Reload & MLflow S3 Artifacts against LocalStack
+        env:
+          STORAGE_BACKEND: s3
+          AWS_S3_BUCKET: predictiq-storage
+          AWS_S3_ENDPOINT_URL: http://127.0.0.1:4566
+          AWS_REGION: us-east-1
+          S3_FORCE_PATH_STYLE: "true"
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          MLFLOW_TRACKING_URI: sqlite:////tmp/mlflow_s3_verify.db
+          MLFLOW_ARTIFACT_ROOT: s3://predictiq-storage/mlartifacts
+        run: |
+          python -c "import boto3; boto3.client('s3', endpoint_url='http://127.0.0.1:4566', region_name='us-east-1', aws_access_key_id='test', aws_secret_access_key='test').create_bucket(Bucket='predictiq-storage')"
+          python scripts/verify_neon_storage_and_mlflow.py --output docs/storage_mlflow_verify.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: aws-localstack-verification
-          path: docs/aws_localstack_eval.json
+          path: |
+            docs/aws_localstack_eval.json
+            docs/storage_mlflow_verify.json
 
   kubernetes-kind-helm-verify:
-    name: Real Kubernetes (kind) + Helm Deployment, Inference & Rollback
+    name: Real Kubernetes (kind + Calico + metrics-server) + Helm, HPA & Rollback
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: helm/kind-action@v1
         with:
           cluster_name: predictiq-k8s
-          wait: 120s
+          config: infrastructure/kubernetes/kind-calico-config.yaml
       - uses: azure/setup-helm@v4
-      - name: Deploy & Verify PredictIQ on Real kind Kubernetes Cluster
+      - name: Deploy & Verify PredictIQ on Real kind Kubernetes Cluster (Calico + metrics-server + HPA)
         run: |
           set -o pipefail
           bash scripts/verify_k8s_deployment.sh | tee docs/k8s_verification.log

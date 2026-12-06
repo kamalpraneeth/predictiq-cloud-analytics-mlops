@@ -83,12 +83,16 @@ def build_forecast_features(series_df: pd.DataFrame) -> pd.DataFrame:
 def _transform_target(X_df: pd.DataFrame, y: np.ndarray, target_mode: str) -> np.ndarray:
     if target_mode == "residual_ema7":
         return y - X_df["ema_7"].to_numpy(dtype=float)
+    if target_mode == "residual_lag7":
+        return y - X_df["lag_7"].to_numpy(dtype=float)
     return y
 
 
 def _invert_prediction(X_df: pd.DataFrame, raw_pred: np.ndarray, target_mode: str) -> np.ndarray:
     if target_mode == "residual_ema7":
         return np.maximum(0.0, X_df["ema_7"].to_numpy(dtype=float) + raw_pred)
+    if target_mode == "residual_lag7":
+        return np.maximum(0.0, X_df["lag_7"].to_numpy(dtype=float) + raw_pred)
     return np.maximum(0.0, raw_pred)
 
 
@@ -250,7 +254,12 @@ def _recursive_future_forecast(
             pred = rm7
         else:
             raw_p = float(model.predict(row[FORECAST_FEATURES])[0])
-            pred = float(max(0.0, ema_val + raw_p)) if target_mode == "residual_ema7" else float(max(0.0, raw_p))
+            if target_mode == "residual_ema7":
+                pred = float(max(0.0, ema_val + raw_p))
+            elif target_mode == "residual_lag7":
+                pred = float(max(0.0, lag_7 + raw_p))
+            else:
+                pred = float(max(0.0, raw_p))
 
         margin = 1.96 * residual_std * np.sqrt(1.0 + 0.02 * step)
         forecasts.append(
@@ -297,15 +306,15 @@ def train_and_evaluate_forecasting(
     X_val, y_val = val_df[FORECAST_FEATURES], val_df["revenue"].to_numpy(dtype=float)
     X_test, y_test = test_df[FORECAST_FEATURES], test_df["revenue"].to_numpy(dtype=float)
 
-    # Leakage-free TimeSeriesSplit HPO strictly on training split (evaluates raw vs causal residual_ema7)
+    # Leakage-free TimeSeriesSplit HPO strictly on training split (evaluates raw, residual_ema7 & residual_lag7)
     ridge_grid = [
         (
             {"alpha": alpha},
             (lambda a=alpha: Pipeline([("scaler", StandardScaler()), ("model", Ridge(alpha=a, random_state=42))])),
             tmode,
         )
-        for alpha in (1.0, 5.0, 20.0, 75.0)
-        for tmode in ("raw", "residual_ema7")
+        for alpha in (1.0, 5.0, 20.0, 75.0, 200.0)
+        for tmode in ("raw", "residual_ema7", "residual_lag7")
     ]
     ridge_params, ridge_factory, ridge_mode, ridge_hpo = _ts_cv_hpo(X_train, y_train, ridge_grid)
 
@@ -321,7 +330,7 @@ def train_and_evaluate_forecasting(
         )
         for d in (6, 8)
         for msl in (2, 4)
-        for tmode in ("raw", "residual_ema7")
+        for tmode in ("raw", "residual_ema7", "residual_lag7")
     ]
     rf_params, rf_factory, rf_mode, rf_hpo = _ts_cv_hpo(X_train, y_train, rf_grid)
 
@@ -346,7 +355,7 @@ def train_and_evaluate_forecasting(
         for d in (2, 3)
         for lr in (0.03, 0.06)
         for reg in (5.0, 15.0)
-        for tmode in ("raw", "residual_ema7")
+        for tmode in ("raw", "residual_ema7", "residual_lag7")
     ]
     xgb_params, xgb_factory, xgb_mode, xgb_hpo = _ts_cv_hpo(X_train, y_train, xgb_grid)
 

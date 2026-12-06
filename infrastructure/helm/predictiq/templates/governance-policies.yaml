@@ -49,6 +49,19 @@ spec:
         target:
           type: Utilization
           averageUtilization: {{ .Values.hpa.memoryUtilization }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: {{ default 15 .Values.hpa.scaleUpStabilizationSeconds }}
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: {{ default 120 .Values.hpa.scaleDownStabilizationSeconds }}
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15
 {{- end }}
 ---
 {{- if .Values.pdb.enabled }}

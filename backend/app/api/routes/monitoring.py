@@ -4,9 +4,10 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_roles, require_scope
+from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles, require_scope
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.core.metrics import MODEL_ALERTS_OPEN_GAUGE
@@ -57,27 +58,33 @@ def trigger_concept_drift(
 @router.get("/reports", response_model=List[MonitoringReportOut])
 def list_monitoring_reports(
     limit: int = Query(default=30, ge=1, le=100),
-    _user: User = Depends(require_scope("monitoring:read")),
+    user: User = Depends(require_scope("monitoring:read")),
     db: Session = Depends(get_db),
 ) -> List[MonitoringReportOut]:
-    reports = (
-        db.query(MonitoringReport)
-        .order_by(MonitoringReport.created_at.desc())
-        .limit(limit)
-        .all()
-    )
+    q = db.query(MonitoringReport)
+    if user.organization_id is not None:
+        q = q.filter(
+            or_(
+                MonitoringReport.organization_id == user.organization_id,
+                MonitoringReport.organization_id.is_(None),
+            )
+        )
+    reports = q.order_by(MonitoringReport.created_at.desc()).limit(limit).all()
     return [MonitoringReportOut.model_validate(r) for r in reports]
 
 
 @router.get("/reports/{report_id}", response_model=MonitoringReportOut)
 def get_monitoring_report(
     report_id: int,
-    _user: User = Depends(require_scope("monitoring:read")),
+    user: User = Depends(require_scope("monitoring:read")),
     db: Session = Depends(get_db),
 ) -> MonitoringReportOut:
     rep = db.query(MonitoringReport).filter(MonitoringReport.id == report_id).first()
     if not rep:
         raise NotFoundError(f"Monitoring report id={report_id} not found.")
+    assert_tenant_resource_access(
+        user, rep.organization_id, is_synthetic=(rep.organization_id is None), resource_label="monitoring report"
+    )
     return MonitoringReportOut.model_validate(rep)
 
 
@@ -85,10 +92,17 @@ def get_monitoring_report(
 def list_model_alerts(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=200),
-    _user: User = Depends(require_scope("monitoring:read")),
+    user: User = Depends(require_scope("monitoring:read")),
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
     q = db.query(ModelAlert)
+    if user.organization_id is not None:
+        q = q.filter(
+            or_(
+                ModelAlert.organization_id == user.organization_id,
+                ModelAlert.organization_id.is_(None),
+            )
+        )
     if status_filter and status_filter != "all":
         q = q.filter(ModelAlert.status == status_filter)
     rows = q.order_by(ModelAlert.created_at.desc()).limit(limit).all()
@@ -121,6 +135,9 @@ def update_model_alert(
     alert = db.query(ModelAlert).filter(ModelAlert.id == alert_id).first()
     if not alert:
         raise NotFoundError(f"Model alert id={alert_id} not found.")
+    assert_tenant_resource_access(
+        user, alert.organization_id, is_synthetic=(alert.organization_id is None), resource_label="model alert"
+    )
     alert.status = payload.status
     alert.acknowledged_by_id = user.id
     if payload.status == "resolved":
@@ -139,10 +156,18 @@ def update_model_alert(
 @router.get("/inference-telemetry")
 def get_inference_telemetry(
     limit: int = Query(default=50, ge=1, le=200),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    logs = db.query(InferenceLog).order_by(InferenceLog.created_at.desc()).limit(limit).all()
+    q = db.query(InferenceLog)
+    if user.organization_id is not None:
+        q = q.filter(
+            or_(
+                InferenceLog.organization_id == user.organization_id,
+                InferenceLog.organization_id.is_(None),
+            )
+        )
+    logs = q.order_by(InferenceLog.created_at.desc()).limit(limit).all()
     latencies = [float(x.latency_ms) for x in logs]
     skew_count = sum(1 for x in logs if x.skew_detected)
     return {

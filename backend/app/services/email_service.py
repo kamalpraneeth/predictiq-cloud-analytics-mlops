@@ -28,6 +28,23 @@ def clear_dev_email_outbox() -> None:
         _DEV_OUTBOX.clear()
 
 
+def get_email_provider_status() -> Dict[str, Any]:
+    """Return non-sensitive transactional email delivery readiness."""
+    settings = get_settings()
+    if settings.RESEND_API_KEY:
+        return {"configured": True, "provider": "resend", "from_email": settings.SMTP_FROM_EMAIL}
+    if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+        return {
+            "configured": True,
+            "provider": "smtp",
+            "host": settings.SMTP_HOST,
+            "port": settings.SMTP_PORT,
+            "from_email": settings.SMTP_FROM_EMAIL,
+        }
+    mode = "dev_outbox" if settings.APP_ENV.lower() in ("development", "local", "test") else "unconfigured"
+    return {"configured": False, "provider": mode, "from_email": settings.SMTP_FROM_EMAIL}
+
+
 def send_transactional_email(
     *,
     to_email: str,
@@ -43,7 +60,10 @@ def send_transactional_email(
             with httpx.Client(timeout=8.0) as client:
                 resp = client.post(
                     "https://api.resend.com/emails",
-                    headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+                    headers={
+                        "Authorization": f"Bearer {settings.RESEND_API_KEY}",
+                        "User-Agent": "PredictIQ-Enterprise/2.0",
+                    },
                     json={
                         "from": settings.SMTP_FROM_EMAIL,
                         "to": [to_email],

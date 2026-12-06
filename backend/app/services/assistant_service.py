@@ -23,7 +23,7 @@ from app.models.rag import AssistantConversation, AssistantMessage, KnowledgeDoc
 from app.models.setting import SystemSetting
 from app.models.user import User
 from app.models.warehouse import DimDate, DimProduct, DimRegion, FactSales
-from app.services.llm_provider import get_llm_providers
+from app.services.llm_provider import LLMQuotaExceededError, get_llm_providers
 from app.services.rag_service import (
     detect_prompt_injection,
     evaluate_answer_grounding,
@@ -488,7 +488,11 @@ def _select_active_llm(db: Session, use_ollama: bool) -> Tuple[Optional[Any], Di
     ollama_cfg = _get_ollama_config(db)
     providers = get_llm_providers(ollama_cfg)
     mode = providers["mode"]
-    ollama_status = check_ollama_availability(db) if use_ollama else {"available": False}
+    ollama_status = (
+        check_ollama_availability(db)
+        if (use_ollama and mode in ("auto", "ollama"))
+        else {"available": False}
+    )
 
     if mode == "fallback" or not use_ollama:
         return None, ollama_status
@@ -730,7 +734,11 @@ def query_business_assistant(
             engine_label = f"{provider_label}:{model_label}"
             is_real_llm = True
             deployment_scope = llm_out["deployment_scope"]
+        except LLMQuotaExceededError:
+            tools_used.append("fallback:provider_quota_exhausted")
+            answer_text = ""
         except Exception:
+            tools_used.append("fallback:provider_unavailable")
             answer_text = ""
 
     if not answer_text:

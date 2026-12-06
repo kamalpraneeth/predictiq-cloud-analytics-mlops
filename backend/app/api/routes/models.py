@@ -3,9 +3,10 @@
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_roles, require_scope
+from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles, require_scope
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.models.dataset import Dataset
@@ -20,14 +21,24 @@ from mlops.mlflow_tracker import list_mlflow_registry_summary
 router = APIRouter(prefix="/models", tags=["Model Registry & MLOps Governance"])
 
 
+def _scope_model_runs(q, user: User):
+    if user.organization_id is not None:
+        return q.filter(
+            or_(
+                MLModelRun.organization_id == user.organization_id,
+                MLModelRun.organization_id.is_(None),
+            )
+        )
+    return q
+
+
 @router.get("/registry")
 def get_model_registry(
-    _user: User = Depends(require_scope("models:read")),
+    user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     runs = (
-        db.query(MLModelRun)
-        .filter(MLModelRun.status == "completed")
+        _scope_model_runs(db.query(MLModelRun).filter(MLModelRun.status == "completed"), user)
         .order_by(MLModelRun.created_at.desc())
         .all()
     )
@@ -64,10 +75,10 @@ def get_model_registry(
 def compare_experiments(
     task_type: Optional[str] = Query(default=None),
     run_ids: Optional[str] = Query(default=None, description="Comma-separated run IDs"),
-    _user: User = Depends(require_scope("models:read")),
+    user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    q = db.query(MLModelRun).filter(MLModelRun.status == "completed")
+    q = _scope_model_runs(db.query(MLModelRun).filter(MLModelRun.status == "completed"), user)
     if run_ids:
         ids = [int(x.strip()) for x in run_ids.split(",") if x.strip().isdigit()]
         if ids:
@@ -112,10 +123,17 @@ def compare_experiments(
 @router.get("/feature-sets")
 def list_feature_set_versions(
     task_type: Optional[str] = Query(default=None),
-    _user: User = Depends(require_scope("models:read")),
+    user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
     q = db.query(FeatureSetVersion)
+    if user.organization_id is not None:
+        q = q.filter(
+            or_(
+                FeatureSetVersion.organization_id == user.organization_id,
+                FeatureSetVersion.organization_id.is_(None),
+            )
+        )
     if task_type:
         q = q.filter(FeatureSetVersion.task_type == task_type)
     rows = q.order_by(FeatureSetVersion.created_at.desc()).limit(50).all()
@@ -137,12 +155,15 @@ def list_feature_set_versions(
 @router.get("/{run_id}/model-card")
 def get_model_card(
     run_id: int,
-    _user: User = Depends(require_scope("models:read")),
+    user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     run = db.query(MLModelRun).filter(MLModelRun.id == run_id).first()
     if not run:
         raise NotFoundError(f"Model run id={run_id} not found.")
+    assert_tenant_resource_access(
+        user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
+    )
     if run.model_card_json:
         return run.model_card_json
     ds = db.query(Dataset).filter(Dataset.id == run.dataset_id).first() if run.dataset_id else None
@@ -164,12 +185,15 @@ def get_model_card(
 @router.get("/{run_id}/explainability")
 def get_explainability_report(
     run_id: int,
-    _user: User = Depends(require_scope("models:read")),
+    user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     run = db.query(MLModelRun).filter(MLModelRun.id == run_id).first()
     if not run:
         raise NotFoundError(f"Model run id={run_id} not found.")
+    assert_tenant_resource_access(
+        user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
+    )
     fi = run.feature_importance_json or {}
     return {
         "model_run_id": run.id,
@@ -186,24 +210,30 @@ def get_explainability_report(
 @router.get("/{run_id}/lineage")
 def get_model_lineage(
     run_id: int,
-    _user: User = Depends(require_scope("models:read")),
+    user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     run = db.query(MLModelRun).filter(MLModelRun.id == run_id).first()
     if not run:
         raise NotFoundError(f"Model run id={run_id} not found.")
+    assert_tenant_resource_access(
+        user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
+    )
     return build_model_lineage(db, run)
 
 
 @router.post("/{run_id}/verify-integrity")
 def verify_model_artifact(
     run_id: int,
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     run = db.query(MLModelRun).filter(MLModelRun.id == run_id).first()
     if not run:
         raise NotFoundError(f"Model run id={run_id} not found.")
+    assert_tenant_resource_access(
+        user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
+    )
     return {
         "model_run_id": run.id,
         "algorithm": run.algorithm,
@@ -218,6 +248,11 @@ def promote_model(
     admin: User = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ) -> MLModelRunOut:
+    run = db.query(MLModelRun).filter(MLModelRun.id == run_id).first()
+    if run:
+        assert_tenant_resource_access(
+            admin, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
+        )
     promoted = training_service.promote_champion_model(
         db,
         model_run_id=run_id,
@@ -236,6 +271,11 @@ def rollback_model(
     admin: User = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ) -> MLModelRunOut:
+    run = db.query(MLModelRun).filter(MLModelRun.id == run_id).first()
+    if run:
+        assert_tenant_resource_access(
+            admin, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
+        )
     rolled = training_service.promote_champion_model(
         db,
         model_run_id=run_id,

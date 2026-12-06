@@ -1,13 +1,43 @@
 """Storage abstraction supporting local filesystem, S3-compatible endpoints, and AWS S3."""
 
 from pathlib import Path
-from typing import List, Protocol
+import re
+from typing import Any, Dict, List, Optional, Protocol
 
 from app.core.config import get_settings
-from app.core.exceptions import StorageError
+from app.core.exceptions import ForbiddenError, StorageError
 from app.core.logging import get_logger
 
 logger = get_logger("predictiq.storage")
+_TENANT_KEY_RE = re.compile(r"^tenants/org_(\d+)/")
+
+
+def build_tenant_storage_key(
+    organization_id: Optional[int],
+    category: str,
+    filename: str,
+    *,
+    is_synthetic: bool = False,
+) -> str:
+    """Build a normalized, tenant-isolated object storage key."""
+    safe_cat = category.strip("/\\").replace("\\", "/")
+    safe_name = Path(filename).name
+    if is_synthetic or organization_id is None:
+        return f"shared/{safe_cat}/{safe_name}"
+    return f"tenants/org_{int(organization_id)}/{safe_cat}/{safe_name}"
+
+
+def assert_tenant_storage_key_access(
+    user_organization_id: Optional[int], key: str
+) -> None:
+    """Enforce tenant-prefix authorization on private object keys (`tenants/org_<id>/...`)."""
+    norm = (key or "").lstrip("/").replace("\\", "/")
+    match = _TENANT_KEY_RE.match(norm)
+    if not match:
+        return
+    owner_org_id = int(match.group(1))
+    if user_organization_id is None or int(user_organization_id) != owner_org_id:
+        raise ForbiddenError("Access denied: object key belongs to another organization.")
 
 
 class StorageAdapter(Protocol):
@@ -175,3 +205,18 @@ def get_storage_adapter() -> StorageAdapter:
             force_path_style=settings.S3_FORCE_PATH_STYLE,
         )
     return LocalStorageAdapter(settings.data_dir_path)
+
+
+def get_storage_health() -> Dict[str, Any]:
+    """Return non-sensitive storage backend status for health and operational diagnostics."""
+    settings = get_settings()
+    backend = settings.STORAGE_BACKEND.lower()
+    info: Dict[str, Any] = {
+        "backend": backend,
+        "bucket": settings.AWS_S3_BUCKET or None,
+        "region": settings.AWS_REGION if backend == "s3" else None,
+        "endpoint_configured": bool(settings.storage_endpoint_url),
+        "force_path_style": settings.S3_FORCE_PATH_STYLE if backend == "s3" else None,
+        "persistent_cloud_storage": backend == "s3" and bool(settings.AWS_S3_BUCKET),
+    }
+    return info

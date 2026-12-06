@@ -327,3 +327,94 @@ def test_logical_backup_and_isolated_restore_roundtrip(tmp_path: Path):
     assert res["checksum_verified"] is True
     assert res["tables_verified"] >= 5
     assert res["total_rows_restored"] >= 1
+
+
+def test_full_api_cross_tenant_isolation_and_synchronized_memory_telemetry(client):
+    from app.core.exceptions import ForbiddenError
+    from app.core.storage import assert_tenant_storage_key_access, build_tenant_storage_key
+
+    # Register two isolated tenant organizations (Org X & Org Y)
+    rx = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "iso.x@org-x.example",
+            "full_name": "Org X Admin",
+            "password": "TenantIso#2026!",
+            "organization_name": "Isolation Org X",
+        },
+    )
+    assert rx.status_code == 201
+    hx = {"Authorization": f"Bearer {rx.json()['access_token']}"}
+    org_x_id = rx.json()["user"]["organization_id"]
+
+    ry = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "iso.y@org-y.example",
+            "full_name": "Org Y Admin",
+            "password": "TenantIso#2026!",
+            "organization_name": "Isolation Org Y",
+        },
+    )
+    assert ry.status_code == 201
+    hy = {"Authorization": f"Bearer {ry.json()['access_token']}"}
+    org_y_id = ry.json()["user"]["organization_id"]
+    assert org_x_id != org_y_id
+
+    # Tenant object storage key namespacing & authorization enforcement
+    key_x = build_tenant_storage_key(org_x_id, "raw", "private_sales.csv", is_synthetic=False)
+    assert key_x.startswith(f"tenants/org_{org_x_id}/raw/")
+    assert_tenant_storage_key_access(org_x_id, key_x)
+    try:
+        assert_tenant_storage_key_access(org_y_id, key_x)
+        raise AssertionError("Expected ForbiddenError for cross-tenant storage key")
+    except ForbiddenError:
+        pass
+
+    # Org X uploads a private CSV and runs ETL
+    csv_data = (
+        "order_id,order_date,customer_id,region,product,category,quantity,unit_price,revenue,cost\n"
+        "X-ORD-1,2026-11-01,X-CUST-1,North America,PredictCloud Compute Node,Cloud Infrastructure,2,1200,2400,1100\n"
+        "X-ORD-2,2026-11-02,X-CUST-2,Europe,Enterprise BI Suite Seat,Enterprise SaaS,3,300,900,200\n"
+    ).encode("utf-8")
+    up = client.post(
+        "/api/v1/datasets/upload",
+        headers=hx,
+        data={"name": "Org X Private Sales", "dataset_type": "retail_transactions"},
+        files={"file": ("org_x_sales.csv", csv_data, "text/csv")},
+    )
+    assert up.status_code == 201, up.text
+    ds_x_id = up.json()["id"]
+
+    etl_x = client.post(
+        "/api/v1/etl/run",
+        headers=hx,
+        json={"dataset_id": ds_x_id, "load_mode": "incremental"},
+    )
+    assert etl_x.status_code == 200, etl_x.text
+    etl_x_id = etl_x.json()["id"]
+    lineage = etl_x.json()["lineage_json"]
+    assert lineage["raw_storage_key"].startswith(f"tenants/org_{org_x_id}/raw/")
+    assert lineage["cleaned_storage_key"].startswith(f"tenants/org_{org_x_id}/processed/")
+
+    # Org Y MUST be denied access to Org X's dataset, ETL run, and training trigger on Org X's dataset
+    assert client.get(f"/api/v1/datasets/{ds_x_id}/preview", headers=hy).status_code == 403
+    assert client.get(f"/api/v1/etl/runs/{etl_x_id}", headers=hy).status_code == 403
+    etl_list_y = client.get("/api/v1/etl/runs", headers=hy).json()
+    assert all(r["id"] != etl_x_id for r in etl_list_y)
+    train_cross = client.post(
+        "/api/v1/training/run",
+        headers=hy,
+        json={"task_type": "sales_forecasting", "dataset_id": ds_x_id, "run_async": False},
+    )
+    assert train_cross.status_code == 403
+
+    # Synchronized memory accounting, storage health & email status on /api/v1/system/health
+    sys_h = client.get("/api/v1/system/health", headers=hx)
+    assert sys_h.status_code == 200
+    body = sys_h.json()
+    assert "memory_accounting" in body
+    assert "accounting_note" in body["memory_accounting"]
+    assert "sampled_at" in body["memory_accounting"]
+    assert "storage" in body and "backend" in body["storage"]
+    assert "email" in body and "provider" in body["email"]

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ValidationError
 from app.core.metrics import ETL_DURATION, ETL_FAILURES
-from app.core.storage import get_storage_adapter
+from app.core.storage import build_tenant_storage_key, get_storage_adapter
 from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
 from app.models.etl_run import ETLRun
 from app.models.user import User
@@ -321,6 +321,7 @@ def execute_etl_for_dataset(
     dataset = get_dataset_or_404(db, dataset_id)
     etl_run = ETLRun(
         dataset_id=dataset.id,
+        organization_id=user.organization_id if user else dataset.organization_id,
         triggered_by_id=user.id if user else None,
         trigger_mode=trigger_mode,
         load_mode=load_mode,
@@ -344,7 +345,12 @@ def execute_etl_for_dataset(
             cleaned_bytes = cleaned_df.to_csv(index=False).encode("utf-8")
 
             storage = get_storage_adapter()
-            cleaned_key = f"processed/{dataset.id}_{dataset.version}_{uuid.uuid4().hex[:8]}_cleaned.csv"
+            cleaned_key = build_tenant_storage_key(
+                dataset.organization_id,
+                "processed",
+                f"{dataset.id}_{dataset.version}_{uuid.uuid4().hex[:8]}_cleaned.csv",
+                is_synthetic=dataset.is_synthetic,
+            )
             storage.save_bytes(cleaned_key, cleaned_bytes)
 
             rows_inserted = _persist_operational_tables(

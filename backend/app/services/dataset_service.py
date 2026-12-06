@@ -18,7 +18,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError, ValidationError
-from app.core.storage import get_storage_adapter
+from app.core.storage import (
+    assert_tenant_storage_key_access,
+    build_tenant_storage_key,
+    get_storage_adapter,
+)
 from app.models.dataset import Dataset
 from app.models.user import User
 from app.services.activity_service import record_activity
@@ -118,7 +122,12 @@ def _persist_raw_dataset(
 
     storage = get_storage_adapter()
     prefix = "synthetic" if is_synthetic else "raw"
-    storage_key = f"{prefix}/{uuid.uuid4().hex}_{Path(filename).name}"
+    storage_key = build_tenant_storage_key(
+        user.organization_id if user else None,
+        prefix,
+        f"{uuid.uuid4().hex}_{Path(filename).name}",
+        is_synthetic=is_synthetic,
+    )
     storage.save_bytes(storage_key, raw_bytes)
 
     dataset = Dataset(
@@ -465,9 +474,11 @@ def export_cleaned_dataset_bytes(
 
 def delete_dataset(db: Session, dataset_id: int, user: User) -> None:
     ds = get_dataset_or_404(db, dataset_id)
+    assert_tenant_storage_key_access(user.organization_id, ds.raw_storage_key)
     storage = get_storage_adapter()
     storage.delete(ds.raw_storage_key)
     if ds.cleaned_storage_key:
+        assert_tenant_storage_key_access(user.organization_id, ds.cleaned_storage_key)
         storage.delete(ds.cleaned_storage_key)
     name = ds.name
     db.delete(ds)

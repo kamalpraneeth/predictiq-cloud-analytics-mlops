@@ -334,10 +334,10 @@
         },
         {
           "algorithm": "Ridge",
-          "val_rmse": 461.85,
-          "test_rmse": 679.39,
-          "test_wape": 40.33,
-          "walk_forward_rmse": 534.2
+          "val_rmse": 471.5,
+          "test_rmse": 671.34,
+          "test_wape": 39.1,
+          "walk_forward_rmse": 544.24
         },
         {
           "algorithm": "RandomForest",
@@ -400,10 +400,10 @@
       },
       {
         "algorithm": "Ridge",
-        "val_rmse": 10612.96,
-        "test_rmse": 8829.7,
-        "test_wape": 30.2,
-        "walk_forward_rmse": 11610.24
+        "val_rmse": 10597.81,
+        "test_rmse": 8834.12,
+        "test_wape": 30.05,
+        "walk_forward_rmse": 11746.37
       },
       {
         "algorithm": "RandomForest",

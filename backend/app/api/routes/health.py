@@ -26,12 +26,14 @@ from app.core.metrics import (
     render_prometheus_metrics,
 )
 from app.core.security import redact_uri_credentials
+from app.core.storage import get_storage_health
 from app.models.dataset import Dataset
 from app.models.etl_run import ETLRun
 from app.models.ml_run import MLModelRun
 from app.models.mlops_governance import ModelAlert
 from app.models.monitoring import MonitoringReport
 from app.models.user import User
+from app.services.email_service import get_email_provider_status
 from app.services.scheduler_service import get_scheduler_status
 
 router = APIRouter(tags=["Health & Telemetry"])
@@ -111,6 +113,101 @@ def _read_container_memory_mb() -> Dict[str, Optional[float]]:
         "current_mb": round(cur / 1048576.0, 1) if cur is not None else None,
         "peak_mb": round(peak / 1048576.0, 1) if peak is not None else None,
         "limit_mb": round(limit / 1048576.0, 1) if limit is not None else None,
+    }
+
+
+def _read_cgroup_memory_stat_mb() -> Dict[str, Optional[float]]:
+    """Read cgroup v2 memory.stat breakdown (anon, file, kernel, slab) in MB."""
+    wanted = ("anon", "file", "inactive_file", "kernel", "slab")
+    out: Dict[str, Optional[float]] = {k: None for k in wanted}
+    for path in ("/sys/fs/cgroup/memory.stat", "/sys/fs/cgroup/memory/memory.stat"):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    parts = line.split()
+                    if len(parts) == 2 and parts[0] in out:
+                        out[parts[0]] = round(int(parts[1]) / 1048576.0, 1)
+            return out
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def _read_proc_memory_breakdown_mb() -> Dict[str, Optional[float]]:
+    """Read synchronized Linux /proc/self/status and smaps_rollup (VmRSS, RssAnon, RssFile, PSS, USS)."""
+    out: Dict[str, Optional[float]] = {
+        "vm_rss_mb": None,
+        "rss_anon_mb": None,
+        "rss_file_mb": None,
+        "rss_shmem_mb": None,
+        "pss_mb": None,
+        "uss_mb": None,
+    }
+    try:
+        with open("/proc/self/status", "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    out["vm_rss_mb"] = round(int(line.split()[1]) / 1024.0, 1)
+                elif line.startswith("RssAnon:"):
+                    out["rss_anon_mb"] = round(int(line.split()[1]) / 1024.0, 1)
+                elif line.startswith("RssFile:"):
+                    out["rss_file_mb"] = round(int(line.split()[1]) / 1024.0, 1)
+                elif line.startswith("RssShmem:"):
+                    out["rss_shmem_mb"] = round(int(line.split()[1]) / 1024.0, 1)
+    except (OSError, ValueError):
+        pass
+    try:
+        priv_clean = 0
+        priv_dirty = 0
+        with open("/proc/self/smaps_rollup", "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("Pss:"):
+                    out["pss_mb"] = round(int(line.split()[1]) / 1024.0, 1)
+                elif line.startswith("Private_Clean:"):
+                    priv_clean = int(line.split()[1])
+                elif line.startswith("Private_Dirty:"):
+                    priv_dirty = int(line.split()[1])
+        if priv_clean or priv_dirty:
+            out["uss_mb"] = round((priv_clean + priv_dirty) / 1024.0, 1)
+    except (OSError, ValueError):
+        pass
+    if out["vm_rss_mb"] is None:
+        out["vm_rss_mb"] = _read_process_rss_mb()
+    return out
+
+
+def _read_synchronized_memory_snapshot() -> Dict[str, Any]:
+    """Sample process RSS/PSS/USS and Linux cgroup memory counters together in a single snapshot."""
+    ts = datetime.now(timezone.utc).isoformat()
+    proc = _read_proc_memory_breakdown_mb()
+    cgroup = _read_container_memory_mb()
+    cstat = _read_cgroup_memory_stat_mb()
+    rss = proc["vm_rss_mb"]
+    cg_cur = cgroup["current_mb"]
+    delta = round(rss - cg_cur, 1) if (rss is not None and cg_cur is not None) else None
+    return {
+        "sampled_at": ts,
+        "process_rss_mb": rss,
+        "process_pss_mb": proc["pss_mb"],
+        "process_uss_mb": proc["uss_mb"],
+        "process_rss_anon_mb": proc["rss_anon_mb"],
+        "process_rss_file_mb": proc["rss_file_mb"],
+        "process_rss_shmem_mb": proc["rss_shmem_mb"],
+        "container_memory_mb": cg_cur,
+        "container_memory_peak_mb": cgroup["peak_mb"],
+        "container_memory_limit_mb": cgroup["limit_mb"],
+        "cgroup_anon_mb": cstat["anon"],
+        "cgroup_file_mb": cstat["file"],
+        "cgroup_inactive_file_mb": cstat["inactive_file"],
+        "cgroup_kernel_mb": cstat["kernel"],
+        "rss_minus_cgroup_mb": delta,
+        "accounting_note": (
+            "Linux VmRSS counts all resident pages mapped into the process (including shared read-only "
+            "libraries/overlayfs file pages), whereas cgroup v2 memory.current tracks pages charged to this "
+            "container cgroup (anon + container file cache + kernel). When shared base-image pages are "
+            "charged outside the container cgroup or reclaimed from clean page cache, VmRSS can exceed "
+            "container memory.current while USS/cgroup anon reflects true private heap consumption."
+        ),
     }
 
 
@@ -228,12 +325,12 @@ def system_health_summary(
     req_total = _sum_counter_samples(HTTP_REQUEST_COUNT)
     err_total = _sum_counter_samples(HTTP_ERROR_COUNT)
 
-    rss_mb = _read_process_rss_mb()
-    cgroup_mem = _read_container_memory_mb()
+    mem_snap = _read_synchronized_memory_snapshot()
+    rss_mb = mem_snap["process_rss_mb"]
     if rss_mb is not None:
         PROCESS_RSS_MB_GAUGE.set(rss_mb)
-    if cgroup_mem["current_mb"] is not None:
-        CONTAINER_MEMORY_MB_GAUGE.set(cgroup_mem["current_mb"])
+    if mem_snap["container_memory_mb"] is not None:
+        CONTAINER_MEMORY_MB_GAUGE.set(mem_snap["container_memory_mb"])
 
     open_alerts = db.query(ModelAlert).filter(ModelAlert.status == "open").count()
     MODEL_ALERTS_OPEN_GAUGE.set(open_alerts)
@@ -248,13 +345,17 @@ def system_health_summary(
         "database_connected": db_ok,
         "database_pool": _read_db_pool_stats(),
         "storage_backend": settings.STORAGE_BACKEND,
+        "storage": get_storage_health(),
+        "email": get_email_provider_status(),
         "mlflow_tracking_uri": redact_uri_credentials(settings.MLFLOW_TRACKING_URI),
+        "mlflow_artifact_root": settings.MLFLOW_ARTIFACT_ROOT,
         "otel_enabled": settings.OTEL_ENABLED,
         "uptime_seconds": round(time.monotonic() - _PROCESS_STARTED_AT, 1),
         "process_rss_mb": rss_mb,
-        "container_memory_mb": cgroup_mem["current_mb"],
-        "container_memory_peak_mb": cgroup_mem["peak_mb"],
-        "container_memory_limit_mb": cgroup_mem["limit_mb"],
+        "container_memory_mb": mem_snap["container_memory_mb"],
+        "container_memory_peak_mb": mem_snap["container_memory_peak_mb"],
+        "container_memory_limit_mb": mem_snap["container_memory_limit_mb"],
+        "memory_accounting": mem_snap,
         "disk_free_mb": round(usage.free / 1048576.0, 1),
         "disk_used_pct": round((usage.used / max(usage.total, 1)) * 100.0, 1),
         "http_requests_total": req_total,

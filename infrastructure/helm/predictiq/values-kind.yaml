@@ -1,4 +1,4 @@
-# Optimized values for free local/CI kind Kubernetes verification clusters
+# Optimized values for free local/CI kind Kubernetes verification clusters with metrics-server + HPA + Calico
 backend:
   replicas: 2
   image: predictiq-production:k8s
@@ -7,10 +7,10 @@ backend:
   serveFrontendSpa: "true"
   resources:
     requests:
-      cpu: 100m
-      memory: 256Mi
+      cpu: 50m
+      memory: 384Mi
     limits:
-      cpu: 800m
+      cpu: 600m
       memory: 640Mi
 
 postgres:
@@ -20,8 +20,12 @@ postgres:
 
 hpa:
   enabled: true
-  minReplicas: 1
-  maxReplicas: 3
+  minReplicas: 2
+  maxReplicas: 4
+  cpuUtilization: 30
+  memoryUtilization: 85
+  scaleUpStabilizationSeconds: 0
+  scaleDownStabilizationSeconds: 15
 
 pdb:
   enabled: true
