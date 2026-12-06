@@ -198,6 +198,54 @@ class LLMQuotaExceededError(RuntimeError):
     """Raised when an upstream LLM inference provider returns HTTP 429 quota/rate-limit exhaustion."""
 
 
+class LLMTimeoutError(RuntimeError):
+    """Raised when an upstream LLM inference provider request times out."""
+
+
+class LLMProviderHTTPError(RuntimeError):
+    """Raised when an upstream LLM provider returns a non-2xx HTTP status."""
+
+    def __init__(self, status_code: int, detail: str = "") -> None:
+        self.status_code = int(status_code)
+        super().__init__(f"Upstream LLM provider HTTP {status_code}: {detail[:180]}")
+
+
+_NON_CHAT_MODEL_HINTS = (
+    "whisper",
+    "orpheus",
+    "tts",
+    "stt",
+    "guard",
+    "safeguard",
+    "embed",
+    "moderation",
+    "playai",
+    "distil-whisper",
+    "compound",
+)
+
+_PREFERRED_CLOUD_MODEL_PATTERNS = (
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3-32b",
+    "qwen/qwen3",
+    "meta-llama/llama-4-maverick",
+    "meta-llama/llama-4-scout",
+    "llama-3.3-70b-versatile",
+    "moonshotai/kimi-k2",
+    "llama-3.1-8b-instant",
+)
+
+_CLOUD_MODEL_CACHE: Dict[str, Tuple[float, List[str], Optional[str]]] = {}
+_CLOUD_MODEL_CACHE_TTL_SEC = 300.0
+_THINK_TAG_RE = re.compile(r"<think>.*?</think>\s*", flags=re.DOTALL | re.IGNORECASE)
+
+
+def _strip_reasoning_tags(text: str) -> str:
+    cleaned = _THINK_TAG_RE.sub("", text or "").strip()
+    return cleaned if cleaned else (text or "").strip()
+
+
 class OpenAICompatibleProvider:
     """Cloud or self-hosted OpenAI-compatible provider (Groq, OpenRouter, HF Router, Gemini, vLLM)."""
 
@@ -212,69 +260,192 @@ class OpenAICompatibleProvider:
         embedding_model: str = "",
         timeout_seconds: int = 20,
     ) -> None:
-        self.base_url = base_url.rstrip("/")
-        self.api_key = api_key
-        self.model = model
-        self.embedding_model = embedding_model
+        self.base_url = (base_url or "").strip().rstrip("/")
+        self.api_key = (api_key or "").strip()
+        self.model = (model or "").strip()
+        self.embedding_model = (embedding_model or "").strip()
         self.timeout_seconds = timeout_seconds
 
     @property
     def is_configured(self) -> bool:
         return bool(self.base_url and self.api_key and self.model)
 
+    def _cache_key(self) -> str:
+        key_fp = hashlib.sha256(self.api_key.encode("utf-8")).hexdigest()[:12] if self.api_key else "none"
+        return f"{self.base_url}|{self.model}|{key_fp}"
+
+    def _headers(self) -> Dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "PredictIQ-Enterprise/2.0",
+        }
+
+    def list_chat_models(self, *, force_refresh: bool = False) -> Tuple[List[str], bool]:
+        """Discover live available text-chat models from the provider's /models endpoint (cached 5m)."""
+        if not self.is_configured:
+            return [], False
+        ckey = self._cache_key()
+        now = time.monotonic()
+        cached = _CLOUD_MODEL_CACHE.get(ckey)
+        if not force_refresh and cached and (now - cached[0]) < _CLOUD_MODEL_CACHE_TTL_SEC:
+            return cached[1], True
+        try:
+            models_url = (
+                self.base_url[:-len("/chat/completions")] + "/models"
+                if self.base_url.endswith("/chat/completions")
+                else f"{self.base_url}/models"
+            )
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.get(models_url, headers=self._headers())
+                if resp.status_code != 200:
+                    return [], False
+                raw_items = resp.json().get("data") or []
+            chat_models = [
+                str(m.get("id", "")).strip()
+                for m in raw_items
+                if m.get("id")
+                and m.get("active", True) is not False
+                and not any(h in str(m.get("id", "")).lower() for h in _NON_CHAT_MODEL_HINTS)
+            ]
+            resolved = self._select_active_model(chat_models)
+            _CLOUD_MODEL_CACHE[ckey] = (now, chat_models, resolved)
+            return chat_models, True
+        except Exception as exc:
+            logger.warning("Cloud /models discovery skipped: %s", type(exc).__name__)
+            return [], False
+
+    def _select_active_model(self, available_models: List[str]) -> Optional[str]:
+        if not available_models:
+            return self.model or None
+        if self.model in available_models:
+            return self.model
+        lower_map = {m.lower(): m for m in available_models}
+        for pref in _PREFERRED_CLOUD_MODEL_PATTERNS:
+            for ml, orig in lower_map.items():
+                if ml == pref or ml.startswith(pref):
+                    return orig
+        return available_models[0]
+
+    def resolve_active_model(self, *, force_refresh: bool = False) -> str:
+        ckey = self._cache_key()
+        cached = _CLOUD_MODEL_CACHE.get(ckey)
+        if not force_refresh and cached and (time.monotonic() - cached[0]) < _CLOUD_MODEL_CACHE_TTL_SEC and cached[2]:
+            return cached[2]
+        models, ok = self.list_chat_models(force_refresh=force_refresh)
+        if ok and models:
+            selected = self._select_active_model(models)
+            if selected:
+                return selected
+        return self.model
+
     def health_check(self) -> Dict[str, Any]:
+        if not self.is_configured:
+            return {
+                "provider": self.provider_name,
+                "deployment_scope": self.deployment_scope,
+                "available": False,
+                "base_url": "",
+                "configured_model": None,
+                "active_model": None,
+                "embedding_model": None,
+                "auth_verified": False,
+                "available_models_count": 0,
+            }
+        models, auth_ok = self.list_chat_models()
+        active_model = self._select_active_model(models) if models else self.model
         return {
             "provider": self.provider_name,
             "deployment_scope": self.deployment_scope,
-            "available": self.is_configured,
-            "base_url": self.base_url if self.is_configured else "",
-            "active_model": self.model if self.is_configured else None,
+            "available": True,
+            "base_url": self.base_url,
+            "configured_model": self.model,
+            "active_model": active_model,
             "embedding_model": self.embedding_model or None,
+            "auth_verified": auth_ok,
+            "available_models_count": len(models),
         }
+
+    def _post_chat(
+        self,
+        url: str,
+        model_id: str,
+        messages: List[Dict[str, str]],
+        temperature: float,
+        max_tokens: int,
+    ) -> httpx.Response:
+        try:
+            with httpx.Client(timeout=self.timeout_seconds) as client:
+                return client.post(
+                    url,
+                    headers=self._headers(),
+                    json={
+                        "model": model_id,
+                        "messages": messages,
+                        "temperature": temperature,
+                        "max_tokens": max_tokens,
+                    },
+                )
+        except httpx.TimeoutException as exc:
+            raise LLMTimeoutError(f"Upstream LLM request timed out after {self.timeout_seconds}s.") from exc
 
     def chat(
         self,
         messages: List[Dict[str, str]],
         *,
         temperature: float = 0.1,
-        max_tokens: int = 500,
+        max_tokens: int = 900,
     ) -> Dict[str, Any]:
         if not self.is_configured:
             raise RuntimeError("OpenAI-compatible LLM provider is not configured.")
         t0 = time.perf_counter()
         url = self.base_url if self.base_url.endswith("/chat/completions") else f"{self.base_url}/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "PredictIQ-Enterprise/2.0",
-        }
-        with httpx.Client(timeout=self.timeout_seconds) as client:
-            resp = client.post(
-                url,
-                headers=headers,
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "temperature": temperature,
-                    "max_tokens": max_tokens,
-                },
-            )
-            if resp.status_code == 429:
-                raise LLMQuotaExceededError("Upstream LLM provider rate limit or quota exhausted (HTTP 429).")
-            resp.raise_for_status()
-            data = resp.json()
+        active_model = self.resolve_active_model()
+        resp = self._post_chat(url, active_model, messages, temperature, max_tokens)
+
+        # Auto-recover cleanly if the configured model ID was deprecated or removed (HTTP 404/400)
+        if resp.status_code in (400, 404):
+            err_l = (resp.text or "").lower()
+            if any(k in err_l for k in ("model_not_found", "decommissioned", "does not exist", "not found")):
+                models, ok = self.list_chat_models(force_refresh=True)
+                alt_candidates = [m for m in models if m != active_model]
+                alt = self._select_active_model(alt_candidates) if (ok and alt_candidates) else None
+                if alt and alt != active_model:
+                    logger.warning(
+                        "Configured cloud LLM model '%s' unavailable (HTTP %d); auto-switching to live model '%s'.",
+                        active_model,
+                        resp.status_code,
+                        alt,
+                    )
+                    active_model = alt
+                    _CLOUD_MODEL_CACHE[self._cache_key()] = (time.monotonic(), models, active_model)
+                    resp = self._post_chat(url, active_model, messages, temperature, max_tokens)
+
+        if resp.status_code == 429:
+            raise LLMQuotaExceededError("Upstream LLM provider rate limit or quota exhausted (HTTP 429).")
+        if resp.status_code >= 400:
+            raise LLMProviderHTTPError(resp.status_code, resp.text or resp.reason_phrase)
+
+        data = resp.json()
         choices = data.get("choices") or []
-        content = ((choices[0].get("message") or {}).get("content", "") if choices else "").strip()
+        msg = (choices[0].get("message") or {}) if choices else {}
+        content = _strip_reasoning_tags(str(msg.get("content") or ""))
         if not content:
             raise RuntimeError("OpenAI-compatible provider returned empty content.")
+        raw_usage = data.get("usage") or {}
+        usage = {
+            "prompt_tokens": raw_usage.get("prompt_tokens"),
+            "completion_tokens": raw_usage.get("completion_tokens"),
+            "total_tokens": raw_usage.get("total_tokens"),
+        }
         return {
             "content": content,
             "provider": self.provider_name,
-            "model": self.model,
+            "model": str(data.get("model") or active_model),
             "deployment_scope": self.deployment_scope,
             "is_real_llm": True,
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-            "usage": data.get("usage") or {},
+            "usage": usage,
         }
 
     def embed(self, texts: List[str]) -> Optional[Tuple[List[List[float]], str]]:

@@ -26,6 +26,37 @@ from app.services import assistant_service, rag_service
 router = APIRouter(prefix="/assistant", tags=["Generative AI & RAG"])
 
 
+def _extract_client_ip(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    if xff:
+        return xff.split(",")[0].strip() or "unknown"
+    return request.client.host if request.client else "local"
+
+
+def _enforce_assistant_rate_limit(request: Request, user: User, bucket: str) -> None:
+    """Protect cloud LLM free-tier quotas with stricter public demo limits and global hourly caps."""
+    settings = get_settings()
+    client_ip = _extract_client_ip(request)
+    is_demo = user.email == "demo@predictiq.ai" or user.role == "viewer"
+    if is_demo:
+        inference_rate_limiter.check_and_record_custom(
+            f"demo:{bucket}:{client_ip}",
+            max_attempts=settings.DEMO_ASSISTANT_RATE_LIMIT_MAX_ATTEMPTS,
+            window_seconds=60,
+        )
+        inference_rate_limiter.check_and_record_custom(
+            f"demo_global_hr:{bucket}",
+            max_attempts=settings.DEMO_ASSISTANT_HOURLY_LIMIT,
+            window_seconds=3600,
+        )
+    else:
+        inference_rate_limiter.check_and_record_custom(
+            f"assistant:{bucket}:{client_ip}:{user.id}",
+            max_attempts=settings.ASSISTANT_RATE_LIMIT_MAX_ATTEMPTS,
+            window_seconds=60,
+        )
+
+
 @router.get("/status")
 def assistant_status(
     user: User = Depends(require_scope("assistant:read")),
@@ -41,12 +72,7 @@ def ask_assistant(
     user: User = Depends(require_scope("assistant:read")),
     db: Session = Depends(get_db),
 ) -> AssistantResponse:
-    client_ip = request.client.host if request.client else "local"
-    inference_rate_limiter.check_and_record_custom(
-        f"assistant:{client_ip}:{user.id}",
-        max_attempts=get_settings().INFERENCE_RATE_LIMIT_MAX_ATTEMPTS,
-        window_seconds=60,
-    )
+    _enforce_assistant_rate_limit(request, user, "query")
     return AssistantResponse(
         **assistant_service.query_business_assistant(
             db,
@@ -66,12 +92,7 @@ def generate_executive_summary(
     user: User = Depends(require_scope("assistant:read")),
     db: Session = Depends(get_db),
 ) -> AssistantResponse:
-    client_ip = request.client.host if request.client else "local"
-    inference_rate_limiter.check_and_record_custom(
-        f"assistant_sum:{client_ip}:{user.id}",
-        max_attempts=get_settings().INFERENCE_RATE_LIMIT_MAX_ATTEMPTS,
-        window_seconds=60,
-    )
+    _enforce_assistant_rate_limit(request, user, "summarize")
     prompt = (
         "Provide a concise executive analytical summary covering total revenue, leading region, "
         "next 30-day revenue forecast with uncertainty note, high-risk churn accounts, anomalies, and drift status."
@@ -186,17 +207,19 @@ def semantic_search(
 @router.post("/nl2sql")
 def run_nl2sql(
     payload: NL2SQLRequest,
+    request: Request,
     user: User = Depends(require_scope("assistant:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
+    _enforce_assistant_rate_limit(request, user, "nl2sql")
     if rag_service.detect_prompt_injection(payload.question):
         raise ValidationError("Security policy blocked unsafe input in NL2SQL request.")
     sql = payload.custom_sql
     if not sql:
-        llm, _ = assistant_service._select_active_llm(db, use_ollama=True)
-        sql = assistant_service._generate_llm_nl2sql(llm, payload.question) if llm else None
+        sql = rag_service.plan_deterministic_readonly_sql(payload.question)
         if not sql:
-            sql = rag_service.plan_deterministic_readonly_sql(payload.question)
+            llm, _ = assistant_service._select_active_llm(db, use_ollama=True)
+            sql = assistant_service._generate_llm_nl2sql(llm, payload.question) if llm else None
     if not sql:
         raise ValidationError("Could not map question to a whitelisted read-only analytics SQL query.")
     return rag_service.execute_readonly_sql(db, sql)

@@ -146,6 +146,8 @@ class AssistantResponse(BaseModel):
     sql_executed: Optional[str] = None
     sql_results: List[Dict[str, Any]] = Field(default_factory=list)
     hallucination_eval: Optional[Dict[str, Any]] = None
+    latency_ms: Optional[float] = None
+    token_usage: Optional[Dict[str, Any]] = None
     grounded_data: Dict[str, Any]
     suggested_questions: List[str]
 

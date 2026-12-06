@@ -237,3 +237,158 @@ def test_cloud_openai_compatible_provider_and_429_quota_fallback(client, analyst
     assert body["deployment_scope"] == "safe_fallback"
     assert "fallback:provider_quota_exhausted" in body["tools_used"]
     assert "North America" in body["answer"] or "Revenue" in body["answer"]
+
+
+def test_deprecated_model_autodiscovery_timeout_http_fallback_redaction_and_demo_ratelimit(
+    client, analyst_headers, monkeypatch
+):
+    import httpx
+
+    from app.core.rate_limiter import inference_rate_limiter
+    from app.services import assistant_service, llm_provider
+    from app.services.llm_provider import (
+        LLMProviderHTTPError,
+        LLMTimeoutError,
+        OpenAICompatibleProvider,
+    )
+
+    # 1. Verify deprecated 404 model_not_found auto-discovers live /models chat model and strips <think> tags
+    llm_provider._CLOUD_MODEL_CACHE.clear()
+    calls = []
+
+    class _FakeResp:
+        def __init__(self, status_code, payload=None, text=""):
+            self.status_code = status_code
+            self._payload = payload or {}
+            self.text = text or str(payload or "")
+            self.reason_phrase = "ERR" if status_code >= 400 else "OK"
+
+        def json(self):
+            return self._payload
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, headers=None):
+            calls.append(("GET", url))
+            return _FakeResp(
+                200,
+                {
+                    "data": [
+                        {"id": "whisper-large-v3", "active": True},
+                        {"id": "openai/gpt-oss-120b", "active": True},
+                        {"id": "qwen/qwen3-32b", "active": True},
+                    ]
+                },
+            )
+
+        def post(self, url, headers=None, json=None):
+            calls.append(("POST", (json or {}).get("model")))
+            if (json or {}).get("model") == "llama-3.3-70b-versatile":
+                return _FakeResp(404, {"error": {"code": "model_not_found", "message": "decommissioned"}})
+            return _FakeResp(
+                200,
+                {
+                    "model": "openai/gpt-oss-120b",
+                    "choices": [
+                        {
+                            "message": {
+                                "content": "<think>Verify KPI</think>North America leads revenue at $3,568,169.00 [DOC-1:C0]."
+                            }
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 210, "completion_tokens": 28, "total_tokens": 238},
+                },
+            )
+
+    monkeypatch.setattr(httpx, "Client", _FakeClient)
+    provider = OpenAICompatibleProvider(
+        base_url="https://api.groq.com/openai/v1",
+        api_key="  gsk_fake_key_with_whitespace_12345  ",
+        model="llama-3.3-70b-versatile",
+    )
+    assert provider.api_key == "gsk_fake_key_with_whitespace_12345"
+    out = provider.chat([{"role": "user", "content": "Which region leads?"}])
+    assert out["is_real_llm"] is True
+    assert out["model"] == "openai/gpt-oss-120b"
+    assert "<think>" not in out["content"]
+    assert "North America" in out["content"]
+    assert out["usage"]["total_tokens"] == 238
+
+    # 2. Verify outbound cloud LLM sanitization strips PII/secrets before transmission
+    raw_sensitive = (
+        "Contact admin@corp.example with gsk_1234567890abcdefghij and "
+        "postgresql://predictiq_app:npg_SecretPass99@host/db"
+    )
+    redacted = assistant_service._sanitize_outbound_llm_text(raw_sensitive)
+    assert "admin@corp.example" not in redacted
+    assert "gsk_1234567890" not in redacted
+    assert "npg_SecretPass99" not in redacted
+    assert "[REDACTED_EMAIL]" in redacted
+    assert "[REDACTED_API_KEY]" in redacted
+
+    # 3. Verify graceful fallback on timeout and HTTP 503 API error
+    class _TimeoutProvider:
+        def chat(self, messages, temperature=0.1, max_tokens=450):
+            raise LLMTimeoutError("upstream timed out")
+
+    class _Http503Provider:
+        def chat(self, messages, temperature=0.1, max_tokens=450):
+            raise LLMProviderHTTPError(503, "service unavailable")
+
+    inference_rate_limiter.reset()
+    monkeypatch.setattr(
+        assistant_service,
+        "_select_active_llm",
+        lambda db, use_ollama: (_TimeoutProvider(), {"available": False}),
+    )
+    t_res = client.post(
+        "/api/v1/assistant/query",
+        headers=analyst_headers,
+        json={"question": "Which region generates the highest revenue?", "use_ollama": True},
+    )
+    assert t_res.status_code == 200
+    assert t_res.json()["is_real_llm"] is False
+    assert "fallback:provider_timeout" in t_res.json()["tools_used"]
+
+    monkeypatch.setattr(
+        assistant_service,
+        "_select_active_llm",
+        lambda db, use_ollama: (_Http503Provider(), {"available": False}),
+    )
+    e_res = client.post(
+        "/api/v1/assistant/query",
+        headers=analyst_headers,
+        json={"question": "Which region generates the highest revenue?", "use_ollama": True},
+    )
+    assert e_res.status_code == 200
+    assert e_res.json()["is_real_llm"] is False
+    assert "fallback:provider_http_503" in e_res.json()["tools_used"]
+
+    # 4. Verify strict public demo rate limiting protects Groq free-tier quota (HTTP 429)
+    inference_rate_limiter.reset()
+    demo_tok = client.post("/api/v1/auth/demo").json()["access_token"]
+    demo_hdr = {"Authorization": f"Bearer {demo_tok}", "X-Forwarded-For": "203.0.113.55"}
+    monkeypatch.setattr(
+        assistant_service,
+        "_select_active_llm",
+        lambda db, use_ollama: (None, {"available": False}),
+    )
+    statuses = []
+    for _ in range(9):
+        r = client.post(
+            "/api/v1/assistant/query",
+            headers=demo_hdr,
+            json={"question": "What is total revenue?", "use_ollama": False},
+        )
+        statuses.append(r.status_code)
+    assert statuses[:8] == [200] * 8
+    assert statuses[8] == 429
+    inference_rate_limiter.reset()
