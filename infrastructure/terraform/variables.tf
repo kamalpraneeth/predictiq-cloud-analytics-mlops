@@ -28,6 +28,12 @@ variable "allowed_admin_cidr" {
   default     = "127.0.0.1/32"
 }
 
+variable "allowed_egress_cidrs" {
+  type        = list(string)
+  description = "Explicit outbound CIDRs allowed from the application security group (defaults to VPC CIDR; override with VPC endpoints or specific CIDRs for production)"
+  default     = ["10.42.0.0/16"]
+}
+
 variable "enable_ssh" {
   type        = bool
   description = "Keep false to enforce AWS Systems Manager (SSM) Session Manager without opening port 22"

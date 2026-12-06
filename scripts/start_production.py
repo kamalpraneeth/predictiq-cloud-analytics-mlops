@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT))
 
 from alembic import command  # noqa: E402
 from alembic.config import Config as AlembicConfig  # noqa: E402
-from sqlalchemy import inspect, text  # noqa: E402
+from alembic.script import ScriptDirectory  # noqa: E402
+from sqlalchemy import create_engine, inspect, text  # noqa: E402
 
 import app.models  # noqa: E402, F401
 from app.core.config import get_settings  # noqa: E402
@@ -69,7 +70,20 @@ def _restore_pretrained_models(models_dir: Path) -> int:
     return restored
 
 
-def _run_migrations() -> None:
+def _role_can_create_in_public(bind_engine) -> bool:
+    if bind_engine.dialect.name != "postgresql":
+        return True
+    try:
+        with bind_engine.connect() as conn:
+            res = conn.execute(
+                text("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
+            ).scalar()
+            return bool(res)
+    except Exception:
+        return False
+
+
+def _run_migrations(ddl_engine) -> None:
     settings = get_settings()
     alembic_ini = ROOT / "backend" / "alembic.ini"
     cfg = AlembicConfig(str(alembic_ini))
@@ -78,21 +92,54 @@ def _run_migrations() -> None:
     migration_url = normalize_database_url(settings.DIRECT_URL or settings.DATABASE_URL)
     cfg.set_main_option("sqlalchemy.url", migration_url.replace("%", "%%"))
 
-    insp = inspect(engine)
+    insp = inspect(ddl_engine)
     has_users = insp.has_table("users")
     has_alembic = insp.has_table("alembic_version")
+    can_ddl = _role_can_create_in_public(ddl_engine)
+
+    if has_alembic and not can_ddl:
+        expected_heads = set(ScriptDirectory.from_config(cfg).get_heads())
+        with ddl_engine.connect() as conn:
+            current_revs = {
+                row[0] for row in conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
+            }
+        if current_revs and current_revs == expected_heads:
+            log.info(
+                "Schema already at Alembic head (%s); skipping DDL on least-privilege runtime role.",
+                ",".join(sorted(current_revs)),
+            )
+            return
+        raise RuntimeError(
+            f"Pending Alembic migrations detected (current={sorted(current_revs)}, head={sorted(expected_heads)}), "
+            "but the configured database role lacks schema CREATE privileges. Set DIRECT_URL to the schema owner role."
+        )
+
     if has_users and not has_alembic:
         log.info("Existing schema detected without alembic_version; stamping head.")
         command.stamp(cfg, "head")
     else:
         log.info("Running Alembic migrations (upgrade head)...")
         command.upgrade(cfg, "head")
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=ddl_engine)
 
 
-def _ensure_postgres_views() -> None:
-    if engine.dialect.name != "postgresql":
+def _ensure_postgres_views(ddl_engine) -> None:
+    if ddl_engine.dialect.name != "postgresql":
         return
+    if not _role_can_create_in_public(ddl_engine):
+        with ddl_engine.connect() as conn:
+            view_count = conn.execute(
+                text(
+                    "SELECT COUNT(*) FROM information_schema.views "
+                    "WHERE table_schema = 'public' AND table_name LIKE 'vw_pbi_%'"
+                )
+            ).scalar() or 0
+        log.info(
+            "Verified %d existing PostgreSQL Power BI views (read-only metadata check on least-privilege role).",
+            int(view_count),
+        )
+        return
+
     sql_file = ROOT / "powerbi" / "sql" / "create_powerbi_views.sql"
     if not sql_file.exists():
         return
@@ -103,7 +150,7 @@ def _ensure_postgres_views() -> None:
         sql = "\n".join(clean_lines).strip()
         if sql:
             statements.append(sql)
-    with engine.begin() as conn:
+    with ddl_engine.begin() as conn:
         for sql in statements:
             conn.execute(text(sql))
     log.info("Verified %d PostgreSQL Power BI view statement(s).", len(statements))
@@ -143,8 +190,19 @@ def _reconcile_artifact_paths(db, models_dir: Path) -> None:
 
 
 def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
-    _run_migrations()
-    _ensure_postgres_views()
+    ddl_engine = engine
+    dispose_ddl_engine = False
+    if settings.DIRECT_URL:
+        ddl_url = normalize_database_url(settings.DIRECT_URL)
+        if ddl_url != normalize_database_url(settings.DATABASE_URL):
+            ddl_engine = create_engine(ddl_url, pool_pre_ping=True, future=True)
+            dispose_ddl_engine = True
+    try:
+        _run_migrations(ddl_engine)
+        _ensure_postgres_views(ddl_engine)
+    finally:
+        if dispose_ddl_engine:
+            ddl_engine.dispose()
 
     db = SessionLocal()
     try:
@@ -210,7 +268,10 @@ def main() -> int:
 
     data_dir = settings.data_dir_path
     models_dir = data_dir / "models"
-    for d in (data_dir, models_dir, data_dir / "raw", data_dir / "processed", data_dir / "exports", Path(settings.MLFLOW_ARTIFACT_ROOT)):
+    local_dirs = [data_dir, models_dir, data_dir / "raw", data_dir / "processed", data_dir / "exports"]
+    if not settings.MLFLOW_ARTIFACT_ROOT.startswith(("s3://", "gs://", "http://", "https://")):
+        local_dirs.append(Path(settings.MLFLOW_ARTIFACT_ROOT))
+    for d in local_dirs:
         d.mkdir(parents=True, exist_ok=True)
 
     restored = _restore_pretrained_models(models_dir)

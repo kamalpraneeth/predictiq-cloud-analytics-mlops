@@ -31,11 +31,19 @@ resource "aws_security_group" "app_sg" {
   }
 
   egress {
-    description = "Outbound HTTPS/DNS"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    description = "Restricted outbound HTTPS and VPC internal communication"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = var.allowed_egress_cidrs
+  }
+
+  egress {
+    description = "Outbound PostgreSQL traffic strictly within VPC CIDR"
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.main.cidr_block]
   }
 }
 
@@ -53,10 +61,10 @@ resource "aws_security_group" "rds_sg" {
   }
 
   egress {
-    description = "Outbound from RDS SG"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    description = "Restrict RDS outbound traffic strictly to VPC CIDR"
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.main.cidr_block]
   }
 }

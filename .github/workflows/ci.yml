@@ -115,7 +115,7 @@ jobs:
         if: always()
         run: |
           cat trivy-iac-report.txt || true
-          python3 -c "from pathlib import Path; p=Path('trivy-iac-report.txt'); txt=p.read_text(errors='replace') if p.exists() else ''; lines=[l.strip() for l in txt.splitlines() if any(k in l for k in ('Total:','HIGH:','CRITICAL:','AVD-','DS'))]; print('::notice title=Trivy IaC Findings::' + ' | '.join(lines[:30])[:3000])"
+          python3 -c "from pathlib import Path; p=Path('trivy-iac-report.txt'); txt=p.read_text(errors='replace') if p.exists() else ''; lines=[l.strip() for l in txt.splitlines() if l.strip() and not set(l.strip()).issubset({'=','-',' '}) and any(k in l for k in ('(','Failures:','HIGH:','CRITICAL:','AVD-','KSV','DS','AWS-','Severity:'))]; print('::notice title=Trivy IaC Findings::' + ' | '.join(lines[:40])[:3500])"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -149,7 +149,8 @@ jobs:
         if: always()
         run: |
           cat trivy-image-report.txt || true
-          python3 -c "from pathlib import Path; p=Path('trivy-image-report.txt'); txt=p.read_text(errors='replace') if p.exists() else ''; lines=[l.strip() for l in txt.splitlines() if any(k in l for k in ('Total:','HIGH:','CRITICAL:','CVE-'))]; print('::notice title=Trivy Image Findings::' + ' | '.join(lines[:30])[:3000])"
+          docker run --rm --entrypoint sh predictiq-production:ci -c 'find / -iname "*setuptools*" 2>/dev/null | head -n 30' || true
+          python3 -c "from pathlib import Path; p=Path('trivy-image-report.txt'); txt=p.read_text(errors='replace') if p.exists() else ''; lines=[l.strip() for l in txt.splitlines() if any(k in l for k in ('Total:','HIGH:','CRITICAL:','CVE-','(python-pkg)','(debian'))]; print('::notice title=Trivy Image Findings::' + ' | '.join(lines[:30])[:3000])"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

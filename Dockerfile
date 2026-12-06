@@ -45,7 +45,12 @@ RUN useradd -m -u 1000 appuser
 WORKDIR /app
 
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --upgrade pip "setuptools>=78.1.1" "wheel>=0.46.2" "jaraco.context>=6.1.0" && pip install -r backend/requirements.txt
+RUN pip install --upgrade pip "setuptools>=80.9.0" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
+    && pip install -r backend/requirements.txt \
+    && pip install --upgrade --force-reinstall --no-deps "setuptools>=80.9.0" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
+    && rm -rf /usr/local/lib/python3.11/ensurepip/_bundled/*.whl \
+    && find /usr/local/lib/python3.11/site-packages -maxdepth 1 -name "setuptools-70.*" -exec rm -rf {} + \
+    && python -c "import importlib.metadata as m; v=m.version('setuptools'); print('Verified setuptools:', v); assert int(v.split('.')[0]) >= 78"
 
 COPY backend ./backend
 COPY data_engineering ./data_engineering
