@@ -23,7 +23,7 @@ os.environ["AUTH_RATE_LIMIT_MAX_ATTEMPTS"] = "200"
 from fastapi.testclient import TestClient  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.database import Base, SessionLocal, engine  # noqa: E402
-from app.core.rate_limiter import auth_rate_limiter  # noqa: E402
+from app.core.rate_limiter import auth_rate_limiter, inference_rate_limiter  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.auth_service import ensure_demo_users  # noqa: E402
 
@@ -46,8 +46,10 @@ def setup_test_database():
 @pytest.fixture(autouse=True)
 def reset_limiter():
     auth_rate_limiter.reset()
+    inference_rate_limiter.reset()
     yield
     auth_rate_limiter.reset()
+    inference_rate_limiter.reset()
 
 
 @pytest.fixture(scope="session")
