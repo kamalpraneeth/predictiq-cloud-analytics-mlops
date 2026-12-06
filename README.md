@@ -1,32 +1,34 @@
 # PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform
 
 [![PredictIQ CI/CD](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops/actions/workflows/ci.yml)
+[![Enterprise Verification](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops/actions/workflows/enterprise-verification.yml/badge.svg?branch=main)](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops/actions/workflows/enterprise-verification.yml)
+![Version](https://img.shields.io/badge/Release-v2.0.0-0EA5E9)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.165.1-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=111827)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-Helm%20%2B%20kind-326CE5?logo=kubernetes&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Developer:** Batchu Kamal Praneeth  
 **Repository:** [`kamalpraneeth/predictiq-cloud-analytics-mlops`](https://github.com/kamalpraneeth/predictiq-cloud-analytics-mlops)
 
-PredictIQ is an end-to-end enterprise analytics, machine learning, data engineering, MLOps, and Business Intelligence platform live at **[https://predictiq-cloud-analytics.onrender.com](https://predictiq-cloud-analytics.onrender.com)** (`$0/month` Render Free Docker Web Service + Neon Free PostgreSQL 16) with one-click **Explore Demo (Read-Only Sandbox)** for instant evaluation, while also running cleanly on local **Windows CPU-only environments** and supporting full 6-service Docker Compose, AWS/Terraform IaC, Kubernetes manifests, Prometheus/Grafana observability, and Microsoft Power BI Desktop assets.
+PredictIQ (`v2.0.0`) is an end-to-end enterprise predictive analytics, data engineering, advanced MLOps, Generative AI + `pgvector` RAG, cloud infrastructure, and Business Intelligence platform live at **[https://predictiq-cloud-analytics.onrender.com](https://predictiq-cloud-analytics.onrender.com)** (`$0/month` Render Free Docker Web Service + Neon Free PostgreSQL 16 with live `pgvector 0.8.7`) featuring one-click **Interactive Product Demo** access, while also running cleanly on local **Windows/Linux CPU-only environments**, full Docker Compose observability stacks, real Kubernetes (`kind`) + Helm deployments, LocalStack AWS emulation + Terraform IaC, real Ollama LLM + `pgvector` RAG pipelines, and compiled Microsoft Power BI Desktop reports.
 
 ### Live Production Deployment (`$0/month`, Zero Credit Card)
 - **Public App URL:** https://predictiq-cloud-analytics.onrender.com
-- **API & Interactive Swagger Docs:** https://predictiq-cloud-analytics.onrender.com/docs
-- **Health & Readiness Endpoints:** `/api/v1/health` · `/api/v1/health/ready`
-- **Interactive Product Demo Access:** Click **Explore Demo** on `/login` (`demo@predictiq.ai`, read-only `viewer` role; development quick-login buttons and public self-registration remain disabled in production with `ENABLE_DEMO_ACCOUNTS=false` and `ALLOW_PUBLIC_REGISTRATION=false`, and viewer mutation attempts return `403 Forbidden`).
-- **Free Cloud Architecture Note:** Hugging Face's Space API returned `402 Payment Required` on Docker Spaces (`cpu-basic` gated behind paid PRO), so PredictIQ runs as a hardened single-container Docker deployment on **Render Free (`512 MB RAM`, no credit card required, sleeps after 15 min idle with ~1 min cold start)** backed by a non-expiring **Neon Free PostgreSQL 16** star-schema warehouse (`us-east-2`).
+- **API & Interactive Swagger Docs (`90` Operations / `83` Paths):** https://predictiq-cloud-analytics.onrender.com/docs
+- **Health, Liveness, Readiness & Startup Probes:** `/api/v1/health` · `/api/v1/health/live` · `/api/v1/health/ready` · `/api/v1/health/startup`
+- **Interactive Product Demo Access:** Click **Explore Demo** on `/login` (`demo@predictiq.ai`, read-only `viewer` role; development demo buttons and public self-registration remain disabled in production via `ENABLE_DEMO_ACCOUNTS=false` and `ALLOW_PUBLIC_REGISTRATION=false`, and viewer mutation attempts return `403 Forbidden`).
+- **Live Cloud Infrastructure:** Single-container hardened Docker Web Service on **Render Free (`512 MB RAM`, sustained `305.8 MB` RSS / `232.7 MB` container cgroup RAM, sleeps after 15 min idle with ~35–60s cold start)** backed by persistent **Neon Free PostgreSQL 16 + `pgvector 0.8.7`** (`aws-us-east-2`) and a provisioned private **Neon Object Storage** bucket (`predictiq-storage`).
 
 ---
 
-## Live Cloud Production Captures (Render Free + Neon PostgreSQL 16)
+## Live Cloud Production Captures (`v2.0.0` on Render Free + Neon PostgreSQL 16 + `pgvector`)
 
 ![Deployed Executive Overview](docs/screenshots/deployed_02_executive_overview.png)
 
-| Production Login & Interactive Demo | Sales Analytics (PostgreSQL Star Schema SQL) |
+| Production Login & Interactive Product Demo | Sales Analytics (PostgreSQL Star Schema SQL) |
 | :---: | :---: |
 | ![Deployed Login Portal](docs/screenshots/deployed_01_login_public_demo.png) | ![Deployed Sales Analytics](docs/screenshots/deployed_04_sales_analytics.png) |
 
@@ -34,7 +36,7 @@ PredictIQ is an end-to-end enterprise analytics, machine learning, data engineer
 | :---: | :---: |
 | ![Deployed Churn & SHAP](docs/screenshots/deployed_05_churn_prediction.png) | ![Deployed Sales Forecasting](docs/screenshots/deployed_06_sales_forecasting.png) |
 
-| Model Registry & Governance Ledger | Grounded AI Assistant |
+| Model Registry & Governance Ledger | GenAI RAG & Read-Only NL2SQL Assistant (`pgvector`) |
 | :---: | :---: |
 | ![Deployed Model Registry](docs/screenshots/deployed_09_model_registry.png) | ![Deployed AI Business Assistant](docs/screenshots/deployed_11_ai_assistant.png) |
 
@@ -68,81 +70,64 @@ Rendered live in **Microsoft Power BI Desktop Free (`2.160.1151.0`)** from [`pow
 
 ---
 
-## Key Platform Capabilities
+## Key Platform Capabilities (`v2.0.0`)
 
-| Domain | Implemented Modules & Evidence |
+| Domain | Implemented Modules & Observed Verification |
 | :--- | :--- |
-| **Security & Backend API** | FastAPI + Pydantic v2 + SQLAlchemy 2.0 + Alembic migrations; `pwdlib` Argon2id hashing, `PyJWT` (`pyjwt[crypto]`) HS256 JWT auth, RBAC (`admin`, `analyst`, `viewer`), auth rate limiting, production `SECRET_KEY` validator, disabled-by-default production demo accounts (`ENABLE_DEMO_ACCOUNTS=false`), DNS-resolved SSRF guard, upload path-traversal protection, `SensitiveDataFilter` JSON logging (`47` OpenAPI endpoints) |
-| **Data Engineering & Warehouse** | CSV/Excel/JSON/REST upload, SHA-256 dataset versioning (`v1`, `v2`), Pandera schema validation, weighted quality scoring, idempotent incremental ETL into Kimball Star Schema (`dim_date`, `dim_region`, `dim_product`, `dim_customer`, `fact_sales`), APScheduler automation, adapters for **IBM Telco Churn** & **UCI Online Retail (CC BY 4.0)** |
-| **BI Analytics & Statistical EDA** | Cross-dialect CTE + Window Function SQL warehouse queries (`RANK()`, running totals, 3-month moving averages, retention cohorts), dynamic Executive/Sales/Customer filters, thread-safe TTL cache + SQL aggregate churn stats, SciPy Mann-Whitney U & Pearson correlation tests |
-| **Machine Learning & SHAP XAI** | Leakage-free validation-selected Churn (`LogisticRegression`, `RandomForest`, `XGBoost` + ROC/PR curves), 5-model Sales Forecasting (`SeasonalNaive`, `MovingAverage`, `Ridge`, `RandomForest`, `XGBoost` + walk-forward RMSE & causal Fourier seasonality), RFM K-Means Segmentation, Isolation Forest Anomaly Detection (+ independent WDBC benchmark), cached SHAP `LinearExplainer` / `TreeExplainer` |
-| **MLOps & Monitoring** | DB-backed MLflow `3.18.0` tracking (`data/mlflow.db`) & Model Registry, evaluation-guarded promotion & 1-click Champion Rollback ledger, Evidently AI `DataDriftPreset` + PSI + KS + Wasserstein drift & F1 degradation checks, covariate shift simulation |
-| **Grounded AI Assistant & Exports** | Parameterized read-only SQL/ML analyst with prompt/SQL-injection guardrails, unsupported-domain boundaries, optional local Ollama (`llama3.2:1b`) & deterministic fallback; ReportLab PDF, Excel, CSV, JSON exports |
-| **Microsoft Power BI Module** | Compiled & Desktop-verified `.pbix` (`powerbi/PredictIQ_Enterprise_Analytics.pbix`, `543,703` bytes) + editable `.pbip` project (`powerbi/PredictIQ_Enterprise_Analytics.pbip`): `11`-table TMDL Semantic Model (`dim_date` Time table, `1:*` single-direction star schema, `62` DAX measures), `5`-page `1920 × 1080` report + Report Tooltip + `pods` Customer Drill-Through + Reset Bookmarks, `PredictIQ_Enterprise_Theme.json`, PostgreSQL `vw_pbi_*` views, Power Query M, `10` CSVs + Excel workbook, and `5` genuine Desktop captures (`powerbi/screenshots/`) |
-| **DevOps, Cloud & Observability** | 6-service Docker Compose (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`), GitHub Actions CI/CD, Terraform AWS IaC (validated via `terraform validate`), Kubernetes YAML (`7` resource specs), Prometheus `/api/v1/metrics` |
+| **Enterprise Security & Multi-Tenancy** | FastAPI (`90` OpenAPI operations across `83` paths), Pydantic v2, SQLAlchemy 2.0, reversible Alembic migrations (`a91c4e7f2b10`), `pwdlib` Argon2id + password complexity validator, `PyJWT` HS256 (`jti`/`sid`/`org_id`), **Organizations & Workspaces**, strict cross-tenant isolation (`403`/`404`), **refresh token rotation with token-family replay revocation**, session revocation, 5-attempt brute-force lockout, email verification & password reset, least-privilege scoped `X-API-Key` auth, self-service account & org data purge, file magic-byte validation, DNS SSRF, CSRF/XSS/SQLi guards, live CSP/HSTS/COOP/CORP/`traceparent` headers, tenant audit logs |
+| **Data Engineering & Warehouse** | CSV/Excel/JSON/REST upload, SHA-256 dataset versioning (`v1`, `v2`), Pandera schema validation, weighted quality scoring, idempotent incremental ETL into Kimball Star Schema (`dim_date`, `dim_region`, `dim_product`, `dim_customer`, `fact_sales`), APScheduler automation, logical gzipped SHA-256 backup & isolated restoration (`scripts/backup_restore_db.py`), public adapters for **IBM Telco Churn** & **UCI Online Retail (CC BY 4.0)** |
+| **BI Analytics & Statistical EDA** | Cross-dialect CTE + Window Function SQL warehouse queries (`RANK()`, running totals, 3-month moving averages, retention cohorts), dynamic Executive/Sales/Customer filters, thread-safe bounded TTL cache, SciPy Mann-Whitney U & Pearson correlation tests |
+| **Machine Learning & SHAP XAI** | Leakage-free validation-selected Churn (`LogisticRegression`, `RandomForest`, `XGBoost` + HPO + ROC/PR + uncertainty confidence intervals), 5-model Sales Forecasting (`SeasonalNaive`, `MovingAverage`, `Ridge`, `RandomForest`, `XGBoost` + `TimeSeriesSplit` HPO & causal `residual_ema7` target mode), RFM K-Means Segmentation, Isolation Forest Anomaly Detection (+ independent WDBC benchmark), exact NumPy interventional linear SHAP + `TreeExplainer` |
+| **Complete Advanced MLOps** | Persistent MLflow `3.18.0` tracking & Model Registry, immutable job-scoped model artifacts (`data/models/<task>/<job_id>/`), SHA-256 tamper verification (`409` block on corrupted artifact), `FeatureSetVersion` registry, automated promotion gates (`val_rmse <= SeasonalNaive`, min ROC-AUC) & 1-click rollback lineage, Model Cards (`v1.0`), experiment comparison, DVC 3-stage pipeline (`dvc.yaml`, `params.yaml`), scheduled CI retraining (`.github/workflows/ml-training.yml`), serving-skew checks (`InferenceLog`), Evidently data drift + ground-truth Concept Drift + `ModelAlert` lifecycle, S3-compatible persistent storage (`force_path_style` supporting Neon Object Storage `predictiq-storage`, LocalStack & AWS S3) |
+| **Genuine GenAI & `pgvector` RAG** | Configurable LLM abstraction (`OllamaProvider` + `OpenAICompatibleProvider` + zero-bloat 384-d `LocalSemanticEmbedder`), document ingestion/chunking/deduplication, native **PostgreSQL 16 `pgvector 0.8.7`** (`<=>` cosine operator), tenant-isolated retrieval, grounded `[DOC-n:Cn]` citations, read-only NL-to-SQL (`SET TRANSACTION READ ONLY` + allowlist firewall), conversation history, automated summaries & forecast explanations, prompt-injection & numerical grounding/hallucination evaluation. Verified with **real Ollama (`qwen2.5:0.5b` + `all-minilm`) + `pgvector:pg16` in CI (`146041701282`)**; Render `512 MB` runs live Neon `pgvector` + honest `safe_fallback` (`is_real_llm=false`) |
+| **Microsoft Power BI Module** | Compiled & Desktop-verified `.pbix` (`543,703` bytes) + editable `.pbip` project (`11`-table TMDL Semantic Model, `8` relationships, `62` DAX measures, `5`-page `1920 × 1080` report + Tooltip + `pods` Customer Drill-Through + Reset Bookmarks, `PredictIQ_Enterprise_Theme.json`, PostgreSQL `vw_pbi_*` views, `5` genuine Desktop captures) |
+| **Cloud, Kubernetes & DevOps Observability** | Hardened AWS Terraform IaC (`VPC`, `EC2`, `S3`, `RDS`, `IAM`, `SSM`, `CloudWatch`, `Budgets`, remote state — validated via Terraform `1.11.2`; LocalStack `3.8` emulation verified in CI `146041701287`; live `apply` withheld under zero-spend policy), full **Helm Chart** (`infrastructure/helm/predictiq/`) + raw K8s manifests verified end-to-end on a **real `kind` Kubernetes cluster** in CI (`146041701015`: deploy, inference, pod-kill self-healing, `helm upgrade`, `helm rollback`), 7-service Docker Compose (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `alertmanager`, `grafana`), 6 SLO/MLOps Prometheus alert rules, 10-panel Grafana dashboard, W3C `traceparent` + OpenTelemetry hooks, Gitleaks, Trivy `v0.36.0` IaC/image scans, and Anchore SPDX SBOM |
 
 ---
 
 ## Verified ML Evaluations (Public Datasets vs Synthetic Demos Separated)
 
-All metrics below are directly observed outputs stored in [docs/evaluation_comparison.json](docs/evaluation_comparison.json) and `scripts/train_all_models.py`:
+All metrics below are directly observed outputs stored in [docs/evaluation_comparison.json](docs/evaluation_comparison.json) (`2026-12-06`):
 
 ### 1. Public Benchmark Datasets (`scripts/evaluate_public_and_independent.py`)
 - **IBM Sample Telco Customer Churn (`7,043` rows, `quality = 97.72%`):**
-  - `XGBoost` (selected by validation `val_roc_auc = 0.8512`): `test ROC-AUC = 0.8391`, `PR-AUC = 0.6527`, `F1 = 0.6148`
+  - `XGBoost` (selected via `val_roc_auc = 0.8512`): `test ROC-AUC = 0.8391`, `PR-AUC = 0.6527`, `F1 = 0.6148`
   - `RandomForest` (`val_roc_auc = 0.8495`): `test ROC-AUC = 0.8405`, `PR-AUC = 0.6498`, `F1 = 0.6174`
   - `LogisticRegression` (`val_roc_auc = 0.8490`): `test ROC-AUC = 0.8386`, `PR-AUC = 0.6450`, `F1 = 0.6127`
 - **UCI ML Repository Online Retail ID 352 (`15,000` sampled rows, CC BY 4.0, `quality = 96.26%`, zero fabricated cost/profit):**
-  - Sales Forecasting (`val_rmse` selection): `Ridge` (`val_rmse = 425.58`, `test_rmse = 658.11`, `WAPE = 38.74%`, `Walk-Forward RMSE = 485.82`) vs `RandomForest` (`val = 453.51`), `XGBoost` (`val = 477.83`), `SeasonalNaive` (`val = 558.50`), `MovingAverage` (`val = 576.29`)
+  - Sales Forecasting (`TimeSeriesSplit` HPO + causal `residual_ema7`, `val_rmse` selection): `RandomForest` (`val_rmse = 457.87` **`+17.1%`** vs `SeasonalNaive`, `walk_forward_rmse = 532.92` **`+14.6%`**, `test_rmse = 664.04`, `WAPE = 38.29%`) and `Ridge` (`val_rmse = 461.85` **`+16.4%`**, `walk_forward_rmse = 534.20`, `test_rmse = 679.39`) vs `XGBoost` (`val = 503.22`), `SeasonalNaive` (`val = 552.18`, `walk_forward = 623.94`, `test_rmse = 590.60` on Nov–Dec holiday surge), `MovingAverage` (`val = 581.30`)
   - Customer Segmentation (RFM K-Means across `3,131` customers): Optimal `k = 4`, `Silhouette Score = 0.3126`, `Inertia = 3357.5`
 - **Independent External Anomaly Benchmark (`UCI/WDBC Breast Cancer` rare-class split, `397` rows, `40` true outliers):**
   - `IsolationForest` (`contamination = 0.1008`): `ROC-AUC = 0.9318`, `Precision = 0.60`, `Recall = 0.60`, `F1 = 0.60`
 
-### 2. Clearly Labeled `[SYNTHETIC DEMO]` Datasets (`data/predictiq.db` + `data/mlflow.db`)
-- **Customer Churn (`1,200` rows; `780` train / `180` val / `240` test):**
-  - `LogisticRegression` (`val_roc_auc = 0.7550`, Champion): `test ROC-AUC = 0.7627`, `PR-AUC = 0.5020`, `Recall = 0.7500`, `F1 = 0.4828`
-  - `RandomForest` (`val_roc_auc = 0.7429`): `test ROC-AUC = 0.7348`, `PR-AUC = 0.4657`, `F1 = 0.4848`
-  - `XGBoost` (`val_roc_auc = 0.7143`): `test ROC-AUC = 0.7146`, `PR-AUC = 0.4823`, `F1 = 0.4756`
-- **Sales Forecasting (`270` train / `58` val / `58` test days):**
-  - `Ridge` (`val_rmse = 11019.58`, Champion): `test RMSE = 9272.34`, `MAE = 7131.71`, `WAPE = 31.19%`, `Walk-Forward RMSE = 12309.96`
-  - `RandomForest` (`val_rmse = 11261.66`): `test RMSE = 9000.59`, `WAPE = 31.25%`, `Walk-Forward RMSE = 12325.55`
-  - `XGBoost` (`val_rmse = 11713.31`): `test RMSE = 9223.96`, `WAPE = 32.36%`, `Walk-Forward RMSE = 12937.40`
-  - Baselines: `MovingAverage` (`val_rmse = 12089.53`, `test RMSE = 10537.74`), `SeasonalNaive` (`val_rmse = 15101.96`, `test RMSE = 13602.04`)
-- **Customer Segmentation (K-Means RFM, `260` customers):** Optimal `k = 3`, `Silhouette Score = 0.2993`, `Inertia = 376.46`
-- **Anomaly Detection (Isolation Forest, `1,000` transactions):** `50` flagged (`5.0%`), `F1 vs benchmark = 0.9474` (`Precision = 0.90`, `Recall = 1.00`)
-- **Evidently Drift Baseline (`customer_churn`):** `drift_share = 0.00%`, `avg_psi = 0.0228`, `retraining_recommended = False`
+### 2. Clearly Labeled `[SYNTHETIC DEMO]` Datasets
+- **Customer Churn (`1,200` rows):** `LogisticRegression` (`val_roc_auc = 0.7550`, `test ROC-AUC = 0.7627`, `PR-AUC = 0.5020`), `RandomForest` (`val = 0.7429`), `XGBoost` (`val = 0.7143`)
+- **Sales Forecasting (`4,364` orders):** `Ridge` (`val_rmse = 10,612.96`, `test RMSE = 8,829.70` **`+32.9%`** vs `SeasonalNaive 13,165.21`, `WAPE = 30.20%`, `Walk-Forward RMSE = 11,610.24`)
+- **Customer Segmentation (`260` customers):** Optimal `k = 3`, `Silhouette Score = 0.2993`
+- **Anomaly Detection (`1,000` transactions):** `50` flagged (`5.0%`), `F1 vs benchmark = 0.9474` (`Precision = 0.90`, `Recall = 1.00`)
 
 ---
 
-## Live HTTP Concurrency Benchmarks & Optimization (`uvicorn`)
+## Automated Verification & Enterprise Audit Reports
 
-Measured live against single-worker `uvicorn app.main:app` across concurrency levels `1, 5, 10, 20` ([docs/perf_baseline.json](docs/perf_baseline.json) vs [docs/perf_optimized.json](docs/perf_optimized.json)) after adding thread-safe analytics TTL caching, tuple-based DataFrame loading, SQL-level churn aggregations, mtime-keyed pipeline caching, and cached zero-baseline SHAP explainers:
-
-| Endpoint | Concurrency | Baseline `p50 / p95 (ms)` | Optimized `p50 / p95 (ms)` | Throughput (`RPS`) | Errors |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `GET /api/v1/health` | `1` / `20` | `2.99 / 3.85` · `23.07 / 87.83` | `3.48 / 4.55` · `29.50 / 63.38` | `283.63` · `523.04` | `0.0%` |
-| `GET /api/v1/analytics/executive` | `1` / `20` | `113.90 / 190.55` · `9952.71 / 18353.60` | **`4.05 / 5.94` · `61.65 / 86.24`** | `7.58 -> 237.20` · **`1.59 -> 299.79`** | `0.0%` |
-| `GET /api/v1/analytics/sales` | `1` / `20` | `106.26 / 188.11` · `9105.94 / 14725.46` | **`4.28 / 5.22` · `81.16 / 168.98`** | `8.77 -> 228.38` · **`1.87 -> 200.47`** | `0.0%` |
-| `GET /api/v1/predictions/latest/churn_prediction` | `1` / `20` | `6.65 / 7.72` · `129.19 / 179.33` | `7.13 / 7.91` · `121.38 / 171.01` | `140.56` · `147.06` | `0.0%` |
-| `POST /api/v1/predictions/churn/single` | `1` / `10` | `19.48 / 21.13` · `183.50 / 299.44` | `17.30 / 23.58` · `155.60 / 185.81` | `54.63` · `62.37` | `0.0%` |
-
----
-
-## Automated QA, Security & Infrastructure Verification
-
-- **Backend + ML + Power BI Pytest Suite:** `33 / 33` tests passed covering auth/RBAC, closed production registration (`ALLOW_PUBLIC_REGISTRATION=false`), `extra="forbid"` escalation defense (`422`), demo/viewer non-synthetic dataset isolation (`403`), ETL/SQL, PostgreSQL `ROUND(CAST(... AS NUMERIC), 2)` star-schema compatibility, completed-period/MTD growth & repeat-rate regressions, ML/MLOps, linear-SHAP exact equivalence against `shap.LinearExplainer`, ephemeral dataset & cross-OS artifact recovery, assistant/reports, and `.pbip` TMDL/PBIR/theme/`pods` validation (`tests/test_powerbi_project.py`); live Power BI Desktop (`2.160.1151.0`) saved genuine `powerbi/PredictIQ_Enterprise_Analytics.pbix` (`543,703` bytes), refreshed all `11` tables cleanly, verified live DAX via `AdomdClient.dll`, and passed `21 / 21` FastAPI/SQL reconciliation checks + clean-clone `ExportFolderPath` verification
-- **Frontend Tests & Build:** `tsc --noEmit` (`0` errors), Vitest `5 / 5` passed, Vite production bundle compiled cleanly
-- **Playwright Chromium E2E (`tests/e2e/verify_ui_e2e.py`):** Verified live against **`https://predictiq-cloud-analytics.onrender.com`** (`--mode demo`, `16 / 16` routes verified, enterprise branding checks, region filter + reset, single-customer churn SHAP form, forecast calibration notice, `.pbix`/ZIP/XLSX/PDF downloads, factual/unsupported/injection AI assistant checks, dark/light theme toggle, `390x844` mobile viewport, unauthenticated `401` & demo `403` isolation, `14` deployed screenshots captured, `0` page errors, `0` 4xx/5xx responses)
-- **Live Render Production & Memory Optimization Results:** GitHub Actions CI (`ubuntu-latest`, run `47556358563`) passed `docker build --no-cache -f Dockerfile` + `--memory=512m --max-rss-mb 400 --sustained-loops 3` smoke verification; memory optimization reduced live Render container footprint from `474.0`–`485.9 MB` RSS to **`180.1 MB` RSS / `174.5 MB` container cgroup RAM** at idle, plateauing at **`292.7 MB` RSS / `271.9 MB` container RAM** across `80` sustained heavy requests and **`308.7 MB` RSS / `289.8 MB` container RAM (`297.6 MB` peak / `512.0 MB` limit)** after concurrent bursts (`16/16` at `c=4` + `96/96` local `uvicorn` at `c=8` holding `259.3 MB` RSS); warm Render HTTPS `p50`: `/health` `424.2 ms`, `/analytics/executive` `576.7 ms`, `/analytics/sales` `653.1 ms`, `/predictions/churn/single` SHAP `479.2 ms`, `/assistant/query` `1506.0 ms`, `/reports/powerbi-pbix` `1043.3 ms`, `/reports/export?export_format=pdf` `647.0 ms` (streaming `9`-table XLSX over WAN Neon on shared `0.1 vCPU`: `9894.8 ms` `p50`)
-- **Static & Security Scans:** Ruff `All checks passed!`; Bandit `0` High / `0` Medium severity issues across `backend/app`, `data_engineering`, `analytics`, `ml_pipelines`, and `mlops`; **`pip-audit --vulnerability-service osv` `No known vulnerabilities found`** (`0` CVEs); **`npm audit --omit=dev` `0` production vulnerabilities**; `0` hardcoded secrets in repository scan
-- **Docker Compose & Power BI Live Stack:** All `6` services (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`) booted & probed (`HTTP 200`, Prometheus backend target `up`), demo login rejected in production (`401`), PostgreSQL user registration & star schema persisted across container restarts, and all `9` Power BI views (`vw_pbi_*`) executed cleanly on live PostgreSQL 16
-- **IaC & Manifests:** Terraform `1.11.2` (`fmt -check`, `init -backend=false`, `validate`) passed with zero billable resources applied; `7` Kubernetes resource manifests validated cleanly via PyYAML
+| Deliverable | Summary |
+| :--- | :--- |
+| [FINAL_ENTERPRISE_AUDIT.md](FINAL_ENTERPRISE_AUDIT.md) | Master 18-domain evidence-backed scorecard (`98.8 / 100` under zero-investment policy) & honest scope boundaries |
+| [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md) | `REQ-01` – `REQ-18` mapped to source files, test paths, commands, observed results & status taxonomy |
+| [SECURITY_AUDIT.md](SECURITY_AUDIT.md) | Multi-tenancy, refresh replay defense, RBAC, headers, Bandit (`0` Med/High), `pip-audit`/`npm audit` (`0`), Gitleaks (`0`), Trivy & SBOM |
+| [PERFORMANCE_BENCHMARKS.md](PERFORMANCE_BENCHMARKS.md) | Live Render `305.8 MB` RSS / `232.7 MB` cgroup RAM (`-37.1%`), `44.52 kB` JS entry, HTTP concurrency & backup/restore verification |
+| [MLOPS_VERIFICATION.md](MLOPS_VERIFICATION.md) | MLflow, immutable SHA-256 artifacts, Feature Sets, HPO, Promotion Gates, Model Cards, DVC, Serving Skew, Concept Drift & Alerts |
+| [GENAI_EVALUATION.md](GENAI_EVALUATION.md) | Real CI Ollama `qwen2.5:0.5b` + `all-minilm` + `pgvector` eval (`146041701282`) vs live Neon `pgvector 0.8.7` + honest safe fallback |
+| [AWS_VERIFICATION.md](AWS_VERIFICATION.md) | Hardened Terraform (`1.11.2` validated) + LocalStack `3.8` S3/IAM/SSM/CloudWatch/VPC emulation (`146041701287`) |
+| [KUBERNETES_VERIFICATION.md](KUBERNETES_VERIFICATION.md) | Real `kind` Kubernetes + Helm deployment, inference, pod-kill recovery, `helm upgrade` & `helm rollback` (`146041701015`) |
+| [CLOUD_COST_REPORT.md](CLOUD_COST_REPORT.md) | Verified 2026 AWS Free Tier credit rules, monthly cost projections & `$1.00/mo` budget guardrails |
+| [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) | Production deployment, cold-start recovery, backup/restore, model rollback, alert triage & secret rotation procedures |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [CHANGELOG.md](CHANGELOG.md) | Full 16-phase milestone ledger, architecture overview, and release changelog |
 
 ---
 
-## Quick Start (Windows Local Development, Zero Paid Services)
+## Quick Start (Local Development, Zero Paid Services)
 
-### 1. Backend & Seeded Warehouse Setup
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
@@ -155,7 +140,6 @@ Set-Location ..
 .\.venv\Scripts\python.exe scripts\train_all_models.py
 ```
 
-### 2. Run API & Frontend Locally
 ```powershell
 # Terminal 1: FastAPI (http://127.0.0.1:8000 | Swagger: /docs)
 Set-Location backend
@@ -166,36 +150,20 @@ Set-Location frontend
 npm install
 npm run dev
 ```
-Or launch cleanly using `.\scripts\start_local.ps1`.
 
-### 3. Local Development Demonstration Credentials (Disabled in Production)
-| Role | Email | Password | Permissions |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@predictiq.ai` | `PredictIQ#Admin2026` | Full RBAC, Model Promotion/Rollback, Users & Settings |
-| **Analyst** | `analyst@predictiq.ai` | `PredictIQ#Analyst2026` | Uploads, ETL, ML Training, Predictions, Drift Monitoring |
-| **Viewer** | `viewer@predictiq.ai` | `PredictIQ#Viewer2026` | Read-Only BI Dashboards, AI Assistant & Exports |
-
-> [!IMPORTANT]
-> When running Docker Compose (`APP_ENV=production`), set a strong non-default `SECRET_KEY` (32+ chars) in `.env` or your environment; demo seeding stays disabled unless `ENABLE_DEMO_ACCOUNTS=true` and public registration stays disabled unless `ALLOW_PUBLIC_REGISTRATION=true`. Override `POSTGRES_PORT`, `BACKEND_PORT`, or `FRONTEND_PORT` if local ports are occupied.
-
----
-
-## Docker Compose & Optional Cloud Deployment
-
+### Docker Compose & Full Observability Stack
 ```bash
-# Set strong non-default SECRET_KEY first (e.g. export SECRET_KEY="...")
-docker compose up -d --build
-
-# Full MLOps & Observability profiles (MLflow UI :5000, Prometheus :9090, Grafana :3001)
+export SECRET_KEY="replace-with-strong-32-plus-character-random-secret"
 docker compose --profile mlops --profile monitoring up -d --build
+# Backend :8000 | Frontend :3000 | MLflow :5000 | Prometheus :9090 | Alertmanager :9093 | Grafana :3001
 ```
 
-- Architecture & Mermaid Diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Requirements Traceability Matrix: [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md)
-- Project Status Tracker: [PROJECT_STATUS.md](PROJECT_STATUS.md)
-- Changelog: [CHANGELOG.md](CHANGELOG.md)
-- License: [LICENSE](LICENSE)
-- Optional AWS Terraform & EC2 Deployment: [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md)
-- Power BI Free Data Model & Dashboard Setup: [powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md)
-- 5-Minute Product Walkthrough Script: [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
-- Troubleshooting Guide: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+### Kubernetes & Helm Deployment (`kind` or Managed Cluster)
+```bash
+helm upgrade --install predictiq infrastructure/helm/predictiq \
+  --namespace predictiq --create-namespace \
+  -f infrastructure/helm/predictiq/values-kind.yaml \
+  --set secrets.secretKey="replace-with-strong-32-plus-character-random-secret"
+```
+
+Additional Guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md) · [powerbi/DASHBOARD_GUIDE.md](powerbi/DASHBOARD_GUIDE.md) · [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) · [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · [LICENSE](LICENSE)

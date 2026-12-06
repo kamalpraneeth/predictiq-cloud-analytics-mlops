@@ -1,49 +1,49 @@
 # PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform
-## Architecture & Completed Implementation Plan
+## Architecture & 16-Phase Implementation Plan (`v2.0.0`)
 
 **Developer:** Batchu Kamal Praneeth  
-**Repository:** `predictiq-cloud-analytics-mlops`
+**Repository:** `predictiq-cloud-analytics-mlops`  
+**Last Updated:** `2026-12-06`
 
-### 1. System Architecture
+### 1. Enterprise System Architecture (`v2.0.0`)
 ```
-Data Sources (CSV / Excel / JSON / REST / Synthetic Seeder / Optional Public)
-   │
+Multi-Tenant Clients (React 18 Lazy-Split SPA + Scoped X-API-Key Integrations)
+   │  ├── Auth: Argon2id + PyJWT (jti/sid/org_id) + Refresh Rotation & Replay Detection
+   │  └── Security: CSP/HSTS/COOP/CORP, Rate Limiter, Lockout, CSRF, SSRF, Magic-Byte Guard
    ▼
-Data Ingestion & Schema Validation (Pandera + SHA-256 + Weighted Quality Score)
-   │
+FastAPI Enterprise Backend (90 OpenAPI Operations / 83 Paths, Bounded Heavy Semaphore)
+   │  ├── Data Engineering: CSV/XLSX/JSON/REST + Pandera + SHA-256 Versioning + Idempotent ETL
+   │  ├── BI & SQL Engine: CTE/Window Warehouse SQL + SciPy EDA + Streaming PDF/XLSX/ZIP/.pbix
+   │  ├── GenAI & RAG Engine: Ollama / OpenAI-Compatible Provider + 384-d Embeddings + pgvector
+   │  │     └── Tenant-Isolated Retrieval + Read-Only NL2SQL Firewall + Hallucination Evaluator
+   │  └── ML & XAI Engine: Churn (SHAP + CI), 5-Model HPO Forecasting (residual_ema7), RFM, Anomaly
    ▼
-Idempotent ETL & Feature Engineering (APScheduler + Versioning + Lineage)
-   │
+Data, Vector & Artifact Persistence Layer
+   │  ├── PostgreSQL 16 + pgvector 0.8.7 (Kimball Star Schema + Tenant Tables + vector(384) Chunks)
+   │  ├── Persistent S3-Compatible Storage (Neon Object Storage predictiq-storage / LocalStack / AWS S3)
+   │  └── Immutable Job-Scoped Model Artifacts (SHA-256 Verified) + DB-Backed MLflow 3.18.0 Registry
    ▼
-Relational & Star-Schema Data Warehouse (SQLite Local WAL / PostgreSQL 16 RDS)
-   │  ├── dim_date, dim_region, dim_product, dim_customer, fact_sales
-   │  └── vw_pbi_* SQL Views + CSV/Excel Star Schema Bundles for Power BI
+Advanced MLOps Governance & Monitoring
+   │  ├── FeatureSetVersion + Automated Promotion Gates + Model Cards + Rollback Lineage
+   │  ├── DVC 3-Stage Pipeline (dvc.yaml) + Scheduled GitHub Actions Retraining (ml-training.yml)
+   │  └── Evidently Data Drift + Serving Skew (InferenceLog) + Ground-Truth Concept Drift + ModelAlerts
    ▼
-Machine Learning & Explainable AI (Scikit-learn, XGBoost, SHAP)
-   │  ├── Churn Prediction (LogisticRegression, RandomForest, XGBoost + ROC/PR/SHAP)
-   │  ├── Sales Forecasting (SeasonalNaive, MovingAverage, Ridge, RF, XGBoost + Walk-Forward)
-   │  ├── Customer Segmentation (RFM + log1p + K-Means + Silhouette/Elbow)
-   │  └── Anomaly Detection (Isolation Forest + Z-score Deviation Explanations)
-   ▼
-MLOps & Monitoring (MLflow DB Registry + Champion Promotion/Rollback + Evidently PSI/KS/Wasserstein)
-   │
-   ▼
-FastAPI Prediction & BI APIs (47 OpenAPI Endpoints) + Grounded AI Assistant + PDF/Office Exports
-   │
-   ▼
-React 18 + TypeScript + Tailwind + Recharts + Plotly Enterprise UI (16 Responsive Dark/Light Pages)
-   │
-   ▼
-Infrastructure & Observability (Docker Compose, GitHub Actions, AWS Terraform/S3/EC2/RDS, K8s, Prometheus/Grafana)
+Deployment, Orchestration, BI & Observability
+   ├── Live Production ($0/mo): Render Free Docker (305.8 MB RSS / 232.7 MB cgroup) + Neon Postgres 16
+   ├── Kubernetes & Helm: Verified Real kind Cluster (RBAC, PVCs, Ingress, HPA, PDB, NetPol, Rollback)
+   ├── Cloud IaC: Hardened AWS Terraform (VPC, EC2, S3, RDS, IAM, SSM, CloudWatch, Budgets) + LocalStack
+   ├── Observability: Prometheus + 6 Alert Rules + Alertmanager + 10-Panel Grafana + W3C traceparent/OTel
+   └── Microsoft Power BI Desktop: Compiled .pbix (543 KB) + .pbip TMDL (11 Tables, 62 DAX Measures)
 ```
 
-### 2. Nine-Phase Verification Summary
-1. **Phase 1 – Foundation:** FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (`2f51dff76676`), `pwdlib` Argon2id, HS256 JWT, RBAC (`admin`, `analyst`, `viewer`), auth rate limiting, `SensitiveDataFilter` logging, React/Vite/Tailwind TypeScript shell.
-2. **Phase 2 – Data Engineering, BI & Power BI:** Reproducible synthetic datasets + CSV/XLSX/JSON/REST ingestion, Pandera validation, idempotent incremental ETL (`fact_sales`, dimensions), SQL CTE/window warehouse analytics, SciPy EDA, Power BI SQL views / M / DAX / CSV & Excel exports (`powerbi/`).
-3. **Phase 3 – Machine Learning & XAI:** Leakage-free Churn (Public IBM Telco `val=0.8512`, `test=0.8391`; Synth `val=0.7550`, `test=0.7627`), 5-model Sales Forecasting (Public UCI Retail `val=425.58`; Synth `val=11019.58`), RFM K-Means (UCI `0.3126` / Synth `0.2993`), Isolation Forest + WDBC external benchmark (`ROC-AUC=0.9318`), and cached SHAP explainers.
-4. **Phase 4 – MLOps & Monitoring:** Database-backed MLflow `3.18.0` Model Registry, validation-based non-auto-promotion policy + Admin rollback lineage, Evidently `DataDriftPreset` + PSI + KS + Wasserstein + F1 drop checks.
-5. **Phase 5 – Grounded AI Assistant & Reporting:** Parameterized read-only SQL/ML assistant supporting optional Ollama + deterministic fallback with unsupported-domain/injection guards, ReportLab PDF / Excel / CSV / JSON exports, System Health & Settings UI.
-6. **Phase 6 – Cloud, DevOps & Observability:** Dockerfiles, 6-service Docker Compose (`postgres`, `backend`, `frontend`, `mlflow`, `prometheus`, `grafana`) verified live with restart persistence & PostgreSQL Power BI views, GitHub Actions CI, Terraform AWS IaC (`validate` passed), Boto3 S3 adapter (`moto`-tested), Kubernetes YAML manifests, Prometheus telemetry & Grafana dashboard JSON.
-7. **Phase 7 – Verification & Documentation:** `pytest-cov` (`23/23` passed, `87%` coverage), API concurrency optimization & live `uvicorn` before/after benchmarks (`c=20` `/analytics/executive` `RPS 1.59 -> 299.79`, `p95 18.35s -> 86.24ms`), Vitest (`5/5` passed), Playwright Chromium E2E across all `16` pages + forms/downloads/assistant checks (`13` screenshots captured, `0` errors), Ruff/Bandit/`pip-audit` (`0` CVEs)/`npm audit --omit=dev` (`0` prod vulns), `README.md`, `REQUIREMENTS_TRACEABILITY.md`, `docs/*`, `CHANGELOG.md`, and `PROJECT_STATUS.md`.
-8. **Phase 8 – Microsoft Power BI Desktop Verification, `.pbix` & Analytics Alignment:** Built `powerbi/PredictIQ_Enterprise_Analytics.pbip` (TMDL Semantic Model with `11` tables, `8` relationships, `dim_date` Time/Date Table, `62` DAX measures; `5`-page `1920 × 1080` PBIR report + Report Tooltip + `pods`-bound `Customer Drill-Through` + Reset Bookmarks; reusable `PredictIQ_Enterprise_Theme.json`), aligned completed-calendar-month MoM/YoY (`+4.81%` / `+44.96%`) & MTD (`$80.30K`) growth plus active (`100.00%`) vs registered (`21.67%`) repeat buyer rates across FastAPI/SQL/Power BI, saved genuine `powerbi/PredictIQ_Enterprise_Analytics.pbix` from Microsoft Power BI Desktop (`2.160.1151.0`), refreshed all `11` tables live against `msmdsrv` ADOMD DAX, captured all `5` genuine screenshots (`powerbi/screenshots/01`..`05`), and verified fresh-clone `ExportFolderPath` reproducibility + `21/21` reconciliation checks.
-9. **Phase 9 – Live Cloud Deployment, Memory Optimization & Production Hardening (`$0/month`):** Evaluated free cloud platforms (verifying Hugging Face's `402 PRO required` restriction on Docker Spaces and selecting zero-card **Render Free `512 MB` Docker** + **Neon Free PostgreSQL 16** in `aws-us-east-2`); added production single-container `Dockerfile` + `render.yaml` + `scripts/start_production.py` + `scripts/verify_container_smoke.py`; implemented `REPORTING_CUTOFF_DATE` growth boundaries, empirical 1-step holdout interval calibration + `Approximate 95% CI` labels, Read-Only **Interactive Product Demo (`Explore Demo`)**, PostgreSQL-safe `ROUND(CAST(... AS NUMERIC), 2)` star-schema SQL, cross-OS model artifact & ephemeral disk recovery, memory optimizations (deferring SciPy/Sklearn/Pandera/ReportLab imports, exact NumPy linear SHAP, bounded caches, and streaming `write_only=True` Power BI Excel generation with Linux cgroup telemetry) cutting live container RAM from `474.0–485.9 MB` RSS down to `180.1 MB` RSS (`174.5 MB` container cgroup) idle and plateauing at `292.7 MB` RSS (`271.9 MB` container RAM, `297.6 MB` peak / `512 MB` limit) across sustained mixed load, closed production public self-registration (`ALLOW_PUBLIC_REGISTRATION=false`), synthetic-only dataset isolation for demo/viewer sessions, GitHub Actions `--no-cache` `--memory=512m` `--max-rss-mb 400` verification (`47556358563`), `33/33` Pytest, and live HTTPS Playwright E2E (`16/16` routes, `14` captures) at **`https://predictiq-cloud-analytics.onrender.com`**.
+### 2. Complete 16-Phase Delivery Summary
+1. **Phases 1–7 — Platform Core & Optimization:** Auth/RBAC, Pandera validation, Kimball Star Schema ETL, CTE/window SQL warehouse analytics, 4 ML pipelines + SHAP, MLflow + Evidently MLOps, grounded assistant, 6-service Docker Compose, live single-worker `uvicorn` concurrency optimization (`c=20` `299.79 RPS`), and Playwright E2E.
+2. **Phase 8 — Microsoft Power BI Desktop & Cross-Platform Reconciliation:** Compiled `PredictIQ_Enterprise_Analytics.pbix` (`543,703` bytes) + `.pbip` TMDL (`11` tables, `8` relationships, `62` DAX measures, `pods` Customer Drill-Through), `5` genuine Desktop captures, and `21/21` FastAPI/SQL/DAX alignment checks.
+3. **Phase 9 — Zero-Cost Live Cloud Deployment:** Deployed `$0/month` on **Render Free** + **Neon Free PostgreSQL 16** with `start_production.py`, exact NumPy linear SHAP, streaming `write_only=True` Excel generation, closed production registration, and synthetic-only demo isolation.
+4. **Phase 10 — Enterprise Product Hardening:** Multi-tenancy (`Organization`, `Workspace`), cross-tenant access isolation, session revocation, refresh token rotation with replay family revocation, 5-attempt lockout, email verification & password reset, scoped `X-API-Key`, magic-byte upload guard, full security headers, `/health/{live,ready,startup}`, route code splitting (`44.52 kB` JS entry), logical SHA-256 backup & isolated restore (`20` tables / `8,336` rows), and sustained Render memory stabilization (`305.8 MB` RSS / `232.7 MB` cgroup).
+5. **Phase 11 — Complete Advanced MLOps:** Immutable job-scoped artifacts + SHA-256 tamper rejection (`409`), `FeatureSetVersion`, automated promotion gates (`422` block / override), Model Cards, Lineage, DVC 3-stage pipeline, scheduled GitHub Actions retraining, `TimeSeriesSplit` HPO + causal `residual_ema7` forecasting improvements, serving-skew & `InferenceLog` telemetry, Concept Drift + `ModelAlert` lifecycle, and Neon Object Storage `predictiq-storage`.
+6. **Phase 12 — Genuine Generative AI & `pgvector` RAG:** Provider abstraction (`OllamaProvider`, `OpenAICompatibleProvider`, `LocalSemanticEmbedder`), chunking & deduplicated ingestion into native `pgvector 0.8.7` (`vector(384)`), tenant-isolated cosine retrieval, read-only NL2SQL firewall, conversation history, summaries & forecast explanations, prompt-injection & hallucination grounding evaluation; verified with real Ollama `qwen2.5:0.5b` + `all-minilm` + `pgvector:pg16` in CI (`146041701282`) and live Neon `pgvector` + safe fallback on Render.
+7. **Phase 13 — AWS Cloud IaC & LocalStack Emulation:** Hardened Terraform (`SSM`, `Budgets`, `S3 lifecycle`, `CloudWatch alarms`, `enable_ssh=false`, `127.0.0.1/32` CIDR, native S3 remote state lockfile) validated with Terraform `1.11.2`; verified S3/IAM/SSM/CloudWatch/VPC workflows via LocalStack `3.8` in CI (`146041701287`); zero live AWS spend with full 2026 cost report (`CLOUD_COST_REPORT.md`).
+8. **Phase 14 — Real Kubernetes (`kind`) & Helm Deployment:** Full Helm chart + Kubernetes RBAC, PVCs, Ingress, HPA, PDB, NetworkPolicy, non-root `securityContext`, 3 probes, and PostgreSQL advisory-lock multi-replica bootstrap verified on real `kind` cluster in CI (`146041701015`) including inference, pod deletion self-healing, `helm upgrade`, and `helm rollback`.
+9. **Phase 15 — Advanced DevOps & Observability:** Gitleaks, Trivy `v0.36.0` config & image scans, Anchore `v0.24.4` SPDX SBOM, PG16+`pgvector` reversible migration gate, live CI Prometheus + 6 alert rules + Alertmanager + 10-panel Grafana verification (`146041701266`), W3C `traceparent` + OTel hooks, and `OPERATIONS_RUNBOOK.md`.
+10. **Phase 16 — Master Enterprise Audit & Traceability:** Full verification across `46/46` Pytest (`86%` cov), `5/5` Vitest, `16/16` live Playwright E2E routes (`0` errors), `8/8` CI jobs green (`47636782973` & `47636782819`), and 14 synchronized evidence-backed deliverables.
