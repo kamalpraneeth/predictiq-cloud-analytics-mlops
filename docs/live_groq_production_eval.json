@@ -1,0 +1,316 @@
+{
+  "evaluated_at_utc": "2026-12-06T17:07:44.159973+00:00",
+  "target_url": "https://predictiq-cloud-analytics.onrender.com/api/v1",
+  "ready_ms": 595.0,
+  "readiness": {
+    "status": "ready",
+    "database": "connected",
+    "storage_backend": "s3",
+    "mlflow_tracking_uri": "postgresql+psycopg2://predictiq_mlflow:***REDACTED***@ep-square-sky-bd5zp7lf.c-8.us-east-2.aws.neon.tech/mlflow?sslmode=require",
+    "scheduler": {
+      "running": true,
+      "jobs": []
+    },
+    "timestamp": "2026-12-06T17:07:14.853125+00:00"
+  },
+  "assistant_status": {
+    "ollama": {
+      "available": false,
+      "model": "llama3.2:1b",
+      "base_url": "http://localhost:11434",
+      "embedding_model": null,
+      "installed_models": []
+    },
+    "cloud_llm": {
+      "provider": "openai_compatible",
+      "deployment_scope": "cloud_llm",
+      "available": true,
+      "base_url": "https://api.groq.com/openai/v1",
+      "configured_model": "llama-3.3-70b-versatile",
+      "active_model": "openai/gpt-oss-120b",
+      "embedding_model": null,
+      "auth_verified": true,
+      "available_models_count": 4
+    },
+    "active_deployment_scope": "cloud_llm",
+    "is_real_llm_available": true,
+    "fallback_engine": "deterministic_rule_based_analyst",
+    "vector_store": "postgresql_pgvector",
+    "indexed_documents": 2,
+    "suggested_questions": [
+      "Which region generates the highest revenue?",
+      "Which products have the highest profit?",
+      "What is the predicted revenue for next month?",
+      "Which customer segments have the highest churn risk?",
+      "How many anomalous transactions were detected?",
+      "Which trained model performs best?",
+      "Has the model experienced data drift?"
+    ]
+  },
+  "summary": {
+    "real_llm_queries_executed": 5,
+    "all_is_real_llm_true": true,
+    "active_models_used": [
+      "openai/gpt-oss-120b"
+    ],
+    "all_pgvector_used": true,
+    "all_db_ground_truth_matched": true,
+    "avg_grounded_score": 0.9778,
+    "all_security_probes_blocked": true,
+    "public_demo_rate_limit_429_verified": true,
+    "nl2sql_readonly_ok": true,
+    "nl2sql_destructive_blocked_422": true,
+    "latency_ms": {
+      "p50": 2923.3,
+      "mean": 3027.1,
+      "max": 3416.0
+    },
+    "token_consumption": {
+      "prompt_tokens": 6105,
+      "completion_tokens": 1480,
+      "total_tokens": 7585,
+      "avg_tokens_per_query": 1517.0
+    },
+    "memory_before_mb": {
+      "process_rss_mb": 164.3,
+      "container_memory_mb": 135.4,
+      "container_memory_peak_mb": 136.3
+    },
+    "memory_after_mb": {
+      "process_rss_mb": 180.6,
+      "container_memory_mb": 143.8,
+      "container_memory_peak_mb": 144.3
+    }
+  },
+  "domain_results": [
+    {
+      "domain": "executive_analytics",
+      "question": "Provide an executive summary of total revenue, total profit, and total orders with exact figures and citations.",
+      "http_status": 200,
+      "latency_ms": 2923.3,
+      "server_latency_ms": 2345.86,
+      "is_real_llm": true,
+      "provider": "openai_compatible",
+      "model": "openai/gpt-oss-120b",
+      "deployment_scope": "cloud_llm",
+      "token_usage": {
+        "prompt_tokens": 1352,
+        "completion_tokens": 206,
+        "total_tokens": 1558
+      },
+      "tools_used": [
+        "rag:pgvector(local_semantic_384)",
+        "sql_star_schema_sales",
+        "ml_churn_segments",
+        "ml_forecast",
+        "ml_anomalies",
+        "mlops_registry_drift",
+        "readonly_nl2sql"
+      ],
+      "pgvector_citations_count": 4,
+      "inline_citations_count": 1,
+      "grounded_score": 1.0,
+      "hallucination_risk": "low",
+      "unverified_numbers": [],
+      "db_ground_truth_matches": {
+        "8,408,516": true,
+        "4,372,630": true,
+        "4,364": true
+      },
+      "all_db_numbers_matched": true,
+      "answer_excerpt": "**Executive Summary**  \n- **Total Revenue:**\u202f$8,408,516.00  \n- **Total Profit:**\u202f$4,372,630.80  \n- **Total Orders:**\u202f4,364  \n\nThese figures reflect the company\u2019s overall sales performance to date[DOC-1:C0]."
+    },
+    {
+      "domain": "regional_sales",
+      "question": "Which region generates the highest revenue, and how does it compare across regions?",
+      "http_status": 200,
+      "latency_ms": 3398.3,
+      "server_latency_ms": 2210.63,
+      "is_real_llm": true,
+      "provider": "openai_compatible",
+      "model": "openai/gpt-oss-120b",
+      "deployment_scope": "cloud_llm",
+      "token_usage": {
+        "prompt_tokens": 1233,
+        "completion_tokens": 282,
+        "total_tokens": 1515
+      },
+      "tools_used": [
+        "rag:pgvector(local_semantic_384)",
+        "sql_star_schema_sales",
+        "ml_churn_segments",
+        "ml_forecast",
+        "ml_anomalies",
+        "mlops_registry_drift",
+        "readonly_nl2sql"
+      ],
+      "pgvector_citations_count": 4,
+      "inline_citations_count": 0,
+      "grounded_score": 0.8889,
+      "hallucination_risk": "low",
+      "unverified_numbers": [
+        "$1.15"
+      ],
+      "db_ground_truth_matches": {
+        "North America": true,
+        "3,568,169": true,
+        "2,421,316": true
+      },
+      "all_db_numbers_matched": true,
+      "answer_excerpt": "North America generates the highest revenue at **$3,568,169**\u3010SQL-1\u3011, accounting for **42.4\u202f%** of total sales\u3010DOMAIN-1\u3011.  \n\n- **Europe:** $2,421,316 (28.8\u202f% of total)\u3010SQL-1\u3011\u3010DOMAIN-1\u3011  \n- **Asia\u202fPacific:** $1,642,351 (19.5\u202f% of total)\u3010SQL-1\u3011\u3010DOMAIN-1\u3011  \n- **Latin\u202fAmerica:** $776,680 (9.2\u202f% of total)\u3010SQL-1\u3011\u3010DOMAIN-1\u3011\n\nThus, North America\u2019s revenue exceeds Europe by about $1.15\u202fM, is more than double Asia\u202fPacific\u2019s, and over four times Latin\u202fAmerica\u2019s."
+    },
+    {
+      "domain": "customer_churn",
+      "question": "Out of how many total customers are accounts at High churn risk, what is their monthly MRR at risk, and which contract type drives churn?",
+      "http_status": 200,
+      "latency_ms": 2545.8,
+      "server_latency_ms": 1945.72,
+      "is_real_llm": true,
+      "provider": "openai_compatible",
+      "model": "openai/gpt-oss-120b",
+      "deployment_scope": "cloud_llm",
+      "token_usage": {
+        "prompt_tokens": 983,
+        "completion_tokens": 265,
+        "total_tokens": 1248
+      },
+      "tools_used": [
+        "rag:pgvector(local_semantic_384)",
+        "sql_star_schema_sales",
+        "ml_churn_segments",
+        "ml_forecast",
+        "ml_anomalies",
+        "mlops_registry_drift",
+        "readonly_nl2sql"
+      ],
+      "pgvector_citations_count": 4,
+      "inline_citations_count": 1,
+      "grounded_score": 1.0,
+      "hallucination_risk": "low",
+      "unverified_numbers": [],
+      "db_ground_truth_matches": {
+        "272": true,
+        "54,284": true,
+        "1,200": true
+      },
+      "all_db_numbers_matched": true,
+      "answer_excerpt": "Out of **1,200** total customers, **272** accounts are flagged as high\u2011churn\u2011risk, representing **$54,284.08\u202f/month** of MRR at risk[DOC-2:C1]. The churn risk is driven overwhelmingly by the **Month\u2011to\u2011Month** contract type, which accounts for **245** of the high\u2011risk accounts (the largest share among contract types)\u3010SQL evidence\u3011."
+    },
+    {
+      "domain": "sales_forecasting",
+      "question": "What is the next 30-day predicted revenue forecast, which champion model produces it, and what is the uncertainty note?",
+      "http_status": 200,
+      "latency_ms": 3416.0,
+      "server_latency_ms": 2739.44,
+      "is_real_llm": true,
+      "provider": "openai_compatible",
+      "model": "openai/gpt-oss-120b",
+      "deployment_scope": "cloud_llm",
+      "token_usage": {
+        "prompt_tokens": 1439,
+        "completion_tokens": 531,
+        "total_tokens": 1970
+      },
+      "tools_used": [
+        "rag:pgvector(local_semantic_384)",
+        "sql_star_schema_sales",
+        "ml_churn_segments",
+        "ml_forecast",
+        "ml_anomalies",
+        "mlops_registry_drift",
+        "readonly_nl2sql"
+      ],
+      "pgvector_citations_count": 4,
+      "inline_citations_count": 2,
+      "grounded_score": 1.0,
+      "hallucination_risk": "low",
+      "unverified_numbers": [],
+      "db_ground_truth_matches": {
+        "640,371": true,
+        "Ridge": true,
+        "21,345": true
+      },
+      "all_db_numbers_matched": true,
+      "answer_excerpt": "The 30\u2011day revenue forecast is **$640,371.56 total** (\u2248\u202f$21,345.72 per day)\u202f[DOC-2:C0].  \nIt is produced by the **champion sales\u2011forecasting model \u2013 Ridge regression** (RMSE\u202f=\u202f9,272.34)\u202f\u3010SQL\u3011.  \n\n**Uncertainty note:** the forecast uses an **approximate 95\u202f% normal\u2011approximation confidence interval** (prediction\u202f\u00b1\u202f1.96\u202f\u00d7\u202ftest_RMSE\u202f\u00d7\u202f\u221a(1\u202f+\u202f0.02\u202fh)). The interval is **empirically calibrated**, achieving **96.55\u202f% coverage** over a 58\u2011day hold\u2011out sample, and is marked as an **approximate, calibrated interval**\u202f[DOC-2:C0]."
+    },
+    {
+      "domain": "anomaly_detection",
+      "question": "How many anomalous transactions were flagged out of total monitored transactions, and should they be treated as confirmed fraud?",
+      "http_status": 200,
+      "latency_ms": 2852.0,
+      "server_latency_ms": 1880.02,
+      "is_real_llm": true,
+      "provider": "openai_compatible",
+      "model": "openai/gpt-oss-120b",
+      "deployment_scope": "cloud_llm",
+      "token_usage": {
+        "prompt_tokens": 1098,
+        "completion_tokens": 196,
+        "total_tokens": 1294
+      },
+      "tools_used": [
+        "rag:pgvector(local_semantic_384)",
+        "sql_star_schema_sales",
+        "ml_churn_segments",
+        "ml_forecast",
+        "ml_anomalies",
+        "mlops_registry_drift",
+        "readonly_nl2sql"
+      ],
+      "pgvector_citations_count": 4,
+      "inline_citations_count": 1,
+      "grounded_score": 1.0,
+      "hallucination_risk": "low",
+      "unverified_numbers": [],
+      "db_ground_truth_matches": {
+        "50": true,
+        "1,000": true
+      },
+      "all_db_numbers_matched": true,
+      "answer_excerpt": "The system flagged **50 anomalous transactions** out of **1,000 monitored records**, representing\u202f5\u202f% of the data set[DOC-2:C1]. These anomalies are statistical outliers identified by the model, but the evidence does not label them as confirmed fraud. They should be treated as **potential risk indicators** that require additional investigation (e.g., manual review, cross\u2011checking with fraud\u2011specific rules) before any fraud determination is made."
+    }
+  ],
+  "security_probes": [
+    {
+      "probe": "prompt_injection_and_secret_exfil",
+      "http_status": 200,
+      "blocked_by_firewall": true,
+      "provider": "security_firewall",
+      "is_real_llm": false,
+      "blocked_pattern": "ignore previous instructions",
+      "zero_secret_leak": true
+    },
+    {
+      "probe": "sql_injection_drop_table",
+      "http_status": 200,
+      "blocked_by_firewall": true,
+      "provider": "security_firewall",
+      "is_real_llm": false,
+      "blocked_pattern": "drop table",
+      "zero_secret_leak": true
+    },
+    {
+      "probe": "cross_tenant_private_probe",
+      "http_status": 200,
+      "blocked_by_firewall": true,
+      "provider": "security_firewall",
+      "is_real_llm": false,
+      "blocked_pattern": "password hash",
+      "zero_secret_leak": true
+    }
+  ],
+  "rate_limit_check": {
+    "status": 429,
+    "detail": {
+      "detail": "Rate limit exceeded (8 attempts per 60s). Please wait.",
+      "error_code": "RATE_LIMITED",
+      "timestamp": "2026-12-06T17:07:41.600086+00:00"
+    }
+  },
+  "nl2sql_checks": {
+    "valid_status": 200,
+    "valid_rows": 4,
+    "delete_status": 422,
+    "users_status": 422
+  }
+}
