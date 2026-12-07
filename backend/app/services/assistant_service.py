@@ -10,7 +10,6 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -24,22 +23,6 @@ from app.models.rag import AssistantConversation, AssistantMessage, KnowledgeDoc
 from app.models.setting import SystemSetting
 from app.models.user import User
 from app.models.warehouse import DimDate, DimProduct, DimRegion, FactSales
-from app.services.llm_provider import (
-    LLMProviderHTTPError,
-    LLMQuotaExceededError,
-    LLMTimeoutError,
-    get_llm_providers,
-)
-from app.services.rag_service import (
-    detect_prompt_injection,
-    evaluate_answer_grounding,
-    execute_readonly_sql,
-    ingest_knowledge_document,
-    is_unsupported_topic,
-    plan_deterministic_readonly_sql,
-    retrieve_relevant_chunks,
-    validate_readonly_sql,
-)
 from app.services.tenant_scope import (
     filter_org_scoped_query,
     is_demo_or_viewer,
@@ -108,6 +91,8 @@ def _tool_sales_and_regions(
     rows = q.all()
     if not rows:
         return {"has_data": False}
+
+    import pandas as pd
 
     df = pd.DataFrame([dict(r._mapping) for r in rows])
     df["order_dt"] = pd.to_datetime(df["full_date"])
@@ -332,6 +317,8 @@ def _get_ollama_config(db: Session) -> Dict[str, Any]:
 
 
 def check_ollama_availability(db: Session) -> Dict[str, Any]:
+    from app.services.llm_provider import get_llm_providers
+
     cfg = _get_ollama_config(db)
     providers = get_llm_providers(cfg)
     ollama = providers["ollama"]
@@ -348,6 +335,8 @@ def check_ollama_availability(db: Session) -> Dict[str, Any]:
 
 
 def get_assistant_capabilities(db: Session, user: Optional[User] = None) -> Dict[str, Any]:
+    from app.services.llm_provider import get_llm_providers
+
     cfg = _get_ollama_config(db)
     providers = get_llm_providers(cfg)
     mode = providers["mode"]
@@ -385,6 +374,8 @@ def sync_platform_knowledge_base(
     db: Session, *, user: Optional[User] = None, organization_id: Optional[int] = None
 ) -> Dict[str, Any]:
     """Index live tenant-scoped executive KPIs, forecast summary, champion model cards, and drift reports into RAG."""
+    from app.services.rag_service import ingest_knowledge_document
+
     org_id = organization_id if organization_id is not None else (user.organization_id if user else None)
     only_syn = is_demo_or_viewer(user)
     sales_ds_ids, is_private = resolve_scoped_dataset_ids(
@@ -609,6 +600,8 @@ def _synthesize_answer(
 
 
 def _select_active_llm(db: Session, use_ollama: bool) -> Tuple[Optional[Any], Dict[str, Any]]:
+    from app.services.llm_provider import get_llm_providers
+
     ollama_cfg = _get_ollama_config(db)
     providers = get_llm_providers(ollama_cfg)
     mode = providers["mode"]
@@ -629,6 +622,8 @@ def _select_active_llm(db: Session, use_ollama: bool) -> Tuple[Optional[Any], Di
 
 
 def _generate_llm_nl2sql(provider: Any, question: str) -> Optional[str]:
+    from app.services.rag_service import validate_readonly_sql
+
     schema_hint = (
         "Tables: fact_sales(order_id, date_key, customer_key, product_key, region_key, quantity, unit_price, revenue, profit), "
         "dim_date(date_key, full_date, year, month), dim_product(product_key, product_name, category), "
@@ -747,6 +742,20 @@ def query_business_assistant(
     conversation_id: Optional[str] = None,
     include_sql: bool = True,
 ) -> Dict[str, Any]:
+    from app.services.llm_provider import (
+        LLMProviderHTTPError,
+        LLMQuotaExceededError,
+        LLMTimeoutError,
+    )
+    from app.services.rag_service import (
+        detect_prompt_injection,
+        evaluate_answer_grounding,
+        execute_readonly_sql,
+        is_unsupported_topic,
+        plan_deterministic_readonly_sql,
+        retrieve_relevant_chunks,
+    )
+
     t0 = time.perf_counter()
     tools_used: List[str] = [
         "rag_vector_retrieval",

@@ -15,8 +15,6 @@ from app.models.user import User
 from app.schemas.ml import ChampionActionRequest, MLModelRunOut
 from app.services import training_service
 from app.services.tenant_scope import filter_org_scoped_query, is_demo_or_viewer
-from mlops.governance import build_model_card, build_model_lineage, verify_artifact_integrity
-from mlops.mlflow_tracker import list_mlflow_registry_summary
 
 router = APIRouter(prefix="/models", tags=["Model Registry & MLOps Governance"])
 
@@ -41,6 +39,8 @@ def get_model_registry(
         .order_by(MLModelRun.created_at.desc())
         .all()
     )
+    from mlops.mlflow_tracker import list_mlflow_registry_summary
+
     mlflow_summary = list_mlflow_registry_summary()
     if not mlflow_summary and runs:
         by_name: Dict[str, Dict[str, Any]] = {}
@@ -164,6 +164,8 @@ def get_model_card(
     )
     if run.model_card_json:
         return run.model_card_json
+    from mlops.governance import build_model_card
+
     ds = db.query(Dataset).filter(Dataset.id == run.dataset_id).first() if run.dataset_id else None
     return build_model_card(
         task_type=run.task_type,
@@ -193,6 +195,7 @@ def get_explainability_report(
         user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
     )
     fi = run.feature_importance_json or {}
+
     return {
         "model_run_id": run.id,
         "task_type": run.task_type,
@@ -217,6 +220,8 @@ def get_model_lineage(
     assert_tenant_resource_access(
         user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
     )
+    from mlops.governance import build_model_lineage
+
     return build_model_lineage(db, run)
 
 
@@ -232,6 +237,8 @@ def verify_model_artifact(
     assert_tenant_resource_access(
         user, run.organization_id, is_synthetic=(run.organization_id is None), resource_label="model run"
     )
+    from mlops.governance import verify_artifact_integrity
+
     return {
         "model_run_id": run.id,
         "algorithm": run.algorithm,

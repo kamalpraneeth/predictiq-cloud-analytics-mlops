@@ -6,8 +6,6 @@ from collections import deque
 from email.message import EmailMessage
 from typing import Any, Deque, Dict, List
 
-import httpx
-
 from app.core.config import get_settings
 from app.core.logging import get_logger
 
@@ -57,6 +55,8 @@ def send_transactional_email(
 
     if settings.RESEND_API_KEY:
         try:
+            import httpx
+
             with httpx.Client(timeout=8.0) as client:
                 resp = client.post(
                     "https://api.resend.com/emails",

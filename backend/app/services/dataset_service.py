@@ -1,5 +1,7 @@
 """Dataset ingestion (CSV/Excel/JSON/REST), versioning, public/synthetic loaders, and exports."""
 
+from __future__ import annotations
+
 import hashlib
 import io
 import json
@@ -8,13 +10,14 @@ import socket
 import uuid
 from ipaddress import ip_address
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-import httpx
-import pandas as pd
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError, ValidationError
@@ -26,12 +29,6 @@ from app.core.storage import (
 from app.models.dataset import Dataset
 from app.models.user import User
 from app.services.activity_service import record_activity
-from data_engineering.public_datasets import PUBLIC_DATASET_SOURCES, fetch_public_dataset
-from data_engineering.synthetic_data import (
-    generate_anomaly_transactions,
-    generate_customer_churn,
-    generate_retail_transactions,
-)
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls", ".json"}
 _DANGEROUS_MAGIC_PREFIXES = (
@@ -66,6 +63,8 @@ def _validate_upload_content_safety(raw_bytes: bytes, ext: str) -> None:
 
 
 def read_dataframe_from_bytes(data: bytes, file_format: str) -> pd.DataFrame:
+    import pandas as pd
+
     buf = io.BytesIO(data)
     if file_format == "csv":
         return pd.read_csv(buf)
@@ -258,6 +257,8 @@ def _validate_public_http_url(url: str) -> None:
 def ingest_from_rest_api(
     db: Session, *, url: str, name: str, dataset_type: str, user: User
 ) -> Dataset:
+    import httpx
+
     _validate_public_http_url(url)
 
     try:
@@ -316,6 +317,12 @@ def create_synthetic_dataset(
     n_rows: int = 1000,
     seed: int = 42,
 ) -> Dataset:
+    from data_engineering.synthetic_data import (
+        generate_anomaly_transactions,
+        generate_customer_churn,
+        generate_retail_transactions,
+    )
+
     if dataset_type == "retail_transactions":
         df = generate_retail_transactions(n_days=n_days, seed=seed)
         pretty = "[SYNTHETIC DEMO] Enterprise Retail & SaaS Sales"
@@ -355,6 +362,8 @@ def create_synthetic_dataset(
 def import_public_dataset(
     db: Session, *, source_id: str = "ibm_telco_churn", user: Optional[User] = None
 ) -> Dataset:
+    from data_engineering.public_datasets import PUBLIC_DATASET_SOURCES, fetch_public_dataset
+
     if source_id not in PUBLIC_DATASET_SOURCES:
         raise ValidationError(f"Unsupported public dataset identifier: {source_id}")
     df, meta = fetch_public_dataset(source_id)
@@ -392,6 +401,11 @@ def get_dataset_or_404(db: Session, dataset_id: int) -> Dataset:
 def _materialize_synthetic_cache(dataset: Dataset, storage) -> Tuple[pd.DataFrame, Optional[pd.DataFrame]]:
     """Re-generate deterministic seed=42 synthetic CSVs on ephemeral cloud disks when DB outlives local files."""
     from data_engineering.etl import run_etl_pipeline
+    from data_engineering.synthetic_data import (
+        generate_anomaly_transactions,
+        generate_customer_churn,
+        generate_retail_transactions,
+    )
 
     m = re.search(r"_seed(\d+)\.", dataset.raw_storage_key or "")
     seed = int(m.group(1)) if m else 42
@@ -437,6 +451,8 @@ def load_dataset_dataframe(
 def preview_dataset(
     db: Session, dataset_id: int, limit: int = 50, version: str = "auto"
 ) -> Dict[str, Any]:
+    import pandas as pd
+
     ds = get_dataset_or_404(db, dataset_id)
     prefer_cleaned = version != "raw"
     df, resolved = load_dataset_dataframe(ds, prefer_cleaned=prefer_cleaned)

@@ -1,33 +1,31 @@
 """Idempotent production bootstrapper for Cloud PaaS / Hugging Face Spaces / Docker deployments.
 
-Executes in order before Uvicorn binds:
-1. Ensures writable data & MLflow directories exist.
-2. Restores pre-baked deterministic seed=42 model artifacts on ephemeral disks.
-3. Runs Alembic schema migrations (`upgrade head`, or `stamp head` if pre-created without stamps).
-4. Creates PostgreSQL Power BI reporting views (`vw_pbi_*`) when running on PostgreSQL.
-5. Ensures demo accounts (disabled in production except isolated `demo@predictiq.ai` viewer).
-6. Seeds star-schema synthetic datasets + ETL + all 4 ML pipelines + initial drift report if DB is empty.
-7. Re-links `MLModelRun.artifact_path` on ephemeral container restarts when local paths change.
+Supports two execution modes:
+- Default (`python scripts/start_production.py`): runs idempotent DB/artifact bootstrap and exits.
+- Unified server (`python scripts/start_production.py --serve`): restores pre-baked local models,
+  starts Uvicorn immediately in the main thread so the frontend/login SPA and health probe are
+  available right away, and executes the fast-path DB verification/bootstrap in a background
+  startup thread while updating `/api/v1/health/ready` and `/api/v1/health/startup`.
 """
 
 from __future__ import annotations
 
+import argparse
 import logging
 import os
+import re
 import shutil
 import sys
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT))
 
-from alembic import command  # noqa: E402
-from alembic.config import Config as AlembicConfig  # noqa: E402
-from alembic.script import ScriptDirectory  # noqa: E402
 from sqlalchemy import create_engine, inspect, text  # noqa: E402
 
-import app.models  # noqa: E402, F401
 from app.core.config import get_settings  # noqa: E402
 from app.core.database import (  # noqa: E402
     Base,
@@ -37,19 +35,6 @@ from app.core.database import (  # noqa: E402
     verify_database_connection_with_retry,
 )
 from app.core.security import redact_uri_credentials  # noqa: E402
-from app.core.storage import build_tenant_storage_key, get_storage_adapter  # noqa: E402
-from app.models import Dataset, FactSales, MLModelRun, MonitoringReport  # noqa: E402
-from app.services.auth_service import ensure_demo_users, ensure_public_demo_user  # noqa: E402
-from app.services.dataset_service import create_synthetic_dataset  # noqa: E402
-from app.services.etl_service import execute_etl_for_dataset  # noqa: E402
-from app.services.monitoring_service import run_drift_monitoring  # noqa: E402
-from app.services.training_service import REGISTRY_NAMES, execute_training_sync  # noqa: E402
-from mlops.governance import build_model_card, compute_file_sha256  # noqa: E402
-from mlops.mlflow_tracker import (  # noqa: E402
-    _configure_mlflow,
-    log_model_run_to_mlflow,
-    set_mlflow_champion_alias,
-)
 
 logging.basicConfig(level=logging.INFO, format="[bootstrap] %(levelname)s %(message)s")
 log = logging.getLogger("predictiq.bootstrap")
@@ -60,6 +45,34 @@ ALL_ML_TASKS = (
     "customer_segmentation",
     "anomaly_detection",
 )
+EXPECTED_PBI_VIEW_COUNT = 10
+_REV_RE = re.compile(r'^revision(?:\s*:\s*[^=]+)?\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
+_DOWN_REV_RE = re.compile(r'^down_revision(?:\s*:\s*[^=]+)?\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
+
+
+def _expected_alembic_heads() -> set[str]:
+    """Resolve Alembic head revision(s) locally without importing Alembic on warm startups."""
+    versions_dir = ROOT / "backend" / "alembic" / "versions"
+    revs: set[str] = set()
+    downs: set[str] = set()
+    if versions_dir.exists():
+        for py_file in versions_dir.glob("*.py"):
+            txt = py_file.read_text(encoding="utf-8")
+            rev_m = _REV_RE.search(txt)
+            if rev_m:
+                revs.add(rev_m.group(1))
+            down_m = _DOWN_REV_RE.search(txt)
+            if down_m:
+                downs.add(down_m.group(1))
+    heads = revs - downs
+    if heads:
+        return heads
+    from alembic.config import Config as AlembicConfig
+    from alembic.script import ScriptDirectory
+
+    cfg = AlembicConfig(str(ROOT / "backend" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "backend" / "alembic"))
+    return set(ScriptDirectory.from_config(cfg).get_heads())
 
 
 def _restore_pretrained_models(models_dir: Path) -> int:
@@ -91,6 +104,11 @@ def _role_can_create_in_public(bind_engine) -> bool:
 
 
 def _run_migrations(ddl_engine) -> None:
+    from alembic import command
+    from alembic.config import Config as AlembicConfig
+    from alembic.script import ScriptDirectory
+    import app.models  # noqa: F401
+
     settings = get_settings()
     alembic_ini = ROOT / "backend" / "alembic.ini"
     cfg = AlembicConfig(str(alembic_ini))
@@ -164,6 +182,8 @@ def _ensure_postgres_views(ddl_engine) -> None:
 
 
 def _reconcile_artifact_paths(db, models_dir: Path) -> None:
+    from app.models import MLModelRun
+
     runs = db.query(MLModelRun).filter(MLModelRun.artifact_path.isnot(None)).all()
     updated = 0
     for run in runs:
@@ -198,6 +218,16 @@ def _reconcile_artifact_paths(db, models_dir: Path) -> None:
 
 def _sync_validated_champions_to_mlflow(db, settings) -> None:
     """Ensure every MLflow @champion points to a validated trained PredictIQ model, not a probe."""
+    from app.core.storage import build_tenant_storage_key, get_storage_adapter
+    from app.models import Dataset, MLModelRun
+    from app.services.training_service import REGISTRY_NAMES
+    from mlops.governance import build_model_card, compute_file_sha256
+    from mlops.mlflow_tracker import (
+        _configure_mlflow,
+        log_model_run_to_mlflow,
+        set_mlflow_champion_alias,
+    )
+
     try:
         _mlflow, _exp_id = _configure_mlflow()
         from mlflow.tracking import MlflowClient
@@ -302,7 +332,6 @@ def _sync_validated_champions_to_mlflow(db, settings) -> None:
             db.add(champ)
             synced += 1
 
-            # Remove temporary non-validated probe versions from this registered model
             try:
                 for old_v in client.search_model_versions(f"name='{reg_name}'"):
                     if str(old_v.version) == str(mlf["model_version"]):
@@ -321,7 +350,108 @@ def _sync_validated_champions_to_mlflow(db, settings) -> None:
         log.info("Synchronized %d validated trained champion model(s) to MLflow Registry.", synced)
 
 
+def _fast_bootstrap_check(settings, models_dir: Path) -> bool:
+    """Single-connection fast-path verification for warm Neon/PostgreSQL & SQLite restarts.
+
+    Skips Alembic CLI, DIRECT_URL DDL engine, Power BI view re-creation, full FactSales counts,
+    and ephemeral MLflow re-sync when schema, views, demo user, datasets, models, and drift
+    monitoring are already initialized in the persistent database.
+    """
+    try:
+        expected_heads = _expected_alembic_heads()
+        is_pg = engine.dialect.name == "postgresql"
+        with engine.connect() as conn:
+            current_revs = {
+                row[0] for row in conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
+            }
+            if not current_revs or current_revs != expected_heads:
+                return False
+
+            if is_pg:
+                view_count = (
+                    conn.execute(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.views "
+                            "WHERE table_schema = 'public' AND table_name LIKE 'vw_pbi_%'"
+                        )
+                    ).scalar()
+                    or 0
+                )
+                if int(view_count) < EXPECTED_PBI_VIEW_COUNT:
+                    return False
+
+            demo_check_sql = (
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM users WHERE email = 'demo@predictiq.ai') THEN 1 ELSE 0 END"
+                if settings.public_demo_enabled
+                else "SELECT 1"
+            )
+            dev_check_sql = (
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM users WHERE email = 'admin@predictiq.ai') THEN 1 ELSE 0 END"
+                if settings.demo_accounts_enabled
+                else "SELECT 1"
+            )
+            row = conn.execute(
+                text(
+                    f"SELECT ({demo_check_sql}) AS demo_ok, "
+                    f"({dev_check_sql}) AS dev_ok, "
+                    "(SELECT COUNT(DISTINCT dataset_type) FROM datasets "
+                    " WHERE is_synthetic = :t AND status = 'cleaned' "
+                    " AND dataset_type IN ('retail_transactions', 'customer_churn', 'anomaly_transactions')) AS ds_cnt, "
+                    "(SELECT COUNT(DISTINCT task_type) FROM ml_model_runs "
+                    " WHERE is_champion = :t AND status = 'completed' "
+                    " AND task_type IN ('churn_prediction', 'sales_forecasting', 'customer_segmentation', 'anomaly_detection')) AS champ_cnt, "
+                    "(SELECT CASE WHEN EXISTS(SELECT 1 FROM monitoring_reports) THEN 1 ELSE 0 END) AS mon_ok"
+                ),
+                {"t": True},
+            ).fetchone()
+            if not row or not row[0] or not row[1] or int(row[2]) < 3 or int(row[3]) < 4 or not row[4]:
+                return False
+
+            champ_paths = conn.execute(
+                text(
+                    "SELECT artifact_path FROM ml_model_runs "
+                    "WHERE is_champion = :t AND status = 'completed'"
+                ),
+                {"t": True},
+            ).fetchall()
+
+        missing_local = any(not p[0] or not Path(p[0]).exists() for p in champ_paths)
+        if missing_local:
+            db = SessionLocal()
+            try:
+                _reconcile_artifact_paths(db, models_dir)
+                # Ensure churn artifact is present locally if not restored from pretrained_models
+                from app.models import MLModelRun
+
+                champ_churn = (
+                    db.query(MLModelRun)
+                    .filter(MLModelRun.task_type == "churn_prediction", MLModelRun.is_champion.is_(True))
+                    .first()
+                )
+                if not champ_churn or not champ_churn.artifact_path or not Path(champ_churn.artifact_path).exists():
+                    return False
+            finally:
+                db.close()
+
+        log.info(
+            "Fast-path bootstrap verified (alembic=%s, 3 synthetic datasets, 4 ML champions, monitoring ready).",
+            ",".join(sorted(current_revs)),
+        )
+        return True
+    except Exception as exc:
+        log.info("Fast-path check fell back to full bootstrap (%s).", exc)
+        return False
+
+
 def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
+    import app.models  # noqa: F401
+    from app.models import Dataset, FactSales, MLModelRun, MonitoringReport
+    from app.services.auth_service import ensure_demo_users, ensure_public_demo_user
+    from app.services.dataset_service import create_synthetic_dataset
+    from app.services.etl_service import execute_etl_for_dataset
+    from app.services.monitoring_service import run_drift_monitoring
+    from app.services.training_service import execute_training_sync
+
     ddl_engine = engine
     dispose_ddl_engine = False
     if settings.DIRECT_URL:
@@ -352,7 +482,13 @@ def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
             log.info("Seeding synthetic %s dataset (seed=42) + ETL...", dtype)
             ds = create_synthetic_dataset(db, dataset_type=dtype, user=None, seed=42)
             run = execute_etl_for_dataset(db, ds.id, user=None)
-            log.info("Seeded %s: %d->%d rows (quality=%.1f%%)", ds.dataset_type, run.rows_in, run.rows_out, run.quality_score_after or 0.0)
+            log.info(
+                "Seeded %s: %d->%d rows (quality=%.1f%%)",
+                ds.dataset_type,
+                run.rows_in,
+                run.rows_out,
+                run.quality_score_after or 0.0,
+            )
         log.info("Star schema verified (%d FactSales rows).", db.query(FactSales).count())
 
         _reconcile_artifact_paths(db, models_dir)
@@ -383,26 +519,16 @@ def _bootstrap_body(settings, data_dir: Path, models_dir: Path) -> None:
             rep = run_drift_monitoring(db, task_type="customer_churn", user=None)
             log.info("Created baseline Evidently drift report (avg_psi=%s).", rep.avg_psi)
 
-        try:
-            _sync_validated_champions_to_mlflow(db, settings)
-        except Exception as exc:
-            log.warning("Non-fatal MLflow champion synchronization error: %s", exc)
+        if os.environ.get("PREDIQ_SYNC_MLFLOW_ON_BOOT") == "1":
+            try:
+                _sync_validated_champions_to_mlflow(db, settings)
+            except Exception as exc:
+                log.warning("Non-fatal MLflow champion synchronization error: %s", exc)
     finally:
         db.close()
 
 
-def main() -> int:
-    settings = get_settings()
-    log.info(
-        "Bootstrapping PredictIQ (env=%s, db=%s)",
-        settings.APP_ENV,
-        redact_uri_credentials(settings.DATABASE_URL),
-    )
-
-    if not verify_database_connection_with_retry(max_attempts=6, delay_sec=2.0):
-        log.error("Database unreachable after retry attempts.")
-        return 1
-
+def _prepare_local_storage(settings) -> tuple[Path, Path]:
     data_dir = settings.data_dir_path
     models_dir = data_dir / "models"
     local_dirs = [data_dir, models_dir, data_dir / "raw", data_dir / "processed", data_dir / "exports"]
@@ -414,19 +540,94 @@ def main() -> int:
     restored = _restore_pretrained_models(models_dir)
     if restored:
         log.info("Restored %d pre-trained .joblib artifact(s) into %s.", restored, models_dir)
+    return data_dir, models_dir
+
+
+def run_bootstrap(*, local_prepared: tuple[Path, Path] | None = None) -> int:
+    t0 = time.perf_counter()
+    settings = get_settings()
+    log.info(
+        "Bootstrapping PredictIQ (env=%s, db=%s)",
+        settings.APP_ENV,
+        redact_uri_credentials(settings.DATABASE_URL),
+    )
+
+    data_dir, models_dir = local_prepared or _prepare_local_storage(settings)
+
+    if not verify_database_connection_with_retry(max_attempts=6, delay_sec=0.75):
+        log.error("Database unreachable after retry attempts.")
+        return 1
+
+    if _fast_bootstrap_check(settings, models_dir):
+        log.info("Production bootstrap completed via fast path in %.2fs.", time.perf_counter() - t0)
+        return 0
 
     if engine.dialect.name == "postgresql":
-        # Acquire PostgreSQL session advisory lock so multi-replica K8s pods never race during bootstrap
-        with engine.connect() as lock_conn:
-            lock_conn.execute(text("SELECT pg_advisory_lock(8429103)"))
-            try:
-                _bootstrap_body(settings, data_dir, models_dir)
-            finally:
-                lock_conn.execute(text("SELECT pg_advisory_unlock(8429103)"))
+        lock_url = normalize_database_url(settings.DIRECT_URL or settings.DATABASE_URL)
+        lock_engine = create_engine(lock_url, pool_pre_ping=True, future=True) if lock_url != normalize_database_url(settings.DATABASE_URL) else engine
+        try:
+            with lock_engine.connect() as lock_conn:
+                lock_conn.execute(text("SELECT pg_advisory_lock(8429103)"))
+                try:
+                    _bootstrap_body(settings, data_dir, models_dir)
+                finally:
+                    lock_conn.execute(text("SELECT pg_advisory_unlock(8429103)"))
+        finally:
+            if lock_engine is not engine:
+                lock_engine.dispose()
     else:
         _bootstrap_body(settings, data_dir, models_dir)
 
-    log.info("Production bootstrap completed cleanly.")
+    log.info("Production bootstrap completed cleanly in %.2fs.", time.perf_counter() - t0)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="PredictIQ production bootstrapper")
+    parser.add_argument(
+        "--serve",
+        action="store_true",
+        help="Start Uvicorn immediately while running fast-path DB verification in background.",
+    )
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "7860")))
+    args = parser.parse_args(argv)
+
+    if not args.serve:
+        return run_bootstrap()
+
+    settings = get_settings()
+    local_prepared = _prepare_local_storage(settings)
+    os.environ["PREDIQ_BOOTSTRAP_MANAGED"] = "1"
+
+    from app.api.routes.health import set_startup_status
+
+    set_startup_status(False, "initializing")
+
+    def _bg_bootstrap() -> None:
+        try:
+            rc = run_bootstrap(local_prepared=local_prepared)
+            if rc == 0:
+                set_startup_status(True, "ready")
+            else:
+                set_startup_status(True, "degraded", error="Database unreachable")
+        except Exception as exc:
+            log.exception("Background bootstrap failed: %s", exc)
+            set_startup_status(True, "degraded", error=str(exc))
+
+    t = threading.Thread(target=_bg_bootstrap, name="predictiq-bootstrap", daemon=True)
+    t.start()
+
+    import uvicorn
+
+    uvicorn.run(
+        "app.main:app",
+        host=args.host,
+        port=args.port,
+        workers=1,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+    )
     return 0
 
 

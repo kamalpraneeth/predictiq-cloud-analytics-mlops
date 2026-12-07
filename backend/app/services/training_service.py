@@ -1,5 +1,7 @@
 """ML training jobs, HPO, MLflow logging, feature versioning, promotion gates, SHA-256 integrity, and inference."""
 
+from __future__ import annotations
+
 import gc
 import math
 import os
@@ -8,11 +10,12 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-import joblib
-import pandas as pd
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
@@ -33,22 +36,6 @@ from app.services.tenant_scope import (
     filter_org_scoped_query,
     org_has_cleaned_private_datasets,
     strip_tenant_key_prefix,
-)
-from ml_pipelines.churn import (
-    CHURN_CATEGORICAL_FEATURES,
-    CHURN_NUMERIC_FEATURES,
-    _ensure_churn_features,
-)
-from ml_pipelines.explainability import compute_local_shap_drivers
-from mlops.governance import (
-    build_model_card,
-    compute_file_sha256,
-    compute_training_schema_stats,
-    create_model_alert,
-    evaluate_promotion_gate,
-    register_feature_set_version,
-    validate_serving_consistency,
-    verify_artifact_integrity,
 )
 
 TASK_TO_DATASET_TYPE = {
@@ -175,7 +162,15 @@ def _select_best_index(runs: List[Dict[str, Any]], primary_metric: str) -> int:
 
 
 def _compute_feature_contract(task_type: str, df: pd.DataFrame) -> Tuple[List[str], Dict[str, Any], Dict[str, Any]]:
+    from mlops.governance import compute_training_schema_stats
+
     if task_type == "churn_prediction":
+        from ml_pipelines.churn import (
+            CHURN_CATEGORICAL_FEATURES,
+            CHURN_NUMERIC_FEATURES,
+            _ensure_churn_features,
+        )
+
         feat_df = _ensure_churn_features(df)
         cols = [c for c in (CHURN_NUMERIC_FEATURES + CHURN_CATEGORICAL_FEATURES) if c in feat_df.columns]
         transforms = {
@@ -213,6 +208,13 @@ def execute_training_sync(
     user: Optional[User] = None,
     existing_job_id: Optional[str] = None,
 ) -> List[MLModelRun]:
+    from mlops.governance import (
+        build_model_card,
+        compute_file_sha256,
+        evaluate_promotion_gate,
+        register_feature_set_version,
+    )
+
     t0 = time.perf_counter()
     settings = get_settings()
     dataset = _resolve_dataset(db, task_type, dataset_id, user=user)
@@ -559,6 +561,8 @@ def promote_champion_model(
     is_rollback: bool = False,
     force_override: bool = False,
 ) -> MLModelRun:
+    from mlops.governance import create_model_alert, verify_artifact_integrity
+
     target = db.query(MLModelRun).filter(MLModelRun.id == model_run_id).first()
     if not target:
         raise NotFoundError(f"Model run id={model_run_id} not found.")
@@ -656,6 +660,9 @@ _PIPELINE_CACHE_MAX = 4
 
 
 def _load_cached_pipeline(artifact_path: str, expected_sha256: Optional[str] = None) -> Any:
+    import joblib
+    from mlops.governance import verify_artifact_integrity
+
     path_obj = Path(artifact_path)
     mtime_ns = path_obj.stat().st_mtime_ns
     key = (str(path_obj), mtime_ns)
@@ -769,6 +776,11 @@ def predict_churn_records(
     organization_id: Optional[int] = None,
     only_synthetic: bool = False,
 ) -> List[Dict[str, Any]]:
+    import pandas as pd
+    from ml_pipelines.churn import _ensure_churn_features
+    from ml_pipelines.explainability import compute_local_shap_drivers
+    from mlops.governance import validate_serving_consistency
+
     t0 = time.perf_counter()
     model_run = _load_active_churn_model(
         db, organization_id=organization_id, only_synthetic=only_synthetic

@@ -1,13 +1,17 @@
 """Idempotent ETL execution populating Star Schema Warehouse and ML analytical tables."""
 
+from __future__ import annotations
+
 import hashlib
 import time
 import uuid
 from datetime import date, datetime, timezone
-from typing import Dict, Optional
+from typing import TYPE_CHECKING, Dict, Optional
 
-import pandas as pd
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 from app.core.exceptions import ValidationError
 from app.core.metrics import ETL_DURATION, ETL_FAILURES
@@ -25,7 +29,6 @@ from app.models.warehouse import (
 from app.services.activity_service import record_activity
 from app.services.dataset_service import get_dataset_or_404, load_dataset_dataframe
 from app.services.tenant_scope import make_tenant_key
-from data_engineering.etl import run_etl_pipeline
 
 MONTH_NAMES = [
     "", "January", "February", "March", "April", "May", "June",
@@ -47,6 +50,8 @@ def _load_star_schema_sales(
     organization_id: Optional[int] = None,
 ) -> int:
     """Idempotently load retail transactions into dim_* and fact_sales tables."""
+    import pandas as pd
+
     required = {"order_id", "order_date", "customer_id", "product", "revenue"}
     if not required.issubset(set(cleaned_df.columns)):
         return 0
@@ -205,6 +210,8 @@ def _persist_operational_tables(
     load_mode: str,
     organization_id: Optional[int] = None,
 ) -> int:
+    import pandas as pd
+
     if dataset_type == "retail_transactions":
         return _load_star_schema_sales(
             db, dataset_id, cleaned_df, is_synthetic, load_mode, organization_id=organization_id
@@ -358,6 +365,8 @@ def execute_etl_for_dataset(
 
     for attempt in range(max_retries):
         try:
+            from data_engineering.etl import run_etl_pipeline
+
             raw_df, _ = load_dataset_dataframe(dataset, prefer_cleaned=False)
             if raw_df.empty:
                 raise ValidationError("Cannot execute ETL on an empty dataset.")

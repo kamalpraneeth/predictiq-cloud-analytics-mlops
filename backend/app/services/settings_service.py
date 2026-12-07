@@ -9,7 +9,6 @@ from app.core.security import redact_uri_credentials
 from app.models.setting import SystemSetting
 from app.models.user import User
 from app.services.activity_service import record_activity
-from app.services.assistant_service import check_ollama_availability
 from app.services.scheduler_service import configure_schedule_intervals, get_scheduler_status
 
 
@@ -27,6 +26,8 @@ def get_runtime_settings(db: Session) -> Dict[str, Any]:
     s_row = db.query(SystemSetting).filter(SystemSetting.key == "storage_config").first()
     if s_row and isinstance(s_row.value_json, dict):
         storage_backend = str(s_row.value_json.get("storage_backend", storage_backend))
+
+    from app.services.assistant_service import check_ollama_availability
 
     return {
         "app_name": env.APP_NAME,

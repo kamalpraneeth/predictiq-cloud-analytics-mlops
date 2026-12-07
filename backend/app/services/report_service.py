@@ -1,14 +1,18 @@
 """PDF, CSV, Excel, JSON reporting and Power BI Star Schema export bundle service."""
 
+from __future__ import annotations
+
 import gc
 import io
 import json
 import zipfile
 from datetime import datetime, timezone
-from typing import Dict, Iterable, Iterator, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, Iterable, Iterator, Optional, Tuple
 
-import pandas as pd
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
 from app.models.dataset import Dataset
@@ -40,6 +44,8 @@ def _iter_powerbi_star_tables(
     user: Optional[User] = None,
 ) -> Iterator[Tuple[str, pd.DataFrame]]:
     """Stream tenant-scoped Star Schema tables one-by-one via scalar column queries to keep RAM flat."""
+    import pandas as pd
+
     sales_ds_ids, is_private = resolve_scoped_dataset_ids(
         db,
         organization_id=organization_id,
@@ -287,6 +293,7 @@ def build_powerbi_star_tables(
 def _write_streaming_xlsx(sheets: Iterable[Tuple[str, pd.DataFrame]]) -> bytes:
     """Write Excel sheets via openpyxl write_only streaming to avoid large XML DOM retention."""
     import openpyxl
+    import pandas as pd
 
     wb = openpyxl.Workbook(write_only=True)
     for name, df in sheets:
@@ -638,6 +645,8 @@ def generate_analytics_export(
 
     if export_format == "json":
         return json.dumps(payload, indent=2, default=str).encode("utf-8"), "application/json", f"predictiq_{report_type}.json"
+
+    import pandas as pd
 
     df = pd.DataFrame(rows)
     if export_format == "xlsx":

@@ -9,7 +9,6 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
-import numpy as np
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -30,6 +29,8 @@ class LocalSemanticEmbedder:
     provider_name = "local_semantic_384"
 
     def embed_one(self, text: str) -> List[float]:
+        import numpy as np
+
         vec = np.zeros(EMBEDDING_DIM, dtype=np.float32)
         cleaned = text.lower().strip()
         if not cleaned:
@@ -61,6 +62,8 @@ class LocalSemanticEmbedder:
 
 
 def _resize_and_normalize(vec: List[float], target_dim: int = EMBEDDING_DIM) -> List[float]:
+    import numpy as np
+
     arr = np.asarray(vec, dtype=np.float32)
     if arr.size == 0:
         return [0.0] * target_dim

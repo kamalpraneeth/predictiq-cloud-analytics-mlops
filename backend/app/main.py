@@ -2,6 +2,7 @@
 
 import asyncio
 import gc
+import os
 import sys
 import time
 import uuid
@@ -12,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -95,12 +97,13 @@ def _init_optional_opentelemetry(fastapi_app: FastAPI) -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        ensure_demo_users(db)
-    finally:
-        db.close()
+    if os.environ.get("PREDIQ_BOOTSTRAP_MANAGED") != "1":
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            ensure_demo_users(db)
+        finally:
+            db.close()
     start_scheduler()
     logger.info("PredictIQ API started", extra={"env": settings.APP_ENV, "version": settings.APP_VERSION})
     yield
@@ -132,6 +135,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-CSRF-Token", "X-Request-ID", "traceparent"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 def _normalize_metrics_path(path: str) -> str:
@@ -225,15 +229,23 @@ app.include_router(reports.router, prefix=settings.API_V1_PREFIX)
 app.include_router(settings_route.router, prefix=settings.API_V1_PREFIX)
 
 
+class _CachedStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+        return response
+
+
 _SPA_DIST_DIR = PROJECT_ROOT / "frontend" / "dist"
 if settings.SERVE_FRONTEND_SPA and (_SPA_DIST_DIR / "index.html").exists():
     assets_dir = _SPA_DIST_DIR / "assets"
     if assets_dir.exists():
-        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="spa_assets")
+        app.mount("/assets", _CachedStaticFiles(directory=str(assets_dir)), name="spa_assets")
 
     @app.get("/", include_in_schema=False)
     def serve_spa_root():
-        return FileResponse(_SPA_DIST_DIR / "index.html")
+        return FileResponse(_SPA_DIST_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa_fallback(full_path: str):
@@ -242,7 +254,7 @@ if settings.SERVE_FRONTEND_SPA and (_SPA_DIST_DIR / "index.html").exists():
         candidate = (_SPA_DIST_DIR / full_path).resolve()
         if candidate.is_file() and str(candidate).startswith(str(_SPA_DIST_DIR.resolve())):
             return FileResponse(candidate)
-        return FileResponse(_SPA_DIST_DIR / "index.html")
+        return FileResponse(_SPA_DIST_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 else:
 
     @app.get("/", tags=["Root"])

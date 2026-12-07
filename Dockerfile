@@ -33,6 +33,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PRETRAINED_MODELS_DIR=/app/pretrained_models \
     MLFLOW_TRACKING_URI=sqlite:////app/data/mlflow.db \
     MLFLOW_ARTIFACT_ROOT=/app/mlartifacts \
+    MLFLOW_DISABLE_AGENT_HINT=1 \
     PORT=7860
 
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
@@ -94,6 +95,7 @@ RUN pip uninstall -y setuptools wheel pip-audit pytest pytest-cov moto ruff band
               /usr/local/lib/python3.12/site-packages/pkg_resources* \
               /usr/local/lib/python3.12/site-packages/wheel* \
               /usr/local/lib/python3.12/site-packages/_distutils_hack* \
+    && python -m compileall -q /app/backend /app/analytics /app/data_engineering /app/ml_pipelines /app/mlops /app/scripts \
     && chown -R appuser:appuser /app
 
 USER appuser
@@ -103,4 +105,4 @@ EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD curl -fsS http://127.0.0.1:${PORT}/api/v1/health || exit 1
 
-CMD ["sh", "-c", "python scripts/start_production.py && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --workers 1 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "exec python scripts/start_production.py --serve --port ${PORT:-7860}"]

@@ -1,14 +1,18 @@
 """Star-schema BI dashboards, dynamic filtering, cohort retention, and EDA service."""
 
+from __future__ import annotations
+
 from datetime import date
 import gc
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
-import pandas as pd
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 from analytics.sql_warehouse_queries import STAR_SCHEMA_QUERIES, run_named_warehouse_query
 from app.core.config import get_settings
@@ -85,6 +89,8 @@ def _load_filtered_star_sales(
     subscription_type: Optional[str] = None,
     dataset_ids: Optional[List[int]] = None,
 ) -> pd.DataFrame:
+    import pandas as pd
+
     if dataset_ids is not None and len(dataset_ids) == 0:
         return pd.DataFrame()
     query = (
@@ -269,6 +275,8 @@ def _compute_monthly_growth_metrics(
     df: pd.DataFrame, *, reporting_cutoff_date: Optional[date] = None
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """Aggregate monthly revenue using an explicit reporting cutoff date (zero day-count heuristics)."""
+    import pandas as pd
+
     if df.empty:
         return pd.DataFrame(columns=["month_label", "revenue", "profit", "orders", "active_days", "is_completed_month"]), {
             "completed_mom_growth_pct": None,
@@ -488,6 +496,8 @@ def _compute_executive_dashboard(
     churn_dataset_ids: Optional[List[int]] = None,
     is_private: bool = False,
 ) -> Dict[str, Any]:
+    import pandas as pd
+
     options = get_filter_options(
         db, sales_dataset_ids=sales_dataset_ids, churn_dataset_ids=churn_dataset_ids
     )
@@ -840,6 +850,8 @@ def _compute_sales_analytics(
     product: Optional[str] = None,
     sales_dataset_ids: Optional[List[int]] = None,
 ) -> Dict[str, Any]:
+    import pandas as pd
+
     options = get_filter_options(db, sales_dataset_ids=sales_dataset_ids)
     df = _load_filtered_star_sales(
         db,
@@ -1012,6 +1024,8 @@ def get_customer_analytics(
     dataset_id: Optional[int] = None,
     user: Optional[User] = None,
 ) -> Dict[str, Any]:
+    import pandas as pd
+
     sales_ds_ids, _ = resolve_scoped_dataset_ids(
         db,
         organization_id=organization_id,

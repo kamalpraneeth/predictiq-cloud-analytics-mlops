@@ -5,7 +5,10 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AppShell } from './components/layout/AppShell';
 import { LoadingState } from './components/ui/Primitives';
 import { LoginPage } from './pages/LoginPage';
-import { ExecutiveDashboardPage } from './pages/ExecutiveDashboardPage';
+
+const ExecutiveDashboardPage = lazy(() =>
+  import('./pages/ExecutiveDashboardPage').then((m) => ({ default: m.ExecutiveDashboardPage }))
+);
 
 const DatasetsPage = lazy(() =>
   import('./pages/DatasetsPage').then((m) => ({ default: m.DatasetsPage }))
@@ -81,7 +84,7 @@ export const AppRoutes: React.FC = () => (
         </ProtectedRoute>
       }
     >
-      <Route index element={<ExecutiveDashboardPage />} />
+      <Route index element={<LazyPage><ExecutiveDashboardPage /></LazyPage>} />
       <Route path="datasets" element={<LazyPage><DatasetsPage /></LazyPage>} />
       <Route path="etl" element={<LazyPage><EtlPipelinesPage /></LazyPage>} />
       <Route path="analytics/sales" element={<LazyPage><SalesAnalyticsPage /></LazyPage>} />

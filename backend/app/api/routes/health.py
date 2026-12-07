@@ -3,6 +3,7 @@
 import os
 import platform
 import shutil
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -39,6 +40,32 @@ from app.services.scheduler_service import get_scheduler_status
 router = APIRouter(tags=["Health & Telemetry"])
 _PROCESS_STARTED_AT = time.monotonic()
 _STARTUP_COMPLETE = True
+_STARTUP_PHASE = "ready"
+_STARTUP_ERROR: Optional[str] = None
+_STARTUP_EVENT = threading.Event()
+_STARTUP_EVENT.set()
+
+
+def set_startup_status(complete: bool, phase: str = "ready", error: Optional[str] = None) -> None:
+    """Update runtime bootstrap readiness state for /health/startup and /health/ready probes."""
+    global _STARTUP_COMPLETE, _STARTUP_PHASE, _STARTUP_ERROR
+    _STARTUP_COMPLETE = bool(complete)
+    _STARTUP_PHASE = phase
+    _STARTUP_ERROR = error
+    if _STARTUP_COMPLETE:
+        _STARTUP_EVENT.set()
+    else:
+        _STARTUP_EVENT.clear()
+
+
+def is_startup_complete() -> bool:
+    return _STARTUP_COMPLETE
+
+
+def wait_for_startup(timeout: float = 20.0) -> bool:
+    if _STARTUP_COMPLETE:
+        return True
+    return _STARTUP_EVENT.wait(timeout=timeout)
 
 
 def _read_process_rss_mb() -> Optional[float]:
@@ -243,6 +270,8 @@ def health_check() -> Dict[str, Any]:
         "service": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "environment": settings.APP_ENV,
+        "startup_complete": _STARTUP_COMPLETE,
+        "startup_phase": _STARTUP_PHASE,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -258,34 +287,61 @@ def liveness_check() -> Dict[str, Any]:
 
 
 @router.get("/health/startup")
-def startup_check(db: Session = Depends(get_db)) -> Response:
-    """Kubernetes startup probe: verifies schema & DB connectivity are ready."""
+def startup_check() -> Response:
+    """Kubernetes startup probe: confirms background bootstrap & DB connectivity are ready."""
+    if not _STARTUP_COMPLETE:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "starting",
+                "phase": _STARTUP_PHASE,
+                "database": "initializing",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
     db_ok = True
     try:
-        db.execute(text("SELECT 1"))
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
     except Exception:
         db_ok = False
     payload = {
-        "status": "started" if (db_ok and _STARTUP_COMPLETE) else "starting",
+        "status": "started" if db_ok else "starting",
+        "phase": _STARTUP_PHASE,
         "database": "connected" if db_ok else "unavailable",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
-    code = status.HTTP_200_OK if (db_ok and _STARTUP_COMPLETE) else status.HTTP_503_SERVICE_UNAVAILABLE
+    code = status.HTTP_200_OK if db_ok else status.HTTP_503_SERVICE_UNAVAILABLE
     return JSONResponse(status_code=code, content=payload)
 
 
 @router.get("/health/ready")
-def readiness_check(db: Session = Depends(get_db)) -> Response:
+def readiness_check() -> Response:
     settings = get_settings()
+    if not _STARTUP_COMPLETE:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "starting",
+                "phase": _STARTUP_PHASE,
+                "database": "initializing",
+                "storage_backend": settings.STORAGE_BACKEND,
+                "mlflow_tracking_uri": redact_uri_credentials(settings.MLFLOW_TRACKING_URI),
+                "scheduler": get_scheduler_status(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
     db_ok = True
     try:
-        db.execute(text("SELECT 1"))
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
     except Exception:
         db_ok = False
 
     APP_HEALTH_GAUGE.set(1 if db_ok else 0)
     payload = {
         "status": "ready" if db_ok else "degraded",
+        "phase": _STARTUP_PHASE,
         "database": "connected" if db_ok else "error",
         "storage_backend": settings.STORAGE_BACKEND,
         "mlflow_tracking_uri": redact_uri_credentials(settings.MLFLOW_TRACKING_URI),

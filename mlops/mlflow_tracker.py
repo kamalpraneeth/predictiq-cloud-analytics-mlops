@@ -187,6 +187,13 @@ def set_mlflow_champion_alias(registered_model_name: str, model_version: Optiona
 
 
 def list_mlflow_registry_summary() -> List[Dict[str, Any]]:
+    settings = get_settings()
+    tracking_uri = _normalize_tracking_uri(settings.MLFLOW_TRACKING_URI)
+    # Defer importing MLflow / creating an empty local SQLite tracking DB until a run is actually logged
+    if tracking_uri.startswith("sqlite:///"):
+        sqlite_path = Path(tracking_uri[len("sqlite:///") :])
+        if not sqlite_path.exists() or sqlite_path.stat().st_size == 0:
+            return []
     try:
         _mlflow, _ = _configure_mlflow()
         from mlflow.tracking import MlflowClient

@@ -1,15 +1,18 @@
 """APScheduler background automation for scheduled ETL and drift monitoring."""
 
-from typing import Any, Dict, List
+from __future__ import annotations
 
-from apscheduler.schedulers.background import BackgroundScheduler
+from typing import TYPE_CHECKING, Any, Dict, List
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.logging import get_logger
 
+if TYPE_CHECKING:
+    from apscheduler.schedulers.background import BackgroundScheduler
+
 logger = get_logger("predictiq.scheduler")
-_scheduler: BackgroundScheduler | None = None
+_scheduler: "BackgroundScheduler | None" = None
 
 
 def _scheduled_etl_job() -> None:
@@ -43,11 +46,20 @@ def _scheduled_monitoring_job() -> None:
         db.close()
 
 
-def start_scheduler() -> None:
+def start_scheduler(*, force: bool = False) -> None:
     global _scheduler
     settings = get_settings()
     if not settings.SCHEDULER_ENABLED or _scheduler is not None:
         return
+    if (
+        not force
+        and settings.SCHEDULED_ETL_INTERVAL_MINUTES <= 0
+        and settings.SCHEDULED_MONITORING_INTERVAL_MINUTES <= 0
+    ):
+        # Defer importing/starting APScheduler until a recurring interval is actually configured
+        return
+
+    from apscheduler.schedulers.background import BackgroundScheduler
 
     sched = BackgroundScheduler(daemon=True)
     if settings.SCHEDULED_ETL_INTERVAL_MINUTES > 0:
@@ -81,8 +93,11 @@ def configure_schedule_intervals(
     *, etl_minutes: int | None = None, monitoring_minutes: int | None = None
 ) -> Dict[str, Any]:
     global _scheduler
-    if _scheduler is None:
-        start_scheduler()
+    if _scheduler is None and (
+        (etl_minutes is not None and etl_minutes > 0)
+        or (monitoring_minutes is not None and monitoring_minutes > 0)
+    ):
+        start_scheduler(force=True)
     if _scheduler is not None:
         if etl_minutes is not None:
             if etl_minutes > 0:

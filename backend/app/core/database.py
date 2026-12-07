@@ -42,13 +42,28 @@ def _build_engine(database_url: str) -> Engine:
 
         return engine
 
+    connect_args: dict = {
+        "connect_timeout": 15,
+        "application_name": "predictiq-api",
+    }
+    if "+psycopg" not in database_url:
+        # Enable TCP keepalives to detect dropped Neon/PgBouncer connections cleanly without long stalls
+        connect_args.update(
+            {
+                "keepalives": 1,
+                "keepalives_idle": 30,
+                "keepalives_interval": 10,
+                "keepalives_count": 5,
+            }
+        )
+
     kwargs = {
         "pool_pre_ping": True,
         "pool_recycle": 300,
         "pool_size": 5,
         "max_overflow": 10,
         "pool_timeout": 30,
-        "connect_args": {"connect_timeout": 15},
+        "connect_args": connect_args,
     }
     if "+psycopg" not in database_url:
         # psycopg2 defaults to values_only; values_plus_batch accelerates batch UPDATEs over WAN
@@ -57,7 +72,7 @@ def _build_engine(database_url: str) -> Engine:
     return create_engine(database_url, **kwargs)
 
 
-def verify_database_connection_with_retry(max_attempts: int = 4, delay_sec: float = 1.5) -> bool:
+def verify_database_connection_with_retry(max_attempts: int = 4, delay_sec: float = 0.75) -> bool:
     """Resilient cold-start DB check (handles Neon scale-to-zero compute wakeup cleanly)."""
     import time
     from sqlalchemy import text
@@ -70,7 +85,7 @@ def verify_database_connection_with_retry(max_attempts: int = 4, delay_sec: floa
         except Exception:
             if attempt == max_attempts:
                 return False
-            time.sleep(delay_sec * attempt)
+            time.sleep(min(delay_sec * attempt, 3.0))
     return False
 
 
@@ -80,6 +95,11 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def get_db() -> Generator[Session, None, None]:
+    # Wait briefly if background container bootstrap is still completing initial checks
+    from app.api.routes.health import is_startup_complete, wait_for_startup
+
+    if not is_startup_complete():
+        wait_for_startup(timeout=25.0)
     db = SessionLocal()
     try:
         yield db

@@ -14,8 +14,9 @@ from app.core.exceptions import ValidationError
 from app.core.logging import get_logger
 from app.models.rag import DocumentChunk, KnowledgeDocument
 from app.models.user import User
-from app.services.llm_provider import EMBEDDING_DIM, cosine_similarity, get_llm_providers
 from app.services.tenant_scope import strip_tenant_key_prefix
+
+EMBEDDING_DIM = 384
 
 logger = get_logger("predictiq.rag")
 
@@ -155,6 +156,8 @@ def chunk_document_text(content: str, *, chunk_size: int = 500, overlap: int = 8
 
 
 def _embed_texts(texts: List[str], ollama_cfg: Optional[Dict[str, Any]] = None) -> Tuple[List[List[float]], str]:
+    from app.services.llm_provider import get_llm_providers
+
     providers = get_llm_providers(ollama_cfg)
     cloud = providers["openai_compatible"]
     if cloud and cloud.is_configured and cloud.embedding_model:
@@ -345,6 +348,8 @@ def retrieve_relevant_chunks(
             )
     if only_synthetic:
         q_chunks = q_chunks.filter(KnowledgeDocument.is_synthetic.is_(True))
+
+    from app.services.llm_provider import cosine_similarity
 
     scored: List[Dict[str, Any]] = []
     for ch, doc in q_chunks.limit(400).all():

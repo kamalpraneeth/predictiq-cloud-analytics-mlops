@@ -1,10 +1,10 @@
 """Model monitoring, drift detection, and ground-truth degradation service."""
 
+from __future__ import annotations
+
 import uuid
 from typing import Optional
 
-import numpy as np
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -23,8 +23,6 @@ from app.services.tenant_scope import (
     is_demo_or_viewer,
     resolve_scoped_dataset_ids,
 )
-from mlops.drift_detector import compute_psi, run_evidently_drift_check
-from mlops.governance import create_model_alert
 
 
 def _get_thresholds(db: Session) -> tuple[float, float, float]:
@@ -48,6 +46,11 @@ def run_drift_monitoring(
     simulate_shift: bool = False,
     user: Optional[User] = None,
 ) -> MonitoringReport:
+    import numpy as np
+    import pandas as pd
+    from mlops.drift_detector import run_evidently_drift_check
+    from mlops.governance import create_model_alert
+
     settings = get_settings()
     drift_t, psi_t, perf_drop_t = _get_thresholds(db)
     threshold = drift_threshold_override if drift_threshold_override is not None else drift_t
@@ -292,7 +295,10 @@ def run_concept_drift_check(
     user: Optional[User] = None,
 ) -> dict:
     """Evaluate real concept drift & live performance degradation when ground-truth labels arrive."""
+    import numpy as np
     from sklearn.metrics import accuracy_score, brier_score_loss, f1_score, roc_auc_score
+    from mlops.drift_detector import compute_psi
+    from mlops.governance import create_model_alert
 
     _, _, perf_drop_t = _get_thresholds(db)
     y_prob = np.array([float(s["predicted_prob"]) for s in samples], dtype=float)
