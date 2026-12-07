@@ -4,7 +4,6 @@ from math import ceil
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -18,6 +17,12 @@ from app.models.prediction import PredictionResult
 from app.models.user import User
 from app.schemas.ml import BatchChurnPredictRequest, SingleChurnPredictRequest, TaskType
 from app.services import training_service
+from app.services.tenant_scope import (
+    filter_org_scoped_query,
+    is_demo_or_viewer,
+    resolve_scoped_dataset_ids,
+    strip_tenant_key_prefix,
+)
 
 router = APIRouter(prefix="/predictions", tags=["Predictions & Inference"])
 
@@ -25,18 +30,37 @@ router = APIRouter(prefix="/predictions", tags=["Predictions & Inference"])
 @router.get("/latest/{task_type}")
 def get_latest_predictions(
     task_type: TaskType,
+    dataset_id: Optional[int] = Query(default=None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    pred_q = db.query(PredictionResult).filter(PredictionResult.task_type == task_type)
-    run_q = db.query(MLModelRun).filter(MLModelRun.task_type == task_type, MLModelRun.status == "completed")
-    if user.organization_id is not None:
-        pred_q = pred_q.filter(
-            or_(PredictionResult.organization_id == user.organization_id, PredictionResult.organization_id.is_(None))
-        )
-        run_q = run_q.filter(
-            or_(MLModelRun.organization_id == user.organization_id, MLModelRun.organization_id.is_(None))
-        )
+    only_syn = is_demo_or_viewer(user)
+    scoped_ds_ids, is_private = resolve_scoped_dataset_ids(
+        db,
+        organization_id=user.organization_id,
+        dataset_id=dataset_id,
+        only_synthetic=only_syn,
+        user=user,
+    )
+    pred_q = filter_org_scoped_query(
+        db,
+        db.query(PredictionResult).filter(PredictionResult.task_type == task_type),
+        PredictionResult,
+        organization_id=user.organization_id,
+        only_synthetic=only_syn,
+        private_workspace=is_private,
+    )
+    run_q = filter_org_scoped_query(
+        db,
+        db.query(MLModelRun).filter(MLModelRun.task_type == task_type, MLModelRun.status == "completed"),
+        MLModelRun,
+        organization_id=user.organization_id,
+        only_synthetic=only_syn,
+        private_workspace=is_private,
+    )
+    if dataset_id is not None and scoped_ds_ids:
+        pred_q = pred_q.filter(PredictionResult.dataset_id.in_(scoped_ds_ids))
+        run_q = run_q.filter(MLModelRun.dataset_id.in_(scoped_ds_ids))
     pred = pred_q.order_by(PredictionResult.created_at.desc()).first()
     runs = run_q.order_by(MLModelRun.created_at.desc()).limit(12).all()
     champion = next((r for r in runs if r.is_champion), runs[0] if runs else None)
@@ -95,7 +119,10 @@ def predict_single_churn(
         window_seconds=60,
     )
     return training_service.predict_churn_records(
-        db, [payload.model_dump()], organization_id=_user.organization_id
+        db,
+        [payload.model_dump()],
+        organization_id=_user.organization_id,
+        only_synthetic=is_demo_or_viewer(_user),
     )[0]
 
 
@@ -113,7 +140,10 @@ def predict_batch_churn(
         window_seconds=60,
     )
     results = training_service.predict_churn_records(
-        db, [r.model_dump() for r in payload.records], organization_id=_user.organization_id
+        db,
+        [r.model_dump() for r in payload.records],
+        organization_id=_user.organization_id,
+        only_synthetic=is_demo_or_viewer(_user),
     )
     return {"count": len(results), "predictions": results}
 
@@ -121,22 +151,25 @@ def predict_batch_churn(
 @router.get("/churn/customers")
 def list_scored_churn_customers(
     risk_tier: Optional[str] = Query(default=None),
+    dataset_id: Optional[int] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
+    churn_ds_ids, _ = resolve_scoped_dataset_ids(
+        db,
+        organization_id=user.organization_id,
+        dataset_type="customer_churn" if dataset_id is None else None,
+        dataset_id=dataset_id,
+        only_synthetic=is_demo_or_viewer(user),
+        user=user,
+    )
+    if churn_ds_ids is not None and len(churn_ds_ids) == 0:
+        return {"items": [], "total": 0, "page": page, "page_size": page_size, "total_pages": 1}
     q = db.query(CustomerChurnRecord)
-    if user.organization_id is not None:
-        allowed_ds_ids = [
-            r[0]
-            for r in db.query(Dataset.id)
-            .filter(or_(Dataset.organization_id == user.organization_id, Dataset.is_synthetic.is_(True)))
-            .all()
-        ]
-        q = q.filter(
-            or_(CustomerChurnRecord.dataset_id.in_(allowed_ds_ids), CustomerChurnRecord.is_synthetic.is_(True))
-        )
+    if churn_ds_ids is not None:
+        q = q.filter(CustomerChurnRecord.dataset_id.in_(churn_ds_ids))
     if risk_tier and risk_tier != "All":
         q = q.filter(CustomerChurnRecord.risk_tier == risk_tier)
     total = q.count()
@@ -149,7 +182,7 @@ def list_scored_churn_customers(
     return {
         "items": [
             {
-                "customer_id": c.customer_id,
+                "customer_id": strip_tenant_key_prefix(c.customer_id),
                 "region": c.region,
                 "plan_tier": c.plan_tier,
                 "contract_type": c.contract_type,
@@ -172,22 +205,25 @@ def list_scored_churn_customers(
 @router.get("/anomalies/transactions")
 def list_scored_anomalies(
     only_anomalies: bool = Query(default=True),
+    dataset_id: Optional[int] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
+    anom_ds_ids, _ = resolve_scoped_dataset_ids(
+        db,
+        organization_id=user.organization_id,
+        dataset_type="anomaly_transactions" if dataset_id is None else None,
+        dataset_id=dataset_id,
+        only_synthetic=is_demo_or_viewer(user),
+        user=user,
+    )
+    if anom_ds_ids is not None and len(anom_ds_ids) == 0:
+        return {"items": [], "total": 0, "page": page, "page_size": page_size, "total_pages": 1}
     q = db.query(AnomalyTransaction)
-    if user.organization_id is not None:
-        allowed_ds_ids = [
-            r[0]
-            for r in db.query(Dataset.id)
-            .filter(or_(Dataset.organization_id == user.organization_id, Dataset.is_synthetic.is_(True)))
-            .all()
-        ]
-        q = q.filter(
-            or_(AnomalyTransaction.dataset_id.in_(allowed_ds_ids), AnomalyTransaction.is_synthetic.is_(True))
-        )
+    if anom_ds_ids is not None:
+        q = q.filter(AnomalyTransaction.dataset_id.in_(anom_ds_ids))
     if only_anomalies:
         q = q.filter(AnomalyTransaction.is_anomaly.is_(True))
     total = q.count()
@@ -200,9 +236,9 @@ def list_scored_anomalies(
     return {
         "items": [
             {
-                "transaction_id": a.transaction_id,
+                "transaction_id": strip_tenant_key_prefix(a.transaction_id),
                 "timestamp": a.timestamp.isoformat(),
-                "customer_id": a.customer_id,
+                "customer_id": strip_tenant_key_prefix(a.customer_id),
                 "category": a.category,
                 "region": a.region,
                 "amount": a.amount,

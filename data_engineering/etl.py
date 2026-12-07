@@ -92,6 +92,8 @@ def run_etl_pipeline(
         if "revenue" not in df.columns and {"quantity", "unit_price"}.issubset(df.columns):
             disc = df["discount_pct"].fillna(0.0) if "discount_pct" in df.columns else 0.0
             df["revenue"] = (df["quantity"] * df["unit_price"] * (1.0 - disc / 100.0)).round(2)
+        if "profit" not in df.columns and {"revenue", "cost"}.issubset(df.columns):
+            df["profit"] = (df["revenue"] - df["cost"]).round(2)
     elif dataset_type == "customer_churn":
         for num_col in (
             "tenure_months",
@@ -104,9 +106,26 @@ def run_etl_pipeline(
             if num_col in df.columns:
                 df[num_col] = pd.to_numeric(df[num_col], errors="coerce")
         if "auto_pay" in df.columns:
-            df["auto_pay"] = df["auto_pay"].astype(bool)
+            df["auto_pay"] = df["auto_pay"].apply(
+                lambda v: str(v).strip().lower() in ("1", "true", "yes", "y")
+                if not isinstance(v, (bool, np.bool_))
+                else bool(v)
+            )
         if "churned" in df.columns:
-            df["churned"] = pd.to_numeric(df["churned"], errors="coerce").fillna(0).astype(int)
+            def _parse_churned(v: Any) -> int:
+                if pd.isna(v):
+                    return 0
+                if isinstance(v, (bool, np.bool_)):
+                    return int(v)
+                s = str(v).strip().lower()
+                if s in ("1", "1.0", "true", "yes", "y", "churned"):
+                    return 1
+                if s in ("0", "0.0", "false", "no", "n", "retained"):
+                    return 0
+                num = pd.to_numeric(v, errors="coerce")
+                return 0 if pd.isna(num) else int(num != 0)
+
+            df["churned"] = df["churned"].apply(_parse_churned).astype(int)
     elif dataset_type == "anomaly_transactions":
         if "timestamp" in df.columns:
             df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce", utc=True)

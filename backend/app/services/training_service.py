@@ -29,6 +29,11 @@ from app.models.warehouse import DimCustomer
 from app.services.activity_service import record_activity
 from app.services.analytics_service import invalidate_analytics_cache
 from app.services.dataset_service import load_dataset_dataframe
+from app.services.tenant_scope import (
+    filter_org_scoped_query,
+    org_has_cleaned_private_datasets,
+    strip_tenant_key_prefix,
+)
 from ml_pipelines.churn import (
     CHURN_CATEGORICAL_FEATURES,
     CHURN_NUMERIC_FEATURES,
@@ -61,13 +66,68 @@ REGISTRY_NAMES = {
 }
 
 
-def _resolve_dataset(db: Session, task_type: str, dataset_id: Optional[int]) -> Dataset:
+def _resolve_dataset(
+    db: Session,
+    task_type: str,
+    dataset_id: Optional[int],
+    *,
+    user: Optional[User] = None,
+) -> Dataset:
     expected = TASK_TO_DATASET_TYPE[task_type]
     if dataset_id is not None:
         ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
         if not ds:
             raise NotFoundError(f"Dataset id={dataset_id} not found.")
         return ds
+    if user is not None and user.organization_id is not None:
+        # 1. Prefer the organization's own ETL-cleaned non-synthetic dataset
+        org_cleaned = (
+            db.query(Dataset)
+            .filter(
+                Dataset.organization_id == user.organization_id,
+                Dataset.is_synthetic.is_(False),
+                Dataset.dataset_type == expected,
+                Dataset.status == "cleaned",
+            )
+            .order_by(Dataset.updated_at.desc())
+            .first()
+        )
+        if org_cleaned:
+            return org_cleaned
+        # 2. Fall back to ETL-cleaned synthetic demo dataset before uncleaned uploads
+        syn_cleaned = (
+            db.query(Dataset)
+            .filter(
+                Dataset.dataset_type == expected,
+                Dataset.is_synthetic.is_(True),
+                Dataset.status == "cleaned",
+            )
+            .order_by(Dataset.updated_at.desc())
+            .first()
+        )
+        if syn_cleaned:
+            return syn_cleaned
+        # 3. Last resort: any dataset owned by this org or synthetic (never another org)
+        any_ds = (
+            db.query(Dataset)
+            .filter(
+                Dataset.organization_id == user.organization_id,
+                Dataset.is_synthetic.is_(False),
+                Dataset.dataset_type == expected,
+            )
+            .order_by(Dataset.updated_at.desc())
+            .first()
+        ) or (
+            db.query(Dataset)
+            .filter(Dataset.dataset_type == expected, Dataset.is_synthetic.is_(True))
+            .order_by(Dataset.updated_at.desc())
+            .first()
+        )
+        if any_ds:
+            return any_ds
+        raise ValidationError(
+            f"No dataset of type '{expected}' available for '{task_type}'. Load & clean data first."
+        )
     ds = (
         db.query(Dataset)
         .filter(Dataset.dataset_type == expected, Dataset.status == "cleaned")
@@ -86,17 +146,19 @@ def _resolve_dataset(db: Session, task_type: str, dataset_id: Optional[int]) -> 
     return ds
 
 
-def _has_existing_champion(db: Session, task_type: str) -> bool:
-    return (
-        db.query(MLModelRun)
-        .filter(
-            MLModelRun.task_type == task_type,
-            MLModelRun.is_champion.is_(True),
-            MLModelRun.status == "completed",
-        )
-        .first()
-        is not None
+def _has_existing_champion(
+    db: Session, task_type: str, organization_id: Optional[int] = None
+) -> bool:
+    q = db.query(MLModelRun).filter(
+        MLModelRun.task_type == task_type,
+        MLModelRun.is_champion.is_(True),
+        MLModelRun.status == "completed",
     )
+    if organization_id is not None:
+        q = q.filter(MLModelRun.organization_id == organization_id)
+    else:
+        q = q.filter(MLModelRun.organization_id.is_(None))
+    return q.first() is not None
 
 
 def _select_best_index(runs: List[Dict[str, Any]], primary_metric: str) -> int:
@@ -153,12 +215,13 @@ def execute_training_sync(
 ) -> List[MLModelRun]:
     t0 = time.perf_counter()
     settings = get_settings()
-    dataset = _resolve_dataset(db, task_type, dataset_id)
+    dataset = _resolve_dataset(db, task_type, dataset_id, user=user)
     df, _ = load_dataset_dataframe(dataset, prefer_cleaned=True)
     job_id = existing_job_id or uuid.uuid4().hex[:12]
     artifact_dir = settings.data_dir_path / "models" / task_type / job_id
 
-    had_champion = _has_existing_champion(db, task_type)
+    org_id = user.organization_id if user else dataset.organization_id
+    had_champion = _has_existing_champion(db, task_type, organization_id=org_id)
     feat_cols, feat_transforms, training_schema = _compute_feature_contract(task_type, df)
     fsv = register_feature_set_version(
         db,
@@ -173,9 +236,12 @@ def execute_training_sync(
     if task_type == "sales_forecasting":
         from ml_pipelines.forecasting import train_and_evaluate_forecasting
 
-        raw_runs, pred_bundle = train_and_evaluate_forecasting(
-            df, artifact_dir=artifact_dir, horizon_days=horizon_days
-        )
+        try:
+            raw_runs, pred_bundle = train_and_evaluate_forecasting(
+                df, artifact_dir=artifact_dir, horizon_days=horizon_days
+            )
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
         pred_summary = {
             "champion_algorithm": pred_bundle["champion_algorithm"],
             "horizon_days": pred_bundle["horizon_days"],
@@ -191,12 +257,15 @@ def execute_training_sync(
     elif task_type == "churn_prediction":
         from ml_pipelines.churn import train_and_evaluate_churn
 
-        raw_runs, pred_bundle = train_and_evaluate_churn(
-            df,
-            artifact_dir=artifact_dir,
-            high_risk_threshold=high_risk_threshold,
-            medium_risk_threshold=medium_risk_threshold,
-        )
+        try:
+            raw_runs, pred_bundle = train_and_evaluate_churn(
+                df,
+                artifact_dir=artifact_dir,
+                high_risk_threshold=high_risk_threshold,
+                medium_risk_threshold=medium_risk_threshold,
+            )
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
         pred_summary = {
             "champion_algorithm": pred_bundle["champion_algorithm"],
             "total_customers": pred_bundle["total_customers"],
@@ -206,44 +275,64 @@ def execute_training_sync(
             "avg_churn_probability": pred_bundle["avg_churn_probability"],
             "revenue_at_risk_monthly": pred_bundle["revenue_at_risk_monthly"],
         }
-        score_map = {r["customer_id"]: r for r in pred_bundle.get("scored_records", [])}
+        score_map = {str(r["customer_id"]): r for r in pred_bundle.get("scored_records", [])}
         for rec in db.query(CustomerChurnRecord).filter(CustomerChurnRecord.dataset_id == dataset.id).all():
-            if rec.customer_id in score_map:
-                s = score_map[rec.customer_id]
+            raw_cid = strip_tenant_key_prefix(rec.customer_id)
+            if raw_cid in score_map:
+                s = score_map[raw_cid]
                 rec.predicted_churn_prob = float(s["predicted_churn_prob"])
                 rec.predicted_churn_label = int(s["predicted_churn_label"])
                 rec.risk_tier = str(s["risk_tier"])
-        for dc in db.query(DimCustomer).all():
-            if dc.customer_id in score_map:
-                dc.churn_risk_tier = str(score_map[dc.customer_id]["risk_tier"])
+        dc_q = db.query(DimCustomer)
+        if not dataset.is_synthetic and org_id is not None:
+            dc_q = dc_q.filter(DimCustomer.customer_id.like(f"ORG{org_id}::%"))
+        else:
+            dc_q = dc_q.filter(DimCustomer.is_synthetic.is_(True))
+        for dc in dc_q.all():
+            raw_cid = strip_tenant_key_prefix(dc.customer_id)
+            if raw_cid in score_map:
+                dc.churn_risk_tier = str(score_map[raw_cid]["risk_tier"])
     elif task_type == "customer_segmentation":
         from ml_pipelines.segmentation import train_and_evaluate_segmentation
 
-        single_run, pred_bundle = train_and_evaluate_segmentation(
-            df, artifact_dir=artifact_dir, n_clusters=n_clusters
-        )
+        try:
+            single_run, pred_bundle = train_and_evaluate_segmentation(
+                df, artifact_dir=artifact_dir, n_clusters=n_clusters
+            )
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
         raw_runs = [single_run]
         pred_summary = {
             "total_customers": pred_bundle["total_customers"],
             "n_clusters": pred_bundle["n_clusters"],
             "silhouette_score": pred_bundle["silhouette_score"],
         }
-        seg_map = pred_bundle.get("customer_segment_map", {})
-        for dc in db.query(DimCustomer).all():
-            if dc.customer_id in seg_map:
-                dc.rfm_segment = str(seg_map[dc.customer_id])
+        seg_map = {str(k): v for k, v in pred_bundle.get("customer_segment_map", {}).items()}
+        dc_q = db.query(DimCustomer)
+        if not dataset.is_synthetic and org_id is not None:
+            dc_q = dc_q.filter(DimCustomer.customer_id.like(f"ORG{org_id}::%"))
+        else:
+            dc_q = dc_q.filter(DimCustomer.is_synthetic.is_(True))
+        for dc in dc_q.all():
+            raw_cid = strip_tenant_key_prefix(dc.customer_id)
+            if raw_cid in seg_map:
+                dc.rfm_segment = str(seg_map[raw_cid])
     elif task_type == "anomaly_detection":
         from ml_pipelines.anomaly import train_and_evaluate_anomalies
 
-        single_run, pred_bundle = train_and_evaluate_anomalies(
-            df, artifact_dir=artifact_dir, contamination=contamination
-        )
+        try:
+            single_run, pred_bundle = train_and_evaluate_anomalies(
+                df, artifact_dir=artifact_dir, contamination=contamination
+            )
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
         raw_runs = [single_run]
         pred_summary = pred_bundle["summary"]
-        score_map = {r["transaction_id"]: r for r in pred_bundle.get("scored_records", [])}
+        score_map = {str(r["transaction_id"]): r for r in pred_bundle.get("scored_records", [])}
         for rec in db.query(AnomalyTransaction).filter(AnomalyTransaction.dataset_id == dataset.id).all():
-            if rec.transaction_id in score_map:
-                s = score_map[rec.transaction_id]
+            raw_tid = strip_tenant_key_prefix(rec.transaction_id)
+            if raw_tid in score_map:
+                s = score_map[raw_tid]
                 rec.anomaly_score = float(s["anomaly_score"])
                 rec.is_anomaly = bool(s["is_anomaly"])
     else:
@@ -259,9 +348,13 @@ def execute_training_sync(
 
     best_idx = _select_best_index(raw_runs, raw_runs[0]["primary_metric_name"])
     saved_runs: List[MLModelRun] = []
-    reg_name = REGISTRY_NAMES[task_type]
+    base_reg_name = REGISTRY_NAMES[task_type]
+    reg_name = (
+        f"{base_reg_name}-Org-{org_id}"
+        if (not dataset.is_synthetic and org_id is not None)
+        else base_reg_name
+    )
     storage = get_storage_adapter()
-    org_id = user.organization_id if user else dataset.organization_id
 
     for idx, r in enumerate(raw_runs):
         from mlops.mlflow_tracker import log_model_run_to_mlflow, set_mlflow_champion_alias
@@ -394,7 +487,7 @@ def execute_training_sync(
 def queue_background_training(
     db: Session, *, task_type: str, dataset_id: Optional[int], user: User
 ) -> MLModelRun:
-    ds = _resolve_dataset(db, task_type, dataset_id)
+    ds = _resolve_dataset(db, task_type, dataset_id, user=user)
     job_id = uuid.uuid4().hex[:12]
     row = MLModelRun(
         job_id=job_id,
@@ -496,16 +589,18 @@ def promote_champion_model(
             )
             raise ValidationError(integrity["reason"])
 
-    current_champ = (
-        db.query(MLModelRun)
-        .filter(MLModelRun.task_type == target.task_type, MLModelRun.is_champion.is_(True))
-        .first()
+    champ_scope_q = db.query(MLModelRun).filter(
+        MLModelRun.task_type == target.task_type,
+        MLModelRun.is_champion.is_(True),
     )
+    if target.organization_id is not None:
+        champ_scope_q = champ_scope_q.filter(MLModelRun.organization_id == target.organization_id)
+    else:
+        champ_scope_q = champ_scope_q.filter(MLModelRun.organization_id.is_(None))
+    current_champ = champ_scope_q.first()
     prev_champ_id = current_champ.id if current_champ else None
 
-    db.query(MLModelRun).filter(
-        MLModelRun.task_type == target.task_type, MLModelRun.is_champion.is_(True)
-    ).update({"is_champion": False, "lifecycle_stage": "archived"})
+    champ_scope_q.update({"is_champion": False, "lifecycle_stage": "archived"})
 
     target.is_champion = True
     target.lifecycle_stage = "champion"
@@ -517,10 +612,20 @@ def promote_champion_model(
     invalidate_analytics_cache()
     db.refresh(target)
 
-    reg_name = REGISTRY_NAMES.get(target.task_type)
-    if reg_name:
+    base_reg_name = REGISTRY_NAMES.get(target.task_type)
+    if base_reg_name:
         from mlops.mlflow_tracker import set_mlflow_champion_alias
 
+        target_ds = (
+            db.query(Dataset).filter(Dataset.id == target.dataset_id).first()
+            if target.dataset_id
+            else None
+        )
+        reg_name = (
+            f"{base_reg_name}-Org-{target.organization_id}"
+            if (target_ds and not target_ds.is_synthetic and target.organization_id is not None)
+            else base_reg_name
+        )
         set_mlflow_champion_alias(reg_name, target.model_version)
 
     action_code = "MODEL_ROLLED_BACK" if is_rollback else "CHAMPION_MODEL_PROMOTED"
@@ -569,22 +674,44 @@ def _load_cached_pipeline(artifact_path: str, expected_sha256: Optional[str] = N
         return pipe
 
 
-def _load_active_churn_model(db: Session) -> MLModelRun:
-    run = (
-        db.query(MLModelRun)
-        .filter(
+def _load_active_churn_model(
+    db: Session,
+    *,
+    organization_id: Optional[int] = None,
+    only_synthetic: bool = False,
+) -> MLModelRun:
+    base_q = filter_org_scoped_query(
+        db,
+        db.query(MLModelRun).filter(
             MLModelRun.task_type == "churn_prediction",
             MLModelRun.status == "completed",
-            MLModelRun.is_champion.is_(True),
-        )
-        .order_by(MLModelRun.completed_at.desc())
-        .first()
-    ) or (
-        db.query(MLModelRun)
-        .filter(MLModelRun.task_type == "churn_prediction", MLModelRun.status == "completed")
-        .order_by(MLModelRun.completed_at.desc())
-        .first()
+        ),
+        MLModelRun,
+        organization_id=organization_id,
+        only_synthetic=only_synthetic,
     )
+    run = (
+        base_q.filter(MLModelRun.is_champion.is_(True))
+        .order_by(MLModelRun.completed_at.desc())
+        .first()
+    ) or base_q.order_by(MLModelRun.completed_at.desc()).first()
+
+    if run is None and organization_id is not None and not only_synthetic:
+        if not org_has_cleaned_private_datasets(db, organization_id, dataset_type="customer_churn"):
+            fallback_q = filter_org_scoped_query(
+                db,
+                db.query(MLModelRun).filter(
+                    MLModelRun.task_type == "churn_prediction",
+                    MLModelRun.status == "completed",
+                ),
+                MLModelRun,
+                only_synthetic=True,
+            )
+            run = (
+                fallback_q.filter(MLModelRun.is_champion.is_(True))
+                .order_by(MLModelRun.completed_at.desc())
+                .first()
+            ) or fallback_q.order_by(MLModelRun.completed_at.desc()).first()
     resolved_path: Optional[Path] = None
     if run and run.artifact_path:
         cand = Path(run.artifact_path)
@@ -640,9 +767,12 @@ def predict_churn_records(
     high_thresh: float = 0.65,
     med_thresh: float = 0.35,
     organization_id: Optional[int] = None,
+    only_synthetic: bool = False,
 ) -> List[Dict[str, Any]]:
     t0 = time.perf_counter()
-    model_run = _load_active_churn_model(db)
+    model_run = _load_active_churn_model(
+        db, organization_id=organization_id, only_synthetic=only_synthetic
+    )
     pipe = _load_cached_pipeline(model_run.artifact_path, expected_sha256=model_run.artifact_sha256)
 
     rows = []

@@ -27,10 +27,10 @@ def _build_schema(dataset_type: str) -> Any:
     if dataset_type == "retail_transactions":
         return pa.DataFrameSchema(
             {
-                "order_id": pa.Column(object, nullable=False),
-                "order_date": pa.Column(object, nullable=False),
-                "customer_id": pa.Column(object, nullable=False),
-                "product": pa.Column(object, nullable=False),
+                "order_id": pa.Column(nullable=False),
+                "order_date": pa.Column(nullable=False),
+                "customer_id": pa.Column(nullable=False),
+                "product": pa.Column(nullable=False),
                 "quantity": pa.Column(float, checks=pa.Check.ge(0), coerce=True, nullable=True),
                 "unit_price": pa.Column(float, checks=pa.Check.ge(0), coerce=True, nullable=True),
                 "revenue": pa.Column(float, checks=pa.Check.ge(0), coerce=True, nullable=True),
@@ -41,7 +41,7 @@ def _build_schema(dataset_type: str) -> Any:
     if dataset_type == "customer_churn":
         return pa.DataFrameSchema(
             {
-                "customer_id": pa.Column(object, nullable=False),
+                "customer_id": pa.Column(nullable=False),
                 "tenure_months": pa.Column(float, checks=pa.Check.ge(0), coerce=True, nullable=True),
                 "monthly_charges": pa.Column(float, checks=pa.Check.ge(0), coerce=True, nullable=True),
                 "churned": pa.Column(int, checks=pa.Check.isin([0, 1]), coerce=True, nullable=True),
@@ -52,7 +52,7 @@ def _build_schema(dataset_type: str) -> Any:
     if dataset_type == "anomaly_transactions":
         return pa.DataFrameSchema(
             {
-                "transaction_id": pa.Column(object, nullable=False),
+                "transaction_id": pa.Column(nullable=False),
                 "amount": pa.Column(float, checks=pa.Check.ge(0), coerce=True, nullable=True),
                 "quantity": pa.Column(float, checks=pa.Check.ge(0), coerce=True, nullable=True),
             },

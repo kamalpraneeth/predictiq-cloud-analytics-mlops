@@ -1,10 +1,13 @@
 """Practical SQL reporting queries on the PredictIQ Star Schema (SQLite & PostgreSQL compatible)."""
 
 from decimal import Decimal
-from typing import Any, Dict, List
+import re
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+_TENANT_KEY_RE = re.compile(r"^ORG\d+::(?:DS\d+::)?")
 
 STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
     "monthly_revenue_running_total_moving_avg": {
@@ -162,15 +165,71 @@ STAR_SCHEMA_QUERIES: Dict[str, Dict[str, str]] = {
 }
 
 
-def run_named_warehouse_query(db: Session, query_name: str) -> List[Dict[str, Any]]:
+def _scope_sql_by_dataset_ids(query_name: str, sql_str: str, dataset_ids: List[int]) -> str:
+    """Inject validated integer dataset_id filters into predefined star-schema queries."""
+    in_clause = ", ".join(str(int(x)) for x in dataset_ids)
+    if query_name == "monthly_revenue_running_total_moving_avg":
+        sql_str = sql_str.replace(
+            "INNER JOIN dim_date d2 ON f2.date_key = d2.date_key",
+            f"INNER JOIN dim_date d2 ON f2.date_key = d2.date_key WHERE f2.dataset_id IN ({in_clause})",
+        )
+        sql_str = sql_str.replace(
+            "INNER JOIN dim_date d ON f.date_key = d.date_key\n                GROUP BY d.year, d.month",
+            f"INNER JOIN dim_date d ON f.date_key = d.date_key\n                WHERE f.dataset_id IN ({in_clause})\n                GROUP BY d.year, d.month",
+        )
+        sql_str = sql_str.replace(
+            "FROM fact_sales f3 INNER JOIN dim_date d3 ON f3.date_key = d3.date_key",
+            f"FROM fact_sales f3 INNER JOIN dim_date d3 ON f3.date_key = d3.date_key WHERE f3.dataset_id IN ({in_clause})",
+        )
+    elif query_name == "regional_product_ranking":
+        sql_str = sql_str.replace(
+            "INNER JOIN dim_product p ON f.product_key = p.product_key\n            GROUP BY",
+            f"INNER JOIN dim_product p ON f.product_key = p.product_key\n            WHERE f.dataset_id IN ({in_clause})\n            GROUP BY",
+        )
+    elif query_name == "customer_ltv_and_churn_join":
+        sql_str = sql_str.replace(
+            "FROM fact_sales\n                            GROUP BY customer_key",
+            f"FROM fact_sales WHERE dataset_id IN ({in_clause})\n                            GROUP BY customer_key",
+        )
+        sql_str = sql_str.replace(
+            "LEFT JOIN fact_sales f ON c.customer_key = f.customer_key",
+            f"INNER JOIN fact_sales f ON c.customer_key = f.customer_key AND f.dataset_id IN ({in_clause})",
+        )
+    elif query_name == "customer_retention_cohorts":
+        sql_str = sql_str.replace(
+            "INNER JOIN dim_date d ON f.date_key = d.date_key\n                GROUP BY f.customer_key",
+            f"INNER JOIN dim_date d ON f.date_key = d.date_key\n                WHERE f.dataset_id IN ({in_clause})\n                GROUP BY f.customer_key",
+        )
+        sql_str = sql_str.replace(
+            "INNER JOIN first_purchase fp ON f.customer_key = fp.customer_key\n                GROUP BY",
+            f"INNER JOIN first_purchase fp ON f.customer_key = fp.customer_key\n                WHERE f.dataset_id IN ({in_clause})\n                GROUP BY",
+        )
+    return sql_str
+
+
+def run_named_warehouse_query(
+    db: Session, query_name: str, dataset_ids: Optional[List[int]] = None
+) -> List[Dict[str, Any]]:
     """Execute a safe, predefined parameterized star-schema SQL report."""
+    if dataset_ids is not None and len(dataset_ids) == 0:
+        return []
     spec = STAR_SCHEMA_QUERIES[query_name]
     sql_str = spec["sql"]
     # Clean cross-dialect monthly_revenue query (no sqlite/pg function mismatch)
     if query_name == "monthly_revenue_running_total_moving_avg":
         sql_str = sql_str.replace("PRINTF_OR_LPAD,", "(d.year * 100 + d.month) AS year_month,")
+    if dataset_ids is not None:
+        sql_str = _scope_sql_by_dataset_ids(query_name, sql_str, dataset_ids)
     rows = db.execute(text(sql_str)).mappings().all()
-    return [
-        {k: (float(v) if isinstance(v, Decimal) else v) for k, v in dict(r).items()}
-        for r in rows
-    ]
+    cleaned: List[Dict[str, Any]] = []
+    for r in rows:
+        item = {}
+        for k, v in dict(r).items():
+            if isinstance(v, Decimal):
+                item[k] = float(v)
+            elif k == "customer_id" and isinstance(v, str):
+                item[k] = _TENANT_KEY_RE.sub("", v, count=1)
+            else:
+                item[k] = v
+        cleaned.append(item)
+    return cleaned

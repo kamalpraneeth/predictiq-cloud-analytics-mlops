@@ -3,7 +3,6 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles
@@ -13,6 +12,7 @@ from app.models.ml_run import MLModelRun
 from app.models.user import User
 from app.schemas.ml import MLModelRunOut, TrainRequest
 from app.services import dataset_service, training_service
+from app.services.tenant_scope import filter_org_scoped_query, is_demo_or_viewer
 
 router = APIRouter(prefix="/training", tags=["ML Training"])
 
@@ -68,14 +68,13 @@ def list_training_runs(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[MLModelRunOut]:
-    q = db.query(MLModelRun)
-    if user.organization_id is not None:
-        q = q.filter(
-            or_(
-                MLModelRun.organization_id == user.organization_id,
-                MLModelRun.organization_id.is_(None),
-            )
-        )
+    q = filter_org_scoped_query(
+        db,
+        db.query(MLModelRun),
+        MLModelRun,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+    )
     if task_type and task_type != "All":
         q = q.filter(MLModelRun.task_type == task_type)
     return [MLModelRunOut.model_validate(r) for r in q.order_by(MLModelRun.created_at.desc()).limit(limit).all()]

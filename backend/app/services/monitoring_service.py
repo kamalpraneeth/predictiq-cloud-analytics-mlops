@@ -18,6 +18,11 @@ from app.models.setting import SystemSetting
 from app.models.user import User
 from app.models.warehouse import DimDate, DimProduct, DimRegion, FactSales
 from app.services.activity_service import record_activity
+from app.services.tenant_scope import (
+    filter_org_scoped_query,
+    is_demo_or_viewer,
+    resolve_scoped_dataset_ids,
+)
 from mlops.drift_detector import compute_psi, run_evidently_drift_check
 from mlops.governance import create_model_alert
 
@@ -51,8 +56,17 @@ def run_drift_monitoring(
     perf_summary: Optional[dict] = None
     model_run: Optional[MLModelRun] = None
 
+    org_id = user.organization_id if user else None
+    only_syn = is_demo_or_viewer(user)
+
     if task_type == "customer_churn":
-        rows = db.query(CustomerChurnRecord).order_by(CustomerChurnRecord.id.asc()).all()
+        churn_ds_ids, is_priv = resolve_scoped_dataset_ids(
+            db, organization_id=org_id, dataset_type="customer_churn", only_synthetic=only_syn, user=user
+        )
+        q = db.query(CustomerChurnRecord)
+        if churn_ds_ids is not None:
+            q = q.filter(CustomerChurnRecord.dataset_id.in_(churn_ds_ids)) if churn_ds_ids else q.filter(False)
+        rows = q.order_by(CustomerChurnRecord.id.asc()).all()
         if len(rows) < 20:
             raise ValidationError("Need at least 20 customer churn records for drift monitoring.")
         df = pd.DataFrame(
@@ -80,8 +94,17 @@ def run_drift_monitoring(
             cur_df = cur_df.drop(columns=["predicted_churn_prob"])
 
         model_run = (
-            db.query(MLModelRun)
-            .filter(MLModelRun.task_type == "churn_prediction", MLModelRun.is_champion.is_(True))
+            filter_org_scoped_query(
+                db,
+                db.query(MLModelRun).filter(
+                    MLModelRun.task_type == "churn_prediction", MLModelRun.is_champion.is_(True)
+                ),
+                MLModelRun,
+                organization_id=org_id,
+                only_synthetic=only_syn,
+                private_workspace=is_priv,
+            )
+            .order_by(MLModelRun.completed_at.desc())
             .first()
         )
         if df["predicted_churn_prob"].notna().all() and model_run and model_run.metrics_json:
@@ -104,7 +127,10 @@ def run_drift_monitoring(
             }
 
     elif task_type == "retail_transactions":
-        rows = (
+        sales_ds_ids, is_priv = resolve_scoped_dataset_ids(
+            db, organization_id=org_id, dataset_type="retail_transactions", only_synthetic=only_syn, user=user
+        )
+        q = (
             db.query(
                 FactSales.quantity,
                 FactSales.unit_price,
@@ -116,22 +142,38 @@ def run_drift_monitoring(
             .join(DimDate, FactSales.date_key == DimDate.date_key)
             .join(DimProduct, FactSales.product_key == DimProduct.product_key)
             .join(DimRegion, FactSales.region_key == DimRegion.region_key)
-            .order_by(DimDate.full_date.asc())
-            .all()
         )
+        if sales_ds_ids is not None:
+            q = q.filter(FactSales.dataset_id.in_(sales_ds_ids)) if sales_ds_ids else q.filter(False)
+        rows = q.order_by(DimDate.full_date.asc()).all()
         if len(rows) < 20:
             raise ValidationError("Need at least 20 sales records for drift monitoring.")
         df = pd.DataFrame([dict(r._mapping) for r in rows])
         mid = len(df) // 2
         ref_df, cur_df = df.iloc[:mid].copy(), df.iloc[mid:].copy()
         model_run = (
-            db.query(MLModelRun)
-            .filter(MLModelRun.task_type == "sales_forecasting", MLModelRun.is_champion.is_(True))
+            filter_org_scoped_query(
+                db,
+                db.query(MLModelRun).filter(
+                    MLModelRun.task_type == "sales_forecasting", MLModelRun.is_champion.is_(True)
+                ),
+                MLModelRun,
+                organization_id=org_id,
+                only_synthetic=only_syn,
+                private_workspace=is_priv,
+            )
+            .order_by(MLModelRun.completed_at.desc())
             .first()
         )
 
     elif task_type == "anomaly_transactions":
-        rows = db.query(AnomalyTransaction).order_by(AnomalyTransaction.id.asc()).all()
+        anom_ds_ids, is_priv = resolve_scoped_dataset_ids(
+            db, organization_id=org_id, dataset_type="anomaly_transactions", only_synthetic=only_syn, user=user
+        )
+        q = db.query(AnomalyTransaction)
+        if anom_ds_ids is not None:
+            q = q.filter(AnomalyTransaction.dataset_id.in_(anom_ds_ids)) if anom_ds_ids else q.filter(False)
+        rows = q.order_by(AnomalyTransaction.id.asc()).all()
         if len(rows) < 20:
             raise ValidationError("Need at least 20 anomaly transaction records for drift monitoring.")
         df = pd.DataFrame(
@@ -149,8 +191,17 @@ def run_drift_monitoring(
         mid = len(df) // 2
         ref_df, cur_df = df.iloc[:mid].copy(), df.iloc[mid:].copy()
         model_run = (
-            db.query(MLModelRun)
-            .filter(MLModelRun.task_type == "anomaly_detection", MLModelRun.is_champion.is_(True))
+            filter_org_scoped_query(
+                db,
+                db.query(MLModelRun).filter(
+                    MLModelRun.task_type == "anomaly_detection", MLModelRun.is_champion.is_(True)
+                ),
+                MLModelRun,
+                organization_id=org_id,
+                only_synthetic=only_syn,
+                private_workspace=is_priv,
+            )
+            .order_by(MLModelRun.completed_at.desc())
             .first()
         )
     else:
@@ -260,8 +311,15 @@ def run_concept_drift_check(
     mean_abs_residual = round(float(np.mean(residuals)), 4)
 
     champ = (
-        db.query(MLModelRun)
-        .filter(MLModelRun.task_type == task_type, MLModelRun.is_champion.is_(True))
+        filter_org_scoped_query(
+            db,
+            db.query(MLModelRun).filter(
+                MLModelRun.task_type == task_type, MLModelRun.is_champion.is_(True)
+            ),
+            MLModelRun,
+            organization_id=user.organization_id if user else None,
+            only_synthetic=is_demo_or_viewer(user),
+        )
         .order_by(MLModelRun.completed_at.desc())
         .first()
     )

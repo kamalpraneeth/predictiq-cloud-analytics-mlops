@@ -3,7 +3,6 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles
@@ -14,6 +13,7 @@ from app.models.etl_run import ETLRun
 from app.models.user import User
 from app.schemas.dataset import ETLRunOut, ETLTriggerRequest
 from app.services import dataset_service, etl_service
+from app.services.tenant_scope import filter_org_scoped_query, is_demo_or_viewer
 
 router = APIRouter(prefix="/etl", tags=["ETL Pipelines"])
 
@@ -45,16 +45,20 @@ def list_etl_runs(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[ETLRunOut]:
-    q = db.query(ETLRun)
-    if user.organization_id is not None:
-        q = q.filter(
-            or_(
-                ETLRun.organization_id == user.organization_id,
-                ETLRun.organization_id.is_(None),
-            )
-        )
+    q = filter_org_scoped_query(
+        db,
+        db.query(ETLRun),
+        ETLRun,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+    )
     runs = q.order_by(ETLRun.started_at.desc()).limit(limit).all()
-    ds_map = {d.id: d.name for d in db.query(Dataset).all()}
+    ds_ids = {r.dataset_id for r in runs if r.dataset_id is not None}
+    ds_map = (
+        {d.id: d.name for d in db.query(Dataset).filter(Dataset.id.in_(ds_ids)).all()}
+        if ds_ids
+        else {}
+    )
     items = []
     for r in runs:
         out = ETLRunOut.model_validate(r)

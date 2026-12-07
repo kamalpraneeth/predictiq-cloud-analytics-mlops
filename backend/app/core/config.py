@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     REPORTING_CUTOFF_DATE: Optional[str] = None
     TRUSTED_HOSTS: str = "*"
     SERVE_FRONTEND_SPA: bool = False
-    APP_VERSION: str = "2.0.0"
+    APP_VERSION: str = "2.0.1"
 
     # Optional Free Email Delivery (SMTP or Resend Free Tier)
     SMTP_HOST: str = ""

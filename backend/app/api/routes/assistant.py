@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles, require_scope
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.core.rate_limiter import inference_rate_limiter
 from app.models.rag import AssistantConversation, AssistantMessage, KnowledgeDocument
 from app.models.user import User
@@ -22,6 +22,11 @@ from app.schemas.ml import (
     SemanticSearchRequest,
 )
 from app.services import assistant_service, rag_service
+from app.services.tenant_scope import (
+    is_demo_or_viewer,
+    org_has_cleaned_private_datasets,
+    resolve_scoped_dataset_ids,
+)
 
 router = APIRouter(prefix="/assistant", tags=["Generative AI & RAG"])
 
@@ -192,12 +197,14 @@ def semantic_search(
     user: User = Depends(require_scope("assistant:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    only_syn = user.email == "demo@predictiq.ai" or user.role == "viewer"
+    only_syn = is_demo_or_viewer(user)
+    exclude_syn = (not only_syn) and org_has_cleaned_private_datasets(db, user.organization_id)
     chunks, backend = rag_service.retrieve_relevant_chunks(
         db,
         query=payload.query,
         organization_id=user.organization_id,
         only_synthetic=only_syn,
+        exclude_synthetic=exclude_syn,
         top_k=payload.top_k,
         ollama_cfg=assistant_service._get_ollama_config(db),
     )
@@ -214,10 +221,34 @@ def run_nl2sql(
     _enforce_assistant_rate_limit(request, user, "nl2sql")
     if rag_service.detect_prompt_injection(payload.question):
         raise ValidationError("Security policy blocked unsafe input in NL2SQL request.")
+    only_syn = is_demo_or_viewer(user)
+    sales_ds_ids, is_private = resolve_scoped_dataset_ids(
+        db, organization_id=user.organization_id, dataset_type="retail_transactions", only_synthetic=only_syn, user=user
+    )
+    churn_ds_ids, _ = resolve_scoped_dataset_ids(
+        db, organization_id=user.organization_id, dataset_type="customer_churn", only_synthetic=only_syn, user=user
+    )
+    anom_ds_ids, _ = resolve_scoped_dataset_ids(
+        db, organization_id=user.organization_id, dataset_type="anomaly_transactions", only_synthetic=only_syn, user=user
+    )
     sql = payload.custom_sql
+    if sql:
+        rag_service.validate_readonly_sql(sql)
+        if is_private or only_syn:
+            raise ForbiddenError(
+                "Custom raw SQL is disabled in tenant-isolated and demo sessions; "
+                "use natural-language analytics questions."
+            )
     if not sql:
-        sql = rag_service.plan_deterministic_readonly_sql(payload.question)
-        if not sql:
+        sql = rag_service.plan_deterministic_readonly_sql(
+            payload.question,
+            sales_dataset_ids=sales_ds_ids,
+            churn_dataset_ids=churn_ds_ids,
+            anomaly_dataset_ids=anom_ds_ids,
+            organization_id=user.organization_id,
+            private_workspace=is_private,
+        )
+        if not sql and not is_private and not only_syn:
             llm, _ = assistant_service._select_active_llm(db, use_ollama=True)
             sql = assistant_service._generate_llm_nl2sql(llm, payload.question) if llm else None
     if not sql:

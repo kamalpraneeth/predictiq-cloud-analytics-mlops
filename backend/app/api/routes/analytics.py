@@ -15,6 +15,7 @@ from app.models.activity_log import ActivityLog
 from app.models.user import User
 from app.schemas.common import ActivityLogOut, PaginatedResponse
 from app.services import analytics_service
+from app.services.tenant_scope import is_demo_or_viewer, resolve_scoped_dataset_ids
 
 router = APIRouter(prefix="/analytics", tags=["Business Intelligence"])
 
@@ -29,7 +30,8 @@ def executive_dashboard(
     product: Optional[str] = Query(default=None),
     customer_segment: Optional[str] = Query(default=None),
     subscription_type: Optional[str] = Query(default=None),
-    _user: User = Depends(require_scope("analytics:read")),
+    dataset_id: Optional[int] = Query(default=None),
+    user: User = Depends(require_scope("analytics:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     return analytics_service.get_executive_dashboard(
@@ -42,6 +44,10 @@ def executive_dashboard(
         product=product,
         customer_segment=customer_segment,
         subscription_type=subscription_type,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+        dataset_id=dataset_id,
+        user=user,
     )
 
 
@@ -53,7 +59,8 @@ def sales_analytics(
     region: Optional[str] = Query(default=None),
     category: Optional[str] = Query(default=None),
     product: Optional[str] = Query(default=None),
-    _user: User = Depends(get_current_user),
+    dataset_id: Optional[int] = Query(default=None),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     return analytics_service.get_sales_analytics(
@@ -64,6 +71,10 @@ def sales_analytics(
         region=region,
         category=category,
         product=product,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+        dataset_id=dataset_id,
+        user=user,
     )
 
 
@@ -72,7 +83,8 @@ def customer_analytics(
     region: Optional[str] = Query(default=None),
     customer_segment: Optional[str] = Query(default=None),
     subscription_type: Optional[str] = Query(default=None),
-    _user: User = Depends(get_current_user),
+    dataset_id: Optional[int] = Query(default=None),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     return analytics_service.get_customer_analytics(
@@ -80,21 +92,34 @@ def customer_analytics(
         region=region,
         customer_segment=customer_segment,
         subscription_type=subscription_type,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+        dataset_id=dataset_id,
+        user=user,
     )
 
 
 @router.get("/warehouse-queries/{query_name}")
 def run_warehouse_sql_report(
     query_name: str,
-    _user: User = Depends(get_current_user),
+    dataset_id: Optional[int] = Query(default=None),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     if query_name not in STAR_SCHEMA_QUERIES:
         raise NotFoundError(f"Unknown warehouse report query '{query_name}'.")
+    sales_ds_ids, _ = resolve_scoped_dataset_ids(
+        db,
+        organization_id=user.organization_id,
+        dataset_type="retail_transactions" if dataset_id is None else None,
+        dataset_id=dataset_id,
+        only_synthetic=is_demo_or_viewer(user),
+        user=user,
+    )
     return {
         "query_name": query_name,
         "title": STAR_SCHEMA_QUERIES[query_name]["title"],
-        "rows": run_named_warehouse_query(db, query_name),
+        "rows": run_named_warehouse_query(db, query_name, dataset_ids=sales_ds_ids),
     }
 
 

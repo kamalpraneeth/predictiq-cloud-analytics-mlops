@@ -82,14 +82,17 @@ def read_dataframe_from_bytes(data: bytes, file_format: str) -> pd.DataFrame:
 
 
 def _compute_version_and_parent(
-    db: Session, name: str, dataset_type: str
+    db: Session,
+    name: str,
+    dataset_type: str,
+    organization_id: Optional[int] = None,
 ) -> Tuple[str, Optional[int]]:
-    existing = (
-        db.query(Dataset)
-        .filter(Dataset.name == name, Dataset.dataset_type == dataset_type)
-        .order_by(Dataset.id.desc())
-        .all()
-    )
+    q = db.query(Dataset).filter(Dataset.name == name, Dataset.dataset_type == dataset_type)
+    if organization_id is not None:
+        q = q.filter(Dataset.organization_id == organization_id)
+    else:
+        q = q.filter(Dataset.organization_id.is_(None))
+    existing = q.order_by(Dataset.id.desc()).all()
     if not existing:
         return "v1", None
     latest = existing[0]
@@ -118,7 +121,9 @@ def _persist_raw_dataset(
 
     content_hash = hashlib.sha256(raw_bytes).hexdigest()
     quality_report = evaluate_data_quality(df, dataset_type=dataset_type)
-    version, parent_id = _compute_version_and_parent(db, name, dataset_type)
+    version, parent_id = _compute_version_and_parent(
+        db, name, dataset_type, organization_id=user.organization_id if user else None
+    )
 
     storage = get_storage_adapter()
     prefix = "synthetic" if is_synthetic else "raw"
@@ -473,6 +478,15 @@ def export_cleaned_dataset_bytes(
 
 
 def delete_dataset(db: Session, dataset_id: int, user: User) -> None:
+    from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
+    from app.models.etl_run import ETLRun
+    from app.models.ml_run import MLModelRun
+    from app.models.mlops_governance import FeatureSetVersion, InferenceLog, ModelAlert
+    from app.models.monitoring import MonitoringReport
+    from app.models.prediction import PredictionResult
+    from app.models.warehouse import FactSales
+    from app.services.analytics_service import invalidate_analytics_cache
+
     ds = get_dataset_or_404(db, dataset_id)
     assert_tenant_storage_key_access(user.organization_id, ds.raw_storage_key)
     storage = get_storage_adapter()
@@ -481,8 +495,42 @@ def delete_dataset(db: Session, dataset_id: int, user: User) -> None:
         assert_tenant_storage_key_access(user.organization_id, ds.cleaned_storage_key)
         storage.delete(ds.cleaned_storage_key)
     name = ds.name
+
+    # Explicitly cascade-delete operational warehouse & ML records (safe across SQLite & Postgres)
+    db.query(FactSales).filter(FactSales.dataset_id == dataset_id).delete(synchronize_session=False)
+    db.query(CustomerChurnRecord).filter(CustomerChurnRecord.dataset_id == dataset_id).delete(
+        synchronize_session=False
+    )
+    db.query(AnomalyTransaction).filter(AnomalyTransaction.dataset_id == dataset_id).delete(
+        synchronize_session=False
+    )
+    db.query(PredictionResult).filter(PredictionResult.dataset_id == dataset_id).delete(
+        synchronize_session=False
+    )
+    db.query(ETLRun).filter(ETLRun.dataset_id == dataset_id).delete(synchronize_session=False)
+    db.query(FeatureSetVersion).filter(FeatureSetVersion.dataset_id == dataset_id).delete(
+        synchronize_session=False
+    )
+    run_ids = [
+        int(r[0]) for r in db.query(MLModelRun.id).filter(MLModelRun.dataset_id == dataset_id).all()
+    ]
+    if run_ids:
+        db.query(InferenceLog).filter(InferenceLog.model_run_id.in_(run_ids)).update(
+            {"model_run_id": None}, synchronize_session=False
+        )
+        db.query(ModelAlert).filter(ModelAlert.model_run_id.in_(run_ids)).update(
+            {"model_run_id": None}, synchronize_session=False
+        )
+        db.query(MonitoringReport).filter(MonitoringReport.model_run_id.in_(run_ids)).update(
+            {"model_run_id": None}, synchronize_session=False
+        )
+        db.query(MLModelRun).filter(MLModelRun.id.in_(run_ids)).delete(synchronize_session=False)
+    db.query(Dataset).filter(Dataset.parent_dataset_id == dataset_id).update(
+        {"parent_dataset_id": None}, synchronize_session=False
+    )
     db.delete(ds)
     db.commit()
+    invalidate_analytics_cache()
     record_activity(
         db,
         action="DATASET_DELETED",

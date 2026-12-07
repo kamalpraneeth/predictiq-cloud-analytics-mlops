@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles, require_scope
@@ -21,6 +20,7 @@ from app.schemas.ml import (
     MonitoringRunRequest,
 )
 from app.services import monitoring_service
+from app.services.tenant_scope import filter_org_scoped_query, is_demo_or_viewer
 
 router = APIRouter(prefix="/monitoring", tags=["Model Monitoring & Alerts"])
 
@@ -61,14 +61,13 @@ def list_monitoring_reports(
     user: User = Depends(require_scope("monitoring:read")),
     db: Session = Depends(get_db),
 ) -> List[MonitoringReportOut]:
-    q = db.query(MonitoringReport)
-    if user.organization_id is not None:
-        q = q.filter(
-            or_(
-                MonitoringReport.organization_id == user.organization_id,
-                MonitoringReport.organization_id.is_(None),
-            )
-        )
+    q = filter_org_scoped_query(
+        db,
+        db.query(MonitoringReport),
+        MonitoringReport,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+    )
     reports = q.order_by(MonitoringReport.created_at.desc()).limit(limit).all()
     return [MonitoringReportOut.model_validate(r) for r in reports]
 
@@ -95,14 +94,13 @@ def list_model_alerts(
     user: User = Depends(require_scope("monitoring:read")),
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
-    q = db.query(ModelAlert)
-    if user.organization_id is not None:
-        q = q.filter(
-            or_(
-                ModelAlert.organization_id == user.organization_id,
-                ModelAlert.organization_id.is_(None),
-            )
-        )
+    q = filter_org_scoped_query(
+        db,
+        db.query(ModelAlert),
+        ModelAlert,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+    )
     if status_filter and status_filter != "all":
         q = q.filter(ModelAlert.status == status_filter)
     rows = q.order_by(ModelAlert.created_at.desc()).limit(limit).all()
@@ -159,14 +157,13 @@ def get_inference_telemetry(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    q = db.query(InferenceLog)
-    if user.organization_id is not None:
-        q = q.filter(
-            or_(
-                InferenceLog.organization_id == user.organization_id,
-                InferenceLog.organization_id.is_(None),
-            )
-        )
+    q = filter_org_scoped_query(
+        db,
+        db.query(InferenceLog),
+        InferenceLog,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+    )
     logs = q.order_by(InferenceLog.created_at.desc()).limit(limit).all()
     latencies = [float(x.latency_ms) for x in logs]
     skew_count = sum(1 for x in logs if x.skew_detected)

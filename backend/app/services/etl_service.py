@@ -24,6 +24,7 @@ from app.models.warehouse import (
 )
 from app.services.activity_service import record_activity
 from app.services.dataset_service import get_dataset_or_404, load_dataset_dataframe
+from app.services.tenant_scope import make_tenant_key
 from data_engineering.etl import run_etl_pipeline
 
 MONTH_NAMES = [
@@ -43,6 +44,7 @@ def _load_star_schema_sales(
     cleaned_df: pd.DataFrame,
     is_synthetic: bool,
     load_mode: str,
+    organization_id: Optional[int] = None,
 ) -> int:
     """Idempotently load retail transactions into dim_* and fact_sales tables."""
     required = {"order_id", "order_date", "customer_id", "product", "revenue"}
@@ -95,17 +97,18 @@ def _load_star_schema_sales(
             db.flush()
             region_map[reg] = obj.region_key
 
-    # Upsert DimProduct
+    # Upsert DimProduct (namespaced by organization for non-synthetic uploads to avoid collisions)
     product_map: Dict[str, int] = {
         p.product_id: p.product_key for p in db.query(DimProduct).all()
     }
     for _, row in cleaned_df.drop_duplicates(subset=["product"]).iterrows():
         raw_pid = row.get("product_id")
-        pid = (
+        base_pid = (
             str(raw_pid)
             if pd.notna(raw_pid) and str(raw_pid).strip()
             else f"PRD-{hashlib.sha256(str(row['product']).encode('utf-8')).hexdigest()[:8].upper()}"
         )
+        pid = make_tenant_key(organization_id, base_pid, is_synthetic=is_synthetic)
         if pid not in product_map:
             obj = DimProduct(
                 product_id=pid,
@@ -120,13 +123,13 @@ def _load_star_schema_sales(
             db.flush()
             product_map[pid] = obj.product_key
 
-    # Upsert DimCustomer (batched flush for WAN PostgreSQL performance)
+    # Upsert DimCustomer (namespaced by organization for non-synthetic uploads)
     customer_map: Dict[str, int] = {
         c.customer_id: c.customer_key for c in db.query(DimCustomer).all()
     }
     new_customers = []
     for _, row in cleaned_df.drop_duplicates(subset=["customer_id"]).iterrows():
-        cid = str(row["customer_id"])
+        cid = make_tenant_key(organization_id, str(row["customer_id"]), is_synthetic=is_synthetic)
         reg = str(row.get("region", "Global"))
         if cid not in customer_map:
             new_customers.append(
@@ -136,27 +139,35 @@ def _load_star_schema_sales(
                     is_synthetic=is_synthetic,
                 )
             )
+            customer_map[cid] = -1
     if new_customers:
         db.add_all(new_customers)
         db.flush()
         for obj in new_customers:
             customer_map[obj.customer_id] = obj.customer_key
 
-    # Incremental check against existing order_ids
+    # Incremental check against existing order_ids (namespaced per org & dataset for tenant uploads)
     existing_orders = {r[0] for r in db.query(FactSales.order_id).all()}
     new_facts = []
     for _, row in cleaned_df.iterrows():
-        oid = str(row["order_id"])
+        oid = make_tenant_key(
+            organization_id,
+            str(row["order_id"]),
+            is_synthetic=is_synthetic,
+            dataset_id=dataset_id,
+        )
         if oid in existing_orders:
             continue
         existing_orders.add(oid)
         d = pd.to_datetime(row["order_date"]).date()
         raw_pid = row.get("product_id")
-        pid = (
+        base_pid = (
             str(raw_pid)
             if pd.notna(raw_pid) and str(raw_pid).strip()
             else f"PRD-{hashlib.sha256(str(row['product']).encode('utf-8')).hexdigest()[:8].upper()}"
         )
+        pid = make_tenant_key(organization_id, base_pid, is_synthetic=is_synthetic)
+        cid = make_tenant_key(organization_id, str(row["customer_id"]), is_synthetic=is_synthetic)
         reg = str(row.get("region", "Global"))
         has_cost = "cost" in cleaned_df.columns and pd.notna(row.get("cost"))
         has_profit = "profit" in cleaned_df.columns and pd.notna(row.get("profit"))
@@ -165,7 +176,7 @@ def _load_star_schema_sales(
                 dataset_id=dataset_id,
                 order_id=oid,
                 date_key=_date_key(d),
-                customer_key=customer_map[str(row["customer_id"])],
+                customer_key=customer_map[cid],
                 product_key=product_map[pid],
                 region_key=region_map[reg],
                 quantity=int(row.get("quantity", 1)),
@@ -192,9 +203,12 @@ def _persist_operational_tables(
     cleaned_df: pd.DataFrame,
     is_synthetic: bool,
     load_mode: str,
+    organization_id: Optional[int] = None,
 ) -> int:
     if dataset_type == "retail_transactions":
-        return _load_star_schema_sales(db, dataset_id, cleaned_df, is_synthetic, load_mode)
+        return _load_star_schema_sales(
+            db, dataset_id, cleaned_df, is_synthetic, load_mode, organization_id=organization_id
+        )
 
     if dataset_type == "customer_churn":
         required = {"customer_id", "tenure_months", "monthly_charges", "churned"}
@@ -211,7 +225,9 @@ def _persist_operational_tables(
         new_rows = []
         new_dim_customers = []
         for _, r in cleaned_df.iterrows():
-            cid = str(r["customer_id"])
+            cid = make_tenant_key(
+                organization_id, str(r["customer_id"]), is_synthetic=is_synthetic
+            )
             if cid in existing:
                 continue
             existing.add(cid)
@@ -276,7 +292,12 @@ def _persist_operational_tables(
         existing = {r[0] for r in db.query(AnomalyTransaction.transaction_id).all()}
         new_rows = []
         for _, r in cleaned_df.iterrows():
-            tid = str(r["transaction_id"])
+            tid = make_tenant_key(
+                organization_id,
+                str(r["transaction_id"]),
+                is_synthetic=is_synthetic,
+                dataset_id=dataset_id,
+            )
             if tid in existing:
                 continue
             existing.add(tid)
@@ -360,6 +381,7 @@ def execute_etl_for_dataset(
                 cleaned_df=cleaned_df,
                 is_synthetic=dataset.is_synthetic,
                 load_mode=load_mode,
+                organization_id=dataset.organization_id,
             )
 
             dataset.cleaned_storage_key = cleaned_key

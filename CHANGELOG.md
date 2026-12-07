@@ -2,6 +2,19 @@
 
 All notable changes to **PredictIQ – Enterprise Predictive Analytics & Cloud Intelligence Platform** are documented in this file.
 
+## [2.0.1] - 2026-12-07
+
+### Multi-Tenant User-Owned Dataset Analytics & Optimized README Visual Evidence (`v2.0.1`)
+- **Unified Multi-Tenant Private Workspace Scoping (`backend/app/services/tenant_scope.py`):**
+  - Eliminated global synthetic data bleed and cross-organization collisions across Executive/Sales/Customer BI dashboards, Star Schema SQL warehouse queries (`analytics/sql_warehouse_queries.py`), dropdown filter options, analytics TTL cache keys, recent activities, ML training/predictions/champion promotion, Evidently drift monitoring, AI Assistant/RAG/NL2SQL, and PDF/CSV/Excel/JSON/Power BI bundle exports.
+  - Added organization-scoped natural-key namespacing (`ORG<id>::[DS<id>::]`) in `etl_service.py` with automatic prefix stripping on reads/exports so independent organizations uploading overlapping IDs (`ORD-1001`, `CUST-001`, `PRD-01`, `TXN-001`) and identical dataset names never collide or overwrite each other while keeping existing `[SYNTHETIC DEMO]` schemas and Power BI relationships untouched.
+  - Hardened `data_engineering/validation.py` and `data_engineering/etl.py` for native Excel date cells (`datetime64`), integer IDs, automatic `profit = revenue - cost` computation when `cost` is present, and explicit boolean/`Yes`/`No` parsing for `auto_pay` and `churned`.
+  - Upgraded `dataset_service.delete_dataset()` and `auth_service.delete_organization_and_data()` to explicitly cascade-delete linked operational warehouse/ML records (`fact_sales`, `customer_churn_records`, `anomaly_transactions`, `prediction_results`, `etl_runs`, `feature_set_versions`, `ml_model_runs`) and invalidate the analytics cache immediately; converted insufficient-row ML training `ValueError`s into clean `422 ValidationError` responses; isolated private tenant MLflow model registration names (`PredictIQ-<Task>-Org-<id>`) so public demo `@champion` aliases are never overwritten.
+  - Verified end-to-end across two independent authenticated organizations (`CSV`, `Excel .xlsx`, `JSON`) in `tests/test_user_owned_datasets_e2e.py` and documented supported upload formats, schemas, aliases, and limitations in `docs/USER_DATASET_GUIDE.md`.
+- **Optimized `README.md` Visual Evidence (`20` Genuine Captures, `2.98 MB` Total Payload):**
+  - Updated `README.md` with `20` genuine screenshots (`< 5 MB` cap) covering Login & Executive Dashboard, Sales & Customer Analytics, User-Owned Dataset Upload/ETL & Tenant-Scoped Executive Dashboard (`user_dataset_upload_etl.png`, `user_dataset_executive_dashboard.png`), Churn + SHAP, Forecasting, Segmentation, Anomaly Detection, all `5` Microsoft Power BI Desktop dashboards, GenAI/RAG, MLflow Model Registry, live Render + Neon System Health (`deployed_15_system_health_render_neon.png`), GitHub Actions CI/CD (`ci_github_actions_green.png`), and Docker/Kubernetes (`kind` + Calico + HPA)/Terraform LocalStack/Ollama/Prometheus+Alertmanager+Grafana CI verification (`ci_k8s_docker_terraform_jobs.png`).
+  - Added sanitized Phase 18 real AWS Terraform apply/destroy & verification log evidence without recreating AWS resources, and linked supplementary captures and raw JSON evidence in `docs/VISUAL_EVIDENCE_INDEX.md`.
+
 ## [2.0.0] - 2026-12-06
 
 ### Final Release Polish & Verification (`v2.0.0`)

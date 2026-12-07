@@ -789,14 +789,46 @@ def delete_organization_and_data(
     if actor.organization_id != org.id or actor.role != "admin":
         raise ForbiddenError("Only an administrator of this organization can delete workspace data.")
 
+    from app.models.analytics_record import AnomalyTransaction, CustomerChurnRecord
+    from app.models.etl_run import ETLRun
+    from app.models.mlops_governance import FeatureSetVersion, InferenceLog, ModelAlert
+    from app.models.prediction import PredictionResult
+    from app.models.warehouse import FactSales
+    from app.services.analytics_service import invalidate_analytics_cache
+
     storage = get_storage_adapter()
     datasets = db.query(Dataset).filter(Dataset.organization_id == org.id).all()
+    ds_ids = [d.id for d in datasets]
+    if ds_ids:
+        db.query(FactSales).filter(FactSales.dataset_id.in_(ds_ids)).delete(synchronize_session=False)
+        db.query(CustomerChurnRecord).filter(CustomerChurnRecord.dataset_id.in_(ds_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(AnomalyTransaction).filter(AnomalyTransaction.dataset_id.in_(ds_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(PredictionResult).filter(PredictionResult.dataset_id.in_(ds_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(ETLRun).filter(ETLRun.dataset_id.in_(ds_ids)).delete(synchronize_session=False)
+        db.query(FeatureSetVersion).filter(FeatureSetVersion.dataset_id.in_(ds_ids)).delete(
+            synchronize_session=False
+        )
     for ds in datasets:
         storage.delete(ds.raw_storage_key)
         if ds.cleaned_storage_key:
             storage.delete(ds.cleaned_storage_key)
         db.delete(ds)
 
+    db.query(PredictionResult).filter(PredictionResult.organization_id == org.id).delete(
+        synchronize_session=False
+    )
+    db.query(ETLRun).filter(ETLRun.organization_id == org.id).delete(synchronize_session=False)
+    db.query(InferenceLog).filter(InferenceLog.organization_id == org.id).delete(synchronize_session=False)
+    db.query(ModelAlert).filter(ModelAlert.organization_id == org.id).delete(synchronize_session=False)
+    db.query(FeatureSetVersion).filter(FeatureSetVersion.organization_id == org.id).delete(
+        synchronize_session=False
+    )
     deleted_docs = db.query(KnowledgeDocument).filter(KnowledgeDocument.organization_id == org.id).delete()
     deleted_convs = db.query(AssistantConversation).filter(AssistantConversation.organization_id == org.id).delete()
     deleted_runs = db.query(MLModelRun).filter(MLModelRun.organization_id == org.id).delete()
@@ -807,6 +839,7 @@ def delete_organization_and_data(
     org_name = org.name
     db.delete(org)
     db.commit()
+    invalidate_analytics_cache()
 
     record_activity(
         db,

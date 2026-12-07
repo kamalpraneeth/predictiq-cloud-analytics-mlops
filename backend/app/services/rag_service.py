@@ -15,6 +15,7 @@ from app.core.logging import get_logger
 from app.models.rag import DocumentChunk, KnowledgeDocument
 from app.models.user import User
 from app.services.llm_provider import EMBEDDING_DIM, cosine_similarity, get_llm_providers
+from app.services.tenant_scope import strip_tenant_key_prefix
 
 logger = get_logger("predictiq.rag")
 
@@ -275,6 +276,7 @@ def retrieve_relevant_chunks(
     query: str,
     organization_id: Optional[int],
     only_synthetic: bool = False,
+    exclude_synthetic: bool = False,
     top_k: int = 5,
     ollama_cfg: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[Dict[str, Any]], str]:
@@ -289,6 +291,7 @@ def retrieve_relevant_chunks(
                 "qvec": _format_pgvector_literal(q_vec),
                 "org_id": organization_id,
                 "only_synthetic": bool(only_synthetic),
+                "exclude_synthetic": bool(exclude_synthetic),
                 "k": int(top_k),
             }
             pgvector_sql = text(
@@ -297,8 +300,9 @@ def retrieve_relevant_chunks(
                 "FROM document_chunks c JOIN knowledge_documents d ON d.id = c.document_id "
                 "WHERE c.embedding_vec IS NOT NULL "
                 "AND (CAST(:org_id AS INTEGER) IS NULL OR c.organization_id = CAST(:org_id AS INTEGER) "
-                "     OR (c.organization_id IS NULL AND d.is_synthetic = TRUE)) "
+                "     OR (CAST(:exclude_synthetic AS BOOLEAN) = FALSE AND c.organization_id IS NULL AND d.is_synthetic = TRUE)) "
                 "AND (CAST(:only_synthetic AS BOOLEAN) = FALSE OR d.is_synthetic = TRUE) "
+                "AND (CAST(:exclude_synthetic AS BOOLEAN) = FALSE OR d.is_synthetic = FALSE) "
                 "ORDER BY c.embedding_vec <=> CAST(:qvec AS vector) LIMIT :k"
             )
             rows = db.execute(pgvector_sql, params).mappings().all()
@@ -327,12 +331,18 @@ def retrieve_relevant_chunks(
         KnowledgeDocument, DocumentChunk.document_id == KnowledgeDocument.id
     )
     if organization_id is not None:
-        q_chunks = q_chunks.filter(
-            or_(
+        if exclude_synthetic:
+            q_chunks = q_chunks.filter(
                 DocumentChunk.organization_id == organization_id,
-                DocumentChunk.organization_id.is_(None) & KnowledgeDocument.is_synthetic.is_(True),
+                KnowledgeDocument.is_synthetic.is_(False),
             )
-        )
+        else:
+            q_chunks = q_chunks.filter(
+                or_(
+                    DocumentChunk.organization_id == organization_id,
+                    DocumentChunk.organization_id.is_(None) & KnowledgeDocument.is_synthetic.is_(True),
+                )
+            )
     if only_synthetic:
         q_chunks = q_chunks.filter(KnowledgeDocument.is_synthetic.is_(True))
 
@@ -387,53 +397,106 @@ def validate_readonly_sql(sql: str) -> str:
     return cleaned
 
 
-def plan_deterministic_readonly_sql(question: str) -> Optional[str]:
-    """Generate a safe read-only analytical SQL query matching the user's BI question."""
+_DETERMINISTIC_SQL_TEMPLATES: Dict[str, str] = {
+    "region": (
+        "SELECT r.region_name AS region, ROUND(SUM(f.revenue), 2) AS total_revenue, "
+        "ROUND(SUM(f.profit), 2) AS total_profit, COUNT(DISTINCT f.order_id) AS orders "
+        "FROM fact_sales f JOIN dim_region r ON f.region_key = r.region_key __SCOPE__"
+        "GROUP BY r.region_name ORDER BY total_revenue DESC LIMIT 10"
+    ),
+    "product": (
+        "SELECT p.product_name, p.category, ROUND(SUM(f.revenue), 2) AS total_revenue, "
+        "ROUND(SUM(f.profit), 2) AS total_profit "
+        "FROM fact_sales f JOIN dim_product p ON f.product_key = p.product_key __SCOPE__"
+        "GROUP BY p.product_name, p.category ORDER BY total_profit DESC LIMIT 10"
+    ),
+    "churn": (
+        "SELECT contract_type, COUNT(*) AS customers, "
+        "SUM(CASE WHEN risk_tier = 'High' THEN 1 ELSE 0 END) AS high_risk_count, "
+        "ROUND(AVG(monthly_charges), 2) AS avg_monthly_charges "
+        "FROM customer_churn_records __SCOPE__GROUP BY contract_type ORDER BY high_risk_count DESC LIMIT 10"
+    ),
+    "anomaly": (
+        "SELECT transaction_id, category, region, ROUND(amount, 2) AS amount, "
+        "ROUND(anomaly_score, 4) AS anomaly_score "
+        "FROM anomaly_transactions WHERE is_anomaly = TRUE __SCOPE__ORDER BY anomaly_score DESC LIMIT 10"
+    ),
+    "model": (
+        "SELECT task_type, algorithm, primary_metric_name, primary_metric_value, model_version, is_champion "
+        "FROM ml_model_runs __SCOPE__ORDER BY is_champion DESC, id DESC LIMIT 12"
+    ),
+    "drift": (
+        "SELECT task_type, dataset_drift_detected, drift_share, avg_psi, retraining_recommended "
+        "FROM monitoring_reports __SCOPE__ORDER BY id DESC LIMIT 5"
+    ),
+    "monthly": (
+        "SELECT d.year, d.month, ROUND(SUM(f.revenue), 2) AS monthly_revenue, "
+        "COUNT(DISTINCT f.order_id) AS orders "
+        "FROM fact_sales f JOIN dim_date d ON f.date_key = d.date_key __SCOPE__"
+        "GROUP BY d.year, d.month ORDER BY d.year DESC, d.month DESC LIMIT 12"
+    ),
+}
+
+
+def plan_deterministic_readonly_sql(
+    question: str,
+    *,
+    sales_dataset_ids: Optional[List[int]] = None,
+    churn_dataset_ids: Optional[List[int]] = None,
+    anomaly_dataset_ids: Optional[List[int]] = None,
+    organization_id: Optional[int] = None,
+    private_workspace: bool = False,
+) -> Optional[str]:
+    """Generate a safe, tenant-scoped read-only analytical SQL query matching the user's BI question."""
     q = question.lower()
+
+    def _ds_where(ids: Optional[List[int]], alias_prefix: str = "") -> Optional[str]:
+        if ids is None:
+            return ""
+        if len(ids) == 0:
+            return None
+        in_list = ", ".join(str(int(x)) for x in ids)
+        return "WHERE " + alias_prefix + "dataset_id IN (" + in_list + ") "
+
+    def _org_where(extra_cond: Optional[str] = None) -> str:
+        conds: List[str] = []
+        if extra_cond:
+            conds.append(extra_cond)
+        if organization_id is not None:
+            org_int = str(int(organization_id))
+            if private_workspace:
+                conds.append("organization_id = " + org_int)
+            else:
+                conds.append("(organization_id = " + org_int + " OR organization_id IS NULL)")
+        return ("WHERE " + " AND ".join(conds) + " ") if conds else ""
+
     if any(k in q for k in ("region", "geography", "highest revenue", "regional")):
-        return (
-            "SELECT r.region_name AS region, ROUND(SUM(f.revenue), 2) AS total_revenue, "
-            "ROUND(SUM(f.profit), 2) AS total_profit, COUNT(DISTINCT f.order_id) AS orders "
-            "FROM fact_sales f JOIN dim_region r ON f.region_key = r.region_key "
-            "GROUP BY r.region_name ORDER BY total_revenue DESC LIMIT 10"
-        )
+        wh = _ds_where(sales_dataset_ids, "f.")
+        return None if wh is None else _DETERMINISTIC_SQL_TEMPLATES["region"].replace("__SCOPE__", wh)
     if any(k in q for k in ("product", "profit", "top selling", "category")):
-        return (
-            "SELECT p.product_name, p.category, ROUND(SUM(f.revenue), 2) AS total_revenue, "
-            "ROUND(SUM(f.profit), 2) AS total_profit "
-            "FROM fact_sales f JOIN dim_product p ON f.product_key = p.product_key "
-            "GROUP BY p.product_name, p.category ORDER BY total_profit DESC LIMIT 10"
-        )
+        wh = _ds_where(sales_dataset_ids, "f.")
+        return None if wh is None else _DETERMINISTIC_SQL_TEMPLATES["product"].replace("__SCOPE__", wh)
     if any(k in q for k in ("churn", "retention", "contract", "risk")):
-        return (
-            "SELECT contract_type, COUNT(*) AS customers, "
-            "SUM(CASE WHEN risk_tier = 'High' THEN 1 ELSE 0 END) AS high_risk_count, "
-            "ROUND(AVG(monthly_charges), 2) AS avg_monthly_charges "
-            "FROM customer_churn_records GROUP BY contract_type ORDER BY high_risk_count DESC LIMIT 10"
-        )
+        wh = _ds_where(churn_dataset_ids)
+        return None if wh is None else _DETERMINISTIC_SQL_TEMPLATES["churn"].replace("__SCOPE__", wh)
     if any(k in q for k in ("anomal", "outlier", "unusual")):
-        return (
-            "SELECT transaction_id, category, region, ROUND(amount, 2) AS amount, "
-            "ROUND(anomaly_score, 4) AS anomaly_score "
-            "FROM anomaly_transactions WHERE is_anomaly = TRUE ORDER BY anomaly_score DESC LIMIT 10"
+        if anomaly_dataset_ids is not None and len(anomaly_dataset_ids) == 0:
+            return None
+        ds_and = (
+            "AND dataset_id IN (" + ", ".join(str(int(x)) for x in anomaly_dataset_ids) + ") "
+            if anomaly_dataset_ids is not None
+            else ""
         )
+        return _DETERMINISTIC_SQL_TEMPLATES["anomaly"].replace("__SCOPE__", ds_and)
     if any(k in q for k in ("model", "champion", "best", "accuracy", "roc", "rmse")):
-        return (
-            "SELECT task_type, algorithm, primary_metric_name, primary_metric_value, model_version, is_champion "
-            "FROM ml_model_runs WHERE status = 'completed' ORDER BY is_champion DESC, id DESC LIMIT 12"
-        )
+        wh = _org_where("status = 'completed'")
+        return _DETERMINISTIC_SQL_TEMPLATES["model"].replace("__SCOPE__", wh)
     if any(k in q for k in ("drift", "monitoring", "psi")):
-        return (
-            "SELECT task_type, dataset_drift_detected, drift_share, avg_psi, retraining_recommended "
-            "FROM monitoring_reports ORDER BY id DESC LIMIT 5"
-        )
+        wh = _org_where()
+        return _DETERMINISTIC_SQL_TEMPLATES["drift"].replace("__SCOPE__", wh)
     if any(k in q for k in ("monthly", "trend", "revenue", "sales", "summary", "kpi", "total")):
-        return (
-            "SELECT d.year, d.month, ROUND(SUM(f.revenue), 2) AS monthly_revenue, "
-            "COUNT(DISTINCT f.order_id) AS orders "
-            "FROM fact_sales f JOIN dim_date d ON f.date_key = d.date_key "
-            "GROUP BY d.year, d.month ORDER BY d.year DESC, d.month DESC LIMIT 12"
-        )
+        wh = _ds_where(sales_dataset_ids, "f.")
+        return None if wh is None else _DETERMINISTIC_SQL_TEMPLATES["monthly"].replace("__SCOPE__", wh)
     return None
 
 
@@ -467,6 +530,8 @@ def execute_readonly_sql(db: Session, sql: str) -> Dict[str, Any]:
                 for k, v in dict(r).items():
                     if hasattr(v, "__float__") and not isinstance(v, (int, bool)):
                         row_clean[k] = float(v)
+                    elif k in ("customer_id", "transaction_id", "order_id", "product_id") and isinstance(v, str):
+                        row_clean[k] = strip_tenant_key_prefix(v)
                     else:
                         row_clean[k] = v
                 rows_out.append(row_clean)

@@ -11,7 +11,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -40,6 +39,12 @@ from app.services.rag_service import (
     plan_deterministic_readonly_sql,
     retrieve_relevant_chunks,
     validate_readonly_sql,
+)
+from app.services.tenant_scope import (
+    filter_org_scoped_query,
+    is_demo_or_viewer,
+    resolve_scoped_dataset_ids,
+    strip_tenant_key_prefix,
 )
 
 logger = get_logger("predictiq.assistant")
@@ -73,7 +78,14 @@ SUGGESTED_QUESTIONS = [
 ]
 
 
-def _tool_sales_and_regions(db: Session, *, only_synthetic: bool = False) -> Dict[str, Any]:
+def _tool_sales_and_regions(
+    db: Session,
+    *,
+    only_synthetic: bool = False,
+    sales_dataset_ids: Optional[List[int]] = None,
+) -> Dict[str, Any]:
+    if sales_dataset_ids is not None and len(sales_dataset_ids) == 0:
+        return {"has_data": False}
     q = (
         db.query(
             FactSales.order_id,
@@ -89,7 +101,9 @@ def _tool_sales_and_regions(db: Session, *, only_synthetic: bool = False) -> Dic
         .join(DimProduct, FactSales.product_key == DimProduct.product_key)
         .join(DimRegion, FactSales.region_key == DimRegion.region_key)
     )
-    if only_synthetic:
+    if sales_dataset_ids is not None:
+        q = q.filter(FactSales.dataset_id.in_(sales_dataset_ids))
+    elif only_synthetic:
         q = q.filter(FactSales.is_synthetic.is_(True))
     rows = q.all()
     if not rows:
@@ -149,12 +163,22 @@ def _tool_sales_and_regions(db: Session, *, only_synthetic: bool = False) -> Dic
 
 
 def _tool_churn_and_segments(
-    db: Session, *, only_synthetic: bool = False, organization_id: Optional[int] = None
+    db: Session,
+    *,
+    only_synthetic: bool = False,
+    organization_id: Optional[int] = None,
+    churn_dataset_ids: Optional[List[int]] = None,
+    is_private: bool = False,
 ) -> Dict[str, Any]:
-    q = db.query(CustomerChurnRecord)
-    if only_synthetic:
-        q = q.filter(CustomerChurnRecord.is_synthetic.is_(True))
-    rows = q.all()
+    if churn_dataset_ids is not None and len(churn_dataset_ids) == 0:
+        rows = []
+    else:
+        q = db.query(CustomerChurnRecord)
+        if churn_dataset_ids is not None:
+            q = q.filter(CustomerChurnRecord.dataset_id.in_(churn_dataset_ids))
+        elif only_synthetic:
+            q = q.filter(CustomerChurnRecord.is_synthetic.is_(True))
+        rows = q.all()
     info: Dict[str, Any] = {"has_churn_data": bool(rows)}
     if rows:
         high = [c for c in rows if c.risk_tier == "High"]
@@ -170,11 +194,14 @@ def _tool_churn_and_segments(
                 "is_synthetic": any(c.is_synthetic for c in rows),
             }
         )
-    seg_q = db.query(PredictionResult).filter(PredictionResult.task_type == "customer_segmentation")
-    if organization_id is not None:
-        seg_q = seg_q.filter(
-            or_(PredictionResult.organization_id == organization_id, PredictionResult.organization_id.is_(None))
-        )
+    seg_q = filter_org_scoped_query(
+        db,
+        db.query(PredictionResult).filter(PredictionResult.task_type == "customer_segmentation"),
+        PredictionResult,
+        organization_id=organization_id,
+        only_synthetic=only_synthetic,
+        private_workspace=is_private,
+    )
     seg = seg_q.order_by(PredictionResult.created_at.desc()).first()
     info["rfm_segments"] = (
         [
@@ -187,21 +214,39 @@ def _tool_churn_and_segments(
     return info
 
 
-def _tool_forecast(db: Session, *, organization_id: Optional[int] = None) -> Dict[str, Any]:
-    q = db.query(PredictionResult).filter(PredictionResult.task_type == "sales_forecasting")
-    if organization_id is not None:
-        q = q.filter(
-            or_(PredictionResult.organization_id == organization_id, PredictionResult.organization_id.is_(None))
-        )
+def _tool_forecast(
+    db: Session,
+    *,
+    organization_id: Optional[int] = None,
+    only_synthetic: bool = False,
+    is_private: bool = False,
+) -> Dict[str, Any]:
+    q = filter_org_scoped_query(
+        db,
+        db.query(PredictionResult).filter(PredictionResult.task_type == "sales_forecasting"),
+        PredictionResult,
+        organization_id=organization_id,
+        only_synthetic=only_synthetic,
+        private_workspace=is_private,
+    )
     pred = q.order_by(PredictionResult.created_at.desc()).first()
     if not pred or not pred.summary_json:
         return {"has_forecast": False}
     return {"has_forecast": True, **pred.summary_json}
 
 
-def _tool_anomalies(db: Session, *, only_synthetic: bool = False) -> Dict[str, Any]:
+def _tool_anomalies(
+    db: Session,
+    *,
+    only_synthetic: bool = False,
+    anomaly_dataset_ids: Optional[List[int]] = None,
+) -> Dict[str, Any]:
+    if anomaly_dataset_ids is not None and len(anomaly_dataset_ids) == 0:
+        return {"has_anomaly_data": False, "total_monitored": 0, "flagged_count": 0, "top_anomalies": []}
     base_q = db.query(AnomalyTransaction)
-    if only_synthetic:
+    if anomaly_dataset_ids is not None:
+        base_q = base_q.filter(AnomalyTransaction.dataset_id.in_(anomaly_dataset_ids))
+    elif only_synthetic:
         base_q = base_q.filter(AnomalyTransaction.is_synthetic.is_(True))
     total = base_q.count()
     flagged = base_q.filter(AnomalyTransaction.is_anomaly.is_(True)).count()
@@ -217,7 +262,7 @@ def _tool_anomalies(db: Session, *, only_synthetic: bool = False) -> Dict[str, A
         "flagged_count": flagged,
         "top_anomalies": [
             {
-                "transaction_id": a.transaction_id,
+                "transaction_id": strip_tenant_key_prefix(a.transaction_id),
                 "amount": round(a.amount, 2),
                 "category": a.category,
                 "anomaly_score": a.anomaly_score,
@@ -227,16 +272,29 @@ def _tool_anomalies(db: Session, *, only_synthetic: bool = False) -> Dict[str, A
     }
 
 
-def _tool_champions_and_drift(db: Session, *, organization_id: Optional[int] = None) -> Dict[str, Any]:
-    champ_q = db.query(MLModelRun).filter(MLModelRun.is_champion.is_(True), MLModelRun.status == "completed")
-    drift_q = db.query(MonitoringReport)
-    if organization_id is not None:
-        champ_q = champ_q.filter(
-            or_(MLModelRun.organization_id == organization_id, MLModelRun.organization_id.is_(None))
-        )
-        drift_q = drift_q.filter(
-            or_(MonitoringReport.organization_id == organization_id, MonitoringReport.organization_id.is_(None))
-        )
+def _tool_champions_and_drift(
+    db: Session,
+    *,
+    organization_id: Optional[int] = None,
+    only_synthetic: bool = False,
+    is_private: bool = False,
+) -> Dict[str, Any]:
+    champ_q = filter_org_scoped_query(
+        db,
+        db.query(MLModelRun).filter(MLModelRun.is_champion.is_(True), MLModelRun.status == "completed"),
+        MLModelRun,
+        organization_id=organization_id,
+        only_synthetic=only_synthetic,
+        private_workspace=is_private,
+    )
+    drift_q = filter_org_scoped_query(
+        db,
+        db.query(MonitoringReport),
+        MonitoringReport,
+        organization_id=organization_id,
+        only_synthetic=only_synthetic,
+        private_workspace=is_private,
+    )
     champs = champ_q.all()
     latest_drift = drift_q.order_by(MonitoringReport.created_at.desc()).first()
     return {
@@ -326,15 +384,33 @@ def get_assistant_capabilities(db: Session, user: Optional[User] = None) -> Dict
 def sync_platform_knowledge_base(
     db: Session, *, user: Optional[User] = None, organization_id: Optional[int] = None
 ) -> Dict[str, Any]:
-    """Index live executive KPIs, forecast summary, champion model cards, and drift reports into RAG."""
+    """Index live tenant-scoped executive KPIs, forecast summary, champion model cards, and drift reports into RAG."""
     org_id = organization_id if organization_id is not None else (user.organization_id if user else None)
+    only_syn = is_demo_or_viewer(user)
+    sales_ds_ids, is_private = resolve_scoped_dataset_ids(
+        db, organization_id=org_id, dataset_type="retail_transactions", only_synthetic=only_syn, user=user
+    )
+    churn_ds_ids, _ = resolve_scoped_dataset_ids(
+        db, organization_id=org_id, dataset_type="customer_churn", only_synthetic=only_syn, user=user
+    )
+    anom_ds_ids, _ = resolve_scoped_dataset_ids(
+        db, organization_id=org_id, dataset_type="anomaly_transactions", only_synthetic=only_syn, user=user
+    )
     ollama_cfg = _get_ollama_config(db)
-    sales = _tool_sales_and_regions(db)
-    churn = _tool_churn_and_segments(db)
-    fc = _tool_forecast(db)
-    anom = _tool_anomalies(db)
-    mlops = _tool_champions_and_drift(db)
-    is_syn = bool(sales.get("is_synthetic", True))
+    sales = _tool_sales_and_regions(db, only_synthetic=only_syn, sales_dataset_ids=sales_ds_ids)
+    churn = _tool_churn_and_segments(
+        db,
+        only_synthetic=only_syn,
+        organization_id=org_id,
+        churn_dataset_ids=churn_ds_ids,
+        is_private=is_private,
+    )
+    fc = _tool_forecast(db, organization_id=org_id, only_synthetic=only_syn, is_private=is_private)
+    anom = _tool_anomalies(db, only_synthetic=only_syn, anomaly_dataset_ids=anom_ds_ids)
+    mlops = _tool_champions_and_drift(
+        db, organization_id=org_id, only_synthetic=only_syn, is_private=is_private
+    )
+    is_syn = False if is_private else bool(sales.get("is_synthetic", True))
 
     created_ids: List[int] = []
 
@@ -735,15 +811,36 @@ def query_business_assistant(
             "suggested_questions": SUGGESTED_QUESTIONS,
         }
 
-    # 2. Gather grounded BI/ML context + tenant-isolated RAG vector retrieval
+    # 2. Gather tenant-scoped BI/ML context + tenant-isolated RAG vector retrieval
+    sales_ds_ids, is_private = resolve_scoped_dataset_ids(
+        db, organization_id=org_id, dataset_type="retail_transactions", only_synthetic=only_synthetic, user=user
+    )
+    churn_ds_ids, _ = resolve_scoped_dataset_ids(
+        db, organization_id=org_id, dataset_type="customer_churn", only_synthetic=only_synthetic, user=user
+    )
+    anom_ds_ids, _ = resolve_scoped_dataset_ids(
+        db, organization_id=org_id, dataset_type="anomaly_transactions", only_synthetic=only_synthetic, user=user
+    )
     grounded = {
-        "sales_overview": _tool_sales_and_regions(db, only_synthetic=only_synthetic),
-        "churn_and_segments": _tool_churn_and_segments(
-            db, only_synthetic=only_synthetic, organization_id=org_id
+        "sales_overview": _tool_sales_and_regions(
+            db, only_synthetic=only_synthetic, sales_dataset_ids=sales_ds_ids
         ),
-        "forecast": _tool_forecast(db, organization_id=org_id),
-        "anomalies": _tool_anomalies(db, only_synthetic=only_synthetic),
-        "mlops": _tool_champions_and_drift(db, organization_id=org_id),
+        "churn_and_segments": _tool_churn_and_segments(
+            db,
+            only_synthetic=only_synthetic,
+            organization_id=org_id,
+            churn_dataset_ids=churn_ds_ids,
+            is_private=is_private,
+        ),
+        "forecast": _tool_forecast(
+            db, organization_id=org_id, only_synthetic=only_synthetic, is_private=is_private
+        ),
+        "anomalies": _tool_anomalies(
+            db, only_synthetic=only_synthetic, anomaly_dataset_ids=anom_ds_ids
+        ),
+        "mlops": _tool_champions_and_drift(
+            db, organization_id=org_id, only_synthetic=only_synthetic, is_private=is_private
+        ),
     }
 
     ollama_cfg = _get_ollama_config(db)
@@ -759,6 +856,7 @@ def query_business_assistant(
         query=question,
         organization_id=org_id,
         only_synthetic=only_synthetic,
+        exclude_synthetic=is_private,
         top_k=4,
         ollama_cfg=ollama_cfg,
     )
@@ -770,11 +868,18 @@ def query_business_assistant(
     )
     active_llm, ollama_status = _select_active_llm(db, use_ollama=use_ollama)
 
-    # 4. NL2SQL safe read-only execution (prefer zero-token deterministic plan first to preserve free quota)
+    # 4. NL2SQL safe read-only execution (strictly tenant-scoped; never execute unscoped LLM SQL for private workspaces)
     sql_result: Optional[Dict[str, Any]] = None
     if include_sql:
-        planned_sql = plan_deterministic_readonly_sql(question)
-        if not planned_sql and active_llm is not None:
+        planned_sql = plan_deterministic_readonly_sql(
+            question,
+            sales_dataset_ids=sales_ds_ids,
+            churn_dataset_ids=churn_ds_ids,
+            anomaly_dataset_ids=anom_ds_ids,
+            organization_id=org_id,
+            private_workspace=is_private,
+        )
+        if not planned_sql and active_llm is not None and not is_private and not only_synthetic:
             planned_sql = _generate_llm_nl2sql(active_llm, _sanitize_outbound_llm_text(question))
         if planned_sql:
             try:

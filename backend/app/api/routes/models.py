@@ -3,7 +3,6 @@
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import assert_tenant_resource_access, get_current_user, require_roles, require_scope
@@ -15,21 +14,21 @@ from app.models.mlops_governance import FeatureSetVersion
 from app.models.user import User
 from app.schemas.ml import ChampionActionRequest, MLModelRunOut
 from app.services import training_service
+from app.services.tenant_scope import filter_org_scoped_query, is_demo_or_viewer
 from mlops.governance import build_model_card, build_model_lineage, verify_artifact_integrity
 from mlops.mlflow_tracker import list_mlflow_registry_summary
 
 router = APIRouter(prefix="/models", tags=["Model Registry & MLOps Governance"])
 
 
-def _scope_model_runs(q, user: User):
-    if user.organization_id is not None:
-        return q.filter(
-            or_(
-                MLModelRun.organization_id == user.organization_id,
-                MLModelRun.organization_id.is_(None),
-            )
-        )
-    return q
+def _scope_model_runs(db: Session, q, user: User):
+    return filter_org_scoped_query(
+        db,
+        q,
+        MLModelRun,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+    )
 
 
 @router.get("/registry")
@@ -38,7 +37,7 @@ def get_model_registry(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     runs = (
-        _scope_model_runs(db.query(MLModelRun).filter(MLModelRun.status == "completed"), user)
+        _scope_model_runs(db, db.query(MLModelRun).filter(MLModelRun.status == "completed"), user)
         .order_by(MLModelRun.created_at.desc())
         .all()
     )
@@ -78,7 +77,7 @@ def compare_experiments(
     user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    q = _scope_model_runs(db.query(MLModelRun).filter(MLModelRun.status == "completed"), user)
+    q = _scope_model_runs(db, db.query(MLModelRun).filter(MLModelRun.status == "completed"), user)
     if run_ids:
         ids = [int(x.strip()) for x in run_ids.split(",") if x.strip().isdigit()]
         if ids:
@@ -126,14 +125,13 @@ def list_feature_set_versions(
     user: User = Depends(require_scope("models:read")),
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
-    q = db.query(FeatureSetVersion)
-    if user.organization_id is not None:
-        q = q.filter(
-            or_(
-                FeatureSetVersion.organization_id == user.organization_id,
-                FeatureSetVersion.organization_id.is_(None),
-            )
-        )
+    q = filter_org_scoped_query(
+        db,
+        db.query(FeatureSetVersion),
+        FeatureSetVersion,
+        organization_id=user.organization_id,
+        only_synthetic=is_demo_or_viewer(user),
+    )
     if task_type:
         q = q.filter(FeatureSetVersion.task_type == task_type)
     rows = q.order_by(FeatureSetVersion.created_at.desc()).limit(50).all()
